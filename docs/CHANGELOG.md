@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The Markdown report, the JSON report, and the HTML page show the same issue fields. Model notes include the explanation, impact, fix, and code example. The HTML page lays those out as cards.
+- The summary, the Markdown report, the HTML page, the board summary, and the JSON `brief` share one set of facts, written for each reader. Everyone gets whether to call the code good. Leadership and non-technical readers get what was confirmed and what the model asked a person to read. Product gets Security, Reliability, and Architecture with a next step. Architects get those sections as P1, P2, and P3. Developers get each item with its file, seriousness, and whether it is confirmed or a review note. The release gate still fails only on a confirmed critical or high item.
+- The source line names the place the code was reviewed: a local folder, local git, or the host (GitHub, Bitbucket, GitLab, Azure DevOps, Hugging Face, or another hostname). It is not labeled Git for every tree.
+- `./scripts/selfdog-review.sh full` reviews Security, Reliability, and Architecture. The model sees the git change set, and the scanners see the whole tree. With no change set, the model sees the whole tree. `changed` and `short` are Security only. `whole` is the long whole-tree run. The terminal prints one summary table. The Markdown report, the HTML page, and the JSON `brief` keep the longer readings.
+- The summary and the report open with Yes or No and the issue count. The rows are labeled P1 Security, P2 Reliability, and P3 Architecture. Seriousness is the same issues by High, Medium, and Low. The terminal summary stops at that table. Each issue is written once, in the Markdown report, the JSON report, and the HTML page. Each issue card draws that flowchart as a picture and shows the current code beside the recommended code. Checklist, scanners, and the other long sections stay under Detail for developers.
+- While the scanners run, one status line names the tools still running and the elapsed time. A new line is printed when a tool finishes. Fast Brain prints its result as soon as that pass finishes, including while a scanner is still going.
+- The summary and the metrics table keep each activity's time on its own row: Fast Brain, each model pass (wait before the first word, then writing), and the scanners. A saved pass says it was not run again. Those rows are not added into one model time.
+- The HTML page keeps a contents pane on the side. The tags at the top jump to Security, Reliability, and Architecture. Each of those sections, Plan to fix, and Durability gaps opens with a sentence that says what the section is. A band the model did not review says so.
+- Model notes are listed in the P1, P2, and P3 sections. The HTML page colors each section and each severity the same way as the legend.
+- `repolens export --report-html <path> --explain` shows the current code beside the recommended change, with a diagram between them. It reads the reviewed tree and does not call the model. `./scripts/selfdog-review.sh explain` is that choice.
+- An unanswered production-readiness question names the 1–10 scores it asked for. The gate-confidence sentence sits with the summary table and names that row. `repolens export` prints the file it wrote, and it does not print the input report again.
+
+### Changed
+
+- The PyPI page, the plain-language guide, and the command atlas name Fast Brain, Slow Brain, and the scanners, and say what each one checks. Slow Brain time is the model reading each new prompt and then writing the answer.
+- The model a reader should run is chosen after the local-versus-BYOK benchmark. The recommendation is written in the repo once those rows exist. Until then the FAQ and the setup guide say what fits a machine and where the code is allowed to go, and they do not name a winner.
+
 ## [1.2.0] — 2026-11-19
 
 Published as `repolens-audit==1.2.0` when the `v1.2.0` tag is pushed. PyPI Trusted Publishing and GHCR both run on that tag. Do not move tags `v1.1.1`, `v1.1.0`, or `v1.0.0`.

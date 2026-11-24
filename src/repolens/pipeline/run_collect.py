@@ -135,6 +135,7 @@ def _write_dry_run(state: ReviewRun) -> ReviewResult:
     from datetime import datetime
 
     from repolens import __version__
+    from repolens.provenance_attest import source_label
 
     state.prog.phase("Dry-run: writing inventory report (no scanners / LLM)…")
     empty = FindingReport(
@@ -145,6 +146,8 @@ def _write_dry_run(state: ReviewRun) -> ReviewResult:
         durationSeconds=round(time.time() - state.run_started, 1),
         provenance=ProvenanceBlock(
             repoLensVersion=__version__,
+            reviewedPath=str(state.root),
+            sourceLabel=source_label(state.root),
             gitSha=_git_sha(state.root),
             fastBrainFiles=state.fast_brain_file_count,
             llmPackFiles=0,
@@ -185,10 +188,9 @@ def _run_scanner_tools(state: ReviewRun) -> None:
 
 def _postprocess_scanner_issues(state: ReviewRun) -> None:
     if state.tools:
-        state.prog.phase(f"Scanners: running {', '.join(state.tools)}…")
-        state.scanner_runs, state.scanner_issues, state.scanner_gaps = run_scanners(
-            state.root, state.tools
-        )
+        from repolens.pipeline.run_support import _scan_while_talking
+
+        _scan_while_talking(state, run_scanners)
         for run in state.scanner_runs:
             state.prog.detail(
                 f"{run.tool}: {run.status}" + (f" — {run.detail}" if run.detail else "")
@@ -244,13 +246,17 @@ def _collect_supply_chain(state: ReviewRun) -> None:
 
         trivy_available = resolve_binary("trivy") is not None
         if trivy_available or trivy_requested:
-            state.prog.phase("Supply chain: SBOM / licenses…")
-            state.supply_chain, sc_gaps = build_supply_chain(
-                state.root,
-                state.out,
-                sbom=state.cfg.scanners.sbom,
-                licenses=state.cfg.scanners.licenses,
-            )
+            with state.prog.waiting(
+                "Supply chain: SBOM / licenses…",
+                status_fn=lambda: "Trivy is writing the SBOM and the license list",
+                live=True,
+            ):
+                state.supply_chain, sc_gaps = build_supply_chain(
+                    state.root,
+                    state.out,
+                    sbom=state.cfg.scanners.sbom,
+                    licenses=state.cfg.scanners.licenses,
+                )
             state.scanner_gaps.extend(sc_gaps)
             if state.supply_chain and state.supply_chain.sbomPath:
                 state.prog.detail(f"SBOM: {state.supply_chain.sbomPath}")
@@ -285,9 +291,10 @@ def _run_fast_brain_phase(state: ReviewRun) -> None:
     ))
     state.fast_brain_seconds = round(time.monotonic() - _fb_t0, 1)
     state.heur_issues = list(state.heur_result.issues)
-    state.prog.detail(
+    state.prog.phase(
         f"Fast brain: {len(state.heur_issues)} heuristic finding(s), "
-        f"{len(state.heur_result.hot_paths)} hot path(s)"
+        f"{len(state.heur_result.hot_paths)} hot path(s) "
+        f"in {state.fast_brain_seconds}s"
     )
 
     from repolens.complexity.runner import run_complexity

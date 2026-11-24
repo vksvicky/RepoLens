@@ -1,0 +1,302 @@
+"""One fact set, with a reading for each audience of a gate report."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from repolens.schema import FindingReport
+
+_SEVERITY_ORDER = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
+
+_AREAS = (
+    ("P1", "Security", "P1 Security"),
+    ("P2", "Reliability", "P2 Reliability"),
+    ("P3", "Architecture", "P3 Architecture"),
+)
+
+
+@dataclass(frozen=True)
+class AreaRow:
+    area: str
+    confirmed: int
+    notes: int
+    action: str
+
+
+@dataclass(frozen=True)
+class ReviewBrief:
+    """The same facts, phrased for each reader of the report."""
+
+    for_everyone: str
+    for_leadership: str
+    for_product: tuple[AreaRow, AreaRow, AreaRow]
+    for_architects: str
+    for_developers: str
+    release_gate: str
+    release_gate_detail: str
+    confirmed_unlisted: str
+
+
+def area_name(priority: str) -> str:
+    for band, name, _label in _AREAS:
+        if band == priority:
+            return name
+    return priority
+
+
+def _count_phrase(count: int, singular: str, plural: str) -> str:
+    if count == 1:
+        return f"1 {singular}"
+    return f"{count} {plural}"
+
+
+def _next_step(confirmed: int, notes: int) -> str:
+    if confirmed and notes:
+        return "Fix the confirmed items and read the notes"
+    if confirmed:
+        return "Fix the confirmed items"
+    if notes:
+        return "Read the notes before the release decision"
+    return "Nothing in this area"
+
+
+def _area_rows(report: FindingReport) -> tuple[AreaRow, AreaRow, AreaRow]:
+    rows: list[AreaRow] = []
+    for band, _name, label in _AREAS:
+        issues = [issue for issue in report.issues if issue.priority == band]
+        notes = sum(1 for issue in issues if issue.source == "llm")
+        confirmed = len(issues) - notes
+        rows.append(AreaRow(label, confirmed, notes, _next_step(confirmed, notes)))
+    return (rows[0], rows[1], rows[2])
+
+
+def _release_gate(report: FindingReport) -> tuple[str, str]:
+    blocking = report.summary.critical + report.summary.high
+    if blocking:
+        return (
+            "Failed",
+            "The release gate failed. It fails when scanners or Fast Brain "
+            "confirm a critical or high item.",
+        )
+    return (
+        "Did not fail",
+        "The release gate did not fail. It fails only when scanners or Fast Brain "
+        "confirm a critical or high item.",
+    )
+
+
+def _confirmed_unlisted(report: FindingReport) -> str:
+    if report.issues:
+        return ""
+    counts = (
+        (report.summary.critical, "critical"),
+        (report.summary.high, "high"),
+        (report.summary.medium, "medium"),
+        (report.summary.low, "low"),
+    )
+    parts = [_count_phrase(count, name, name) for count, name in counts if count]
+    return ", ".join(parts)
+
+
+def _for_everyone(report: FindingReport, rows: tuple[AreaRow, ...], gate: str) -> str:
+    confirmed = sum(row.confirmed for row in rows)
+    notes = sum(row.notes for row in rows)
+    if not report.issues and not _confirmed_unlisted(report):
+        return "Nothing was recorded. This review has nothing to fix and nothing to read."
+    if not report.issues:
+        if gate == "Failed":
+            return (
+                "Has issues. The release gate failed. "
+                "This report does not list the items one by one."
+            )
+        return (
+            "Has issues. Confirmed items are recorded and this report "
+            "does not list them one by one."
+        )
+    if not confirmed and not notes:
+        return "Nothing was recorded. This review has nothing to fix and nothing to read."
+    if gate == "Failed":
+        return "Has issues. The release gate failed. Do not call this code good yet."
+    if confirmed and notes:
+        return (
+            "Has issues. Confirmed items need a fix, and the notes need a person "
+            "to read them, before calling this code good."
+        )
+    if confirmed:
+        return "Has issues. Confirmed items need a fix before calling this code good."
+    return "Has issues. Read the notes before calling this code good."
+
+
+def _where(rows: tuple[AreaRow, ...], field: str) -> str:
+    parts: list[str] = []
+    for row in rows:
+        count = row.notes if field == "notes" else row.confirmed
+        if not count:
+            continue
+        if field == "notes":
+            phrase = _count_phrase(count, "review note", "review notes")
+            parts.append(f"{phrase} on {row.area.lower()}")
+        else:
+            phrase = _count_phrase(count, "confirmed item", "confirmed items")
+            parts.append(f"{phrase} in {row.area.lower()}")
+    return ", ".join(parts)
+
+
+def _for_leadership(
+    report: FindingReport,
+    rows: tuple[AreaRow, ...],
+    gate_detail: str,
+) -> str:
+    confirmed = _where(rows, "confirmed")
+    notes = _where(rows, "notes")
+    if not report.issues and not _confirmed_unlisted(report):
+        recorded = "Scanners, Fast Brain, and the model recorded nothing."
+    elif not report.issues:
+        recorded = (
+            "This report records confirmed items and does not list them by area: "
+            f"{_confirmed_unlisted(report)}."
+        )
+    else:
+        bits: list[str] = []
+        if confirmed:
+            bits.append(f"Scanners and Fast Brain confirmed {confirmed}.")
+        else:
+            bits.append("Scanners and Fast Brain confirmed nothing.")
+        if notes:
+            bits.append(f"The model wrote {notes} for a person to read.")
+        else:
+            bits.append("The model wrote nothing.")
+        recorded = " ".join(bits)
+    return (
+        f"{recorded} {gate_detail} Review completeness is {report.confidence}%. "
+        "That number describes how complete the review package is."
+    )
+
+
+def _for_architects(report: FindingReport, gate_detail: str) -> str:
+    if not report.issues:
+        return (
+            "Security, Reliability, and Architecture are the P1, P2, and P3 sections. "
+            "This report does not list items in those sections. "
+            + gate_detail
+        )
+    return (
+        "Security, Reliability, and Architecture below are the P1, P2, and P3 sections. "
+        "A confirmed item was measured by a scanner or Fast Brain. "
+        "A review note was written by the model and stays a note until a person checks it. "
+        + gate_detail
+    )
+
+
+def _for_developers(report: FindingReport) -> str:
+    if not report.issues:
+        return "There are no items to open in this report."
+    return (
+        "Each item below names the file, the line, how serious it is, whether it is "
+        "confirmed or a review note, and the recommended change. On a review note, "
+        "Critical, High, Medium, and Low are the model's ranking. On a confirmed item, "
+        "those words are what a scanner or Fast Brain measured."
+    )
+
+
+def issue_answer(report: FindingReport) -> str:
+    """Yes or no, with the count. The area table is the breakdown."""
+    count = len(report.issues)
+    if count == 0 and not _confirmed_unlisted(report):
+        return "No."
+    if count == 0:
+        return "Yes. The confirmed items are counted and not listed one by one."
+    return f"Yes. {_count_phrase(count, 'issue', 'issues')}."
+
+
+def _severity_tally(report: FindingReport) -> str:
+    parts: list[str] = []
+    for name in _SEVERITY_ORDER:
+        count = sum(issue.severity.value == name for issue in report.issues)
+        if count:
+            parts.append(f"{count} {name.title()}")
+    return " · ".join(parts)
+
+
+def seriousness_line(report: FindingReport) -> str:
+    """The same issues, counted by seriousness. Empty when there are none."""
+    tally = _severity_tally(report)
+    if not tally:
+        return ""
+    return f"Same issues by seriousness: {tally}"
+
+
+def review_brief(report: FindingReport) -> ReviewBrief:
+    """One fact set, with a reading for each audience."""
+    rows = _area_rows(report)
+    gate, gate_detail = _release_gate(report)
+    return ReviewBrief(
+        for_everyone=_for_everyone(report, rows, gate),
+        for_leadership=_for_leadership(report, rows, gate_detail),
+        for_product=rows,
+        for_architects=_for_architects(report, gate_detail),
+        for_developers=_for_developers(report),
+        release_gate=gate,
+        release_gate_detail=gate_detail,
+        confirmed_unlisted=_confirmed_unlisted(report),
+    )
+
+
+def audit_outcome(report: FindingReport) -> str:
+    """The line a non-technical reader can repeat."""
+    return review_brief(report).for_everyone
+
+
+def _product_markdown(brief: ReviewBrief) -> list[str]:
+    if brief.confirmed_unlisted:
+        return [
+            "Confirmed items are not split into Security, Reliability, and Architecture "
+            f"on this report: {brief.confirmed_unlisted}.",
+            "",
+        ]
+    lines = [
+        "| Area | Confirmed | Review notes | Next step |",
+        "|------|----------:|-------------:|-----------|",
+    ]
+    for row in brief.for_product:
+        lines.append(f"| {row.area} | {row.confirmed} | {row.notes} | {row.action} |")
+    lines.append("")
+    return lines
+
+
+def brief_markdown(report: FindingReport) -> list[str]:
+    brief = review_brief(report)
+    lines = [
+        f"**{issue_answer(report)}**",
+        "",
+        "### For everyone",
+        "",
+        f"**{brief.for_everyone}**",
+        "",
+        *_product_markdown(brief),
+    ]
+    seriousness = seriousness_line(report)
+    if seriousness:
+        lines.extend([seriousness, ""])
+    return lines
+
+
+def brief_payload(report: FindingReport) -> dict[str, object]:
+    """The audience readings, for the JSON file beside the Markdown."""
+    brief = review_brief(report)
+    return {
+        "forEveryone": brief.for_everyone,
+        "forLeadership": brief.for_leadership,
+        "forProduct": [
+            {
+                "area": row.area,
+                "confirmed": row.confirmed,
+                "reviewNotes": row.notes,
+                "nextStep": row.action,
+            }
+            for row in brief.for_product
+        ],
+        "forArchitects": brief.for_architects,
+        "forDevelopers": brief.for_developers,
+        "releaseGate": brief.release_gate,
+    }

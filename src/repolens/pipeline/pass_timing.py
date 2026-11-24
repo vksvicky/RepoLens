@@ -73,6 +73,58 @@ def resumed_pass_timing(pass_name: str) -> PassTiming:
     return PassTiming(passName=pass_name, outcome="resumed")
 
 
+_ACTIVITY = {
+    "p1": "P1 Security",
+    "p2": "P2 Reliability",
+    "p3": "P3 Architecture",
+    "coverage": "Checklist",
+}
+
+
+def activity_clock(seconds: float) -> str:
+    """A comparison clock. Under a minute keeps a tenth. Longer times use minutes."""
+    from repolens.report import format_duration
+
+    if seconds >= 60:
+        text = format_duration(seconds) or ""
+        return text.split(" (", 1)[0]
+    shown = round(seconds, 1)
+    if shown == int(shown):
+        return f"{int(shown)}s"
+    return f"{shown:.1f}s"
+
+
+def activity_label(pass_name: str) -> str:
+    return _ACTIVITY.get(pass_name, pass_name)
+
+
+def activity_time_value(row: PassTiming) -> str:
+    """One activity. A saved pass is not a zero, and writing is not the wait."""
+    if row.outcome != "live":
+        return "saved, not run again"
+    parts: list[str] = []
+    if row.timeToFirstTokenSeconds is not None:
+        parts.append(f"{activity_clock(row.timeToFirstTokenSeconds)} before the first word")
+    if row.generationSeconds is not None:
+        parts.append(f"{activity_clock(row.generationSeconds)} writing")
+    return " · ".join(parts) if parts else row.outcome
+
+
+def activity_time_rows(report: object) -> list[tuple[str, str]]:
+    """Fast Brain, then each model pass. Scanners stay on their own row."""
+    provenance = getattr(report, "provenance", None)
+    if provenance is None:
+        return []
+    rows: list[tuple[str, str]] = []
+    if provenance.fastBrainSeconds is not None:
+        rows.append(("Fast Brain time", activity_clock(provenance.fastBrainSeconds)))
+    rows.extend(
+        (f"{activity_label(row.passName)} time", activity_time_value(row))
+        for row in provenance.passTimings
+    )
+    return rows
+
+
 def format_pass_timing(row: PassTiming) -> str:
     if row.outcome != "live":
         return f"- **Pass {row.passName}**: {row.outcome}"

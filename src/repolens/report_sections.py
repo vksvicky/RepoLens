@@ -206,10 +206,15 @@ def _provenance_identity_lines(prov) -> list[str]:
         lines.append(f"- **RepoLens**: `{prov.repoLensVersion}`")
     if prov.reviewedPath:
         lines.append(f"- **Reviewed path**: `{prov.reviewedPath}`")
+    from repolens.provenance_attest import source_value
+
+    place = source_value(prov)
+    if place:
+        lines.append(f"- **Source**: `{place}`")
     if prov.gitBranch:
-        lines.append(f"- **Git branch**: `{prov.gitBranch}`")
+        lines.append(f"- **Branch**: `{prov.gitBranch}`")
     if prov.gitSha:
-        lines.append(f"- **Git SHA**: `{prov.gitSha}`")
+        lines.append(f"- **Commit**: `{prov.gitSha}`")
     if prov.dirtyTree is not None:
         lines.append(f"- **Dirty tree**: {'yes' if prov.dirtyTree else 'no'}")
     if prov.provider or prov.model:
@@ -339,12 +344,20 @@ def _diff_suffix(issue: Issue) -> str:
     return ""
 
 
+def _kind_label(issue: Issue) -> str:
+    if issue.source == "llm":
+        return "Review note"
+    return "Confirmed"
+
+
 def _render_issue(issue: Issue) -> list[str]:
     from repolens.report import render_code_example_fenced
+    from repolens.report_brief import area_name
 
     block = [
-        f"### [{issue.severity.value}] {issue.title}{_diff_suffix(issue)}",
-        f"- **Priority:** {issue.priority}",
+        f"### [{issue.priority}] [{issue.severity.value}] {issue.title}{_diff_suffix(issue)}",
+        f"- **Kind:** {_kind_label(issue)}",
+        f"- **Priority:** {issue.priority} ({area_name(issue.priority)})",
         f"- **File:** `{issue.file}`",
         f"- **Line:** {issue.line}",
         f"- **Category:** {issue.category}",

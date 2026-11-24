@@ -56,6 +56,10 @@ def _report() -> FindingReport:
 
 def test_executive_md_has_two_pages_and_honesty() -> None:
     text = render_executive_summary_md(_report())
+    assert text.index("## Page 1") < text.index("**For everyone:**") < text.index("| Band |")
+    assert "The release gate failed" in text
+    assert "| P1 Security | 1 | 0 |" in text
+    assert text.count("| P1 Security | 1 | 0 |") == 1
     assert "Page 1" in text or "## Page 1" in text
     assert "Page 2" in text or "## Page 2" in text
     assert "not" in text.lower() and "% secure" in text.lower()

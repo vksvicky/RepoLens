@@ -70,11 +70,11 @@ def test_waiting_heartbeat_includes_hint_and_status_fn() -> None:
 
 def test_llm_generate_progress_summary() -> None:
     gen = LlmGenerateProgress()
-    assert "first token" in gen.summary().lower()
+    assert gen.summary() == "Waiting for the first token."
     gen.note_delta('{"confidence":')
     gen.note_delta(" 80}")
-    assert "characters" in gen.summary()
-    assert "2 chunk" in gen.summary()
+    assert gen.summary() == "Writing."
+    assert "characters per second" not in gen.summary()
 
 
 def test_waiting_heartbeat_disabled() -> None:
@@ -95,6 +95,31 @@ def test_waiting_quiet_is_noop() -> None:
     with prog.waiting("LLM: silent"):
         pass
     assert buf.getvalue() == ""
+
+
+def test_live_wait_rewrites_one_line_on_a_tty() -> None:
+    console = MagicMock()
+    console.is_terminal = True
+    status = MagicMock()
+    console.status.return_value.__enter__.return_value = status
+    console.status.return_value.__exit__.return_value = False
+    printed: list[str] = []
+
+    def _capture(*args, **_kwargs) -> None:
+        printed.append(str(args[0]) if args else "")
+
+    console.print.side_effect = _capture
+    prog = ReviewProgress(heartbeat_seconds=0.05, console=console)
+    with prog.waiting(
+        "Scanners: running trivy",
+        status_fn=lambda: "still running: trivy",
+        live=True,
+    ):
+        time.sleep(0.12)
+    assert status.update.called
+    joined = " ".join(printed)
+    assert "Scanners: running trivy" in joined
+    assert "still running: trivy" not in joined
 
 
 def test_waiting_uses_status_on_tty() -> None:

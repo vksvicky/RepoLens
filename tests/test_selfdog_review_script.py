@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -25,7 +26,6 @@ def test_selfdog_review_runs_the_full_audit_on_this_checkout() -> None:
         "--scanners gitleaks,semgrep,osv,trivy,checkov",
         "--model qwen2.5-coder:32b",
         "--timeout 7200",
-        "--verbose",
         "--report-html",
         "--git-diff auto",
         "--format both",
@@ -36,6 +36,8 @@ def test_selfdog_review_runs_the_full_audit_on_this_checkout() -> None:
     assert '"$@"' in text
     assert "Often an hour or more" in text
     assert "--dry-run" in text
+    assert "SELFDOG_COPY" in text
+    assert 'exec bash "$copy"' in text
 
 
 def test_selfdog_with_no_arguments_opens_the_menu() -> None:
@@ -49,6 +51,9 @@ def test_selfdog_with_no_arguments_opens_the_menu() -> None:
     assert result.returncode == 0, result.stderr
     text = result.stdout
     assert "1  full" in text
+    assert "Security, Reliability, and Architecture" in text
+    assert "Security only" in text
+    assert "7  whole" in text
     assert "Often an hour or more" in text
     assert "--full --full-audit --deep" in text
     assert "2  html" in text
@@ -59,7 +64,9 @@ def test_selfdog_with_no_arguments_opens_the_menu() -> None:
     assert "--format both" in text
     assert "5  fast" in text
     assert "--scanners-only" in text
-    assert "Choice [1-5]" in text
+    assert "6  explain" in text
+    assert "--explain" in text
+    assert "Choice [1-7]" in text
     assert "Usage: repolens review" not in result.stderr
 
 
@@ -99,6 +106,61 @@ def test_selfdog_html_writes_one_page_for_the_named_report(tmp_path: Path) -> No
     page = stem.with_suffix(".html").read_text(encoding="utf-8")
     assert "Secret in a log line" in page
     assert "<style>" in page
+
+
+def _git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
+
+
+def _plan(repo: Path, choice: str) -> list[str]:
+    env = os.environ.copy()
+    env["SELFDOG_PLAN"] = "1"
+    env["TARGET"] = str(repo)
+    result = subprocess.run(
+        [str(SCRIPT), choice],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr + result.stdout
+    return result.stdout.splitlines()
+
+
+def _repo(tmp_path: Path, *, dirty: bool) -> Path:
+    repo = tmp_path / "app"
+    repo.mkdir()
+    _git(repo, "init")
+    _git(repo, "config", "user.email", "t@example.com")
+    _git(repo, "config", "user.name", "Test")
+    (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
+    _git(repo, "add", "a.py")
+    _git(repo, "commit", "-m", "init")
+    if dirty:
+        (repo / "a.py").write_text("x = 2\n", encoding="utf-8")
+    return repo
+
+
+def test_full_follows_a_dirty_tree_and_whole_does_not(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, dirty=True)
+    full = _plan(repo, "full")
+    assert "--git-diff" in full
+    assert "auto" in full
+    assert "--deep" in full
+    assert "--full-audit" in full
+    assert "--deep-passes" not in full
+    assert "--full" not in full
+    whole = _plan(repo, "whole")
+    assert "--full" in whole
+    assert "--git-diff" not in whole
+
+
+def test_full_uses_the_whole_pack_when_nothing_changed(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, dirty=False)
+    full = _plan(repo, "full")
+    assert "--full" in full
+    assert "--git-diff" not in full
 
 
 def test_selfdog_unknown_choice_exits_2() -> None:

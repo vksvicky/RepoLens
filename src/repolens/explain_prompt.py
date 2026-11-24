@@ -253,36 +253,20 @@ def _call_explain_llm(job: CallExplainLlm) -> ExplainDoc:
     prog = job.prog
     provider = job.provider
     model_name = job.model_name
-    timeout = job.timeout
     prompt = _explain_prompt(issue, outline=outline, excerpt=excerpt)
     try:
         gen = LlmGenerateProgress()
-        ollama_base = cfg.model.base_url if provider == "ollama" else None
-
-        def _status_without_ollama(progress: LlmGenerateProgress) -> str:
-            return progress.summary()
-
-        def _status_with_ollama(progress: LlmGenerateProgress, base: str | None) -> str:
+        if provider == "ollama":
             from repolens.provider_status import ollama_running_summary
 
-            bits = [progress.summary()]
-            live = ollama_running_summary(base)
+            live = ollama_running_summary(cfg.model.base_url)
             if live:
-                bits.append(live)
-            return " | ".join(bits)
+                prog.detail(live)
 
-        def status_fn(
-            progress: LlmGenerateProgress = gen,
-            base: str | None = ollama_base,
-            use_ollama: bool = provider == "ollama",
-        ) -> str | None:
-            return (
-                _status_with_ollama(progress, base)
-                if use_ollama
-                else _status_without_ollama(progress)
-            )
+        def status_fn(progress: LlmGenerateProgress = gen) -> str | None:
+            return progress.summary()
 
-        wait_label = f"Explain LLM — {model_name} via {provider} (timeout {timeout:g}s)"
+        wait_label = f"Explain — {model_name} via {provider}"
         with prog.waiting(
             wait_label,
             hint=f"prompt ≈ {len(prompt):,} chars",

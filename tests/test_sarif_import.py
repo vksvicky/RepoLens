@@ -342,7 +342,7 @@ def test_fallback_scanner_refresh_keeps_import_sarif_once(tmp_path: Path) -> Non
     )
     mock_run = ScannerRun(tool="semgrep", status="ran", findingCount=0)
 
-    def fake_run_scanners(root: Path, tools: list[str]):
+    def fake_run_scanners(root: Path, tools: list[str], **_kwargs):
         return ([mock_run], [], [])
 
     with (

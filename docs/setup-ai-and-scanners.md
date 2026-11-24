@@ -3,21 +3,21 @@
 **Audience:** anyone setting up RepoLens for the first time.  
 **Related:** [FAQ (plain English)](./faq.md#decisions-in-plain-english-start-here) · Why these options exist
 
-## Recommended daily path
+## Three paths
 
 | Path | Role | Typical deep-audit wall clock |
 |------|------|-------------------------------|
-| **[A. Cloud BYOK](#option-a--cloud-ai-your-own-api-key)** (Bedrock / Vertex / Gemini / Anthropic / OpenAI…) | **Primary** — minutes-scale Slow Brain; code stays in *your* cloud boundary (no RepoLens server) | Often **tens of minutes** for a mid-size repo (not “5 minutes” for every tree) |
-| **[B. Local Ollama](#option-b--local-ai-on-your-computer-e-g-ollama)** | **Air-gap / offline** — hardware-dependent; 14B–32B+ models | Often **1–3+ hours** (or OOM) on thin laptops |
-| **[C. Scanners only](#option-c--checklist-scanners-only-no-ai-narrative)** | PR / CI when you need secrets/CVE lists without narrative | **Seconds–minutes** (no LLM) |
+| **[A. Cloud BYOK](#option-a--cloud-ai-your-own-api-key)** (Bedrock / Vertex / Gemini / Anthropic / OpenAI…) | A key you bring. The prompt stays in your cloud account. RepoLens does not host the model. | Often **tens of minutes** for a mid-size repo (not “5 minutes” for every tree) |
+| **[B. Local Ollama](#option-b--local-ai-on-your-computer-e-g-ollama)** | The model stays on this machine. Hardware-dependent; 14B–32B+ models. | Often **1–3+ hours** (or out of memory) on thin laptops |
+| **[C. Scanners only](#option-c--checklist-scanners-only-no-ai-narrative)** | Secrets and known-bug lists, with no written explanation. | **Seconds–minutes** (no model) |
 
-Do **not** expect a full local 32B deep audit to finish in a few minutes. Prefer BYOK for day-to-day due diligence; keep Ollama for air-gapped hosts that can run a capable model. Order-of-magnitude table: [FAQ — runtime estimates by provider class](./faq.md#runtime-estimates-by-provider-class) · [command atlas](./command-atlas.md#7-how-long-does-a-review-take).
+A full local 32B review takes the time in that table. Which model to run day to day is written here after the local-versus-BYOK benchmark, in [benchmark.md](./benchmark.md). Until those rows exist, pick the path that matches where the code is allowed to go. Order-of-magnitude table: [FAQ — runtime estimates by provider class](./faq.md#runtime-estimates-by-provider-class) · [command atlas](./command-atlas.md#7-how-long-does-a-review-take).
 
 RepoLens itself is the **review process**. Pick **one** path (you can combine A or B with C later):
 
 | Option | Best when… | Full written report? |
 |--------|------------|----------------------|
-| **[A. Cloud BYOK](#option-a--cloud-ai-your-own-api-key)** | Recommended daily / enterprise private cloud | Yes |
+| **[A. Cloud BYOK](#option-a--cloud-ai-your-own-api-key)** | Excerpts may go to your cloud account | Yes |
 | **[B. Local Ollama](#option-b--local-ai-on-your-computer-e-g-ollama)** | Air-gap; code must never leave the machine | Yes (if hardware fits) |
 | **[C. Scanners only](#option-c--checklist-scanners-only-no-ai-narrative)** | PR gates / inventory without AI narrative | No — inventory only |
 
@@ -35,12 +35,12 @@ RepoLens itself is the **review process**. Pick **one** path (you can combine A 
 1. Install **[Git](https://git-scm.com/downloads)** if you do not have it.  
 2. Have the **project folder** on your computer, **or** use a remote (`--github` / `--git-url` — see [remote-sources.md](./remote-sources.md)).  
 3. Decide how private the code is:
-   - OK to send excerpts to **your** approved cloud AI (BYOK) → **Option A (recommended)**.  
+   - OK to send excerpts to **your** approved cloud AI (BYOK) → **Option A**.  
    - Must stay on this machine → Option B (air-gap; skip cloud keys; budget hours + RAM).
 
 ---
 
-## Option A — Cloud AI (your own API key) — recommended daily
+## Option A — Cloud AI (your own API key)
 
 ### What you are doing
 You create an account with an AI company (or use Bedrock / Vertex in your cloud), copy a **secret key**, and let RepoLens use that key to read code excerpts and write the report. RepoLens never hosts the model — **bring your own key (BYOK)**.
@@ -215,9 +215,9 @@ All first-class BYOK providers and `openai_compatible` use the **same `--deep` p
 ## Option B — Local AI on your computer (e.g. Ollama) — air-gap
 
 ### What you are doing
-You install a program that runs an AI model **on your machine**. RepoLens talks to that local program. No cloud API key is required for the AI chat. This is the **air-gap** path — not the recommended daily path unless policy forbids BYOK.
+You install a program that runs an AI model **on your machine**. RepoLens talks to that local program. No cloud API key is required for the AI chat. This is the **air-gap** path: the model stays on this machine.
 
-**Hardware caveat:** capable deep review usually wants **14B–32B+**. Thin laptops often OOM or take **hours**. Prefer Option A (BYOK) when you need minutes-scale due diligence.
+**Hardware caveat:** a deep review on this path usually wants **14B–32B+**. Thin laptops often run out of memory or take **hours**. The measured choice between this path and a cloud key is added after the benchmark in [benchmark.md](./benchmark.md).
 
 ### Steps
 

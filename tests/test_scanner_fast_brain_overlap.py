@@ -57,7 +57,7 @@ def test_fast_brain_starts_while_the_scanner_call_is_in_flight(tmp_path: Path) -
     scanner_entered = threading.Event()
     fast_started = threading.Event()
 
-    def fake_scanners(_root: Path, _tools: list[str]):
+    def fake_scanners(_root: Path, _tools: list[str], **_kwargs):
         order.append("scanner-start")
         scanner_entered.set()
         assert fast_started.wait(2)
@@ -101,3 +101,48 @@ def test_fast_brain_starts_while_the_scanner_call_is_in_flight(tmp_path: Path) -
         ))
     assert order.index("scanner-start") < order.index("fast-start") < order.index("scanner-end")
     assert order.index("scanner-end") < order.index("supply") < order.index("fallback")
+
+
+def test_scanner_wait_says_which_tool_is_still_running(tmp_path: Path) -> None:
+    import time
+    from io import StringIO
+
+    from rich.console import Console
+
+    from repolens.pipeline.run_collect import _postprocess_scanner_issues
+    from repolens.progress import ReviewProgress
+
+    buf = StringIO()
+    prog = ReviewProgress(
+        heartbeat_seconds=0.05,
+        console=Console(file=buf, force_terminal=False, width=160),
+    )
+
+    def slow(_root: Path, tools: list[str], on_finished=None):
+        time.sleep(0.12)
+        if on_finished is not None:
+            on_finished(tools[0], 0.1)
+        run = ScannerRun(tool=tools[0], status="ran", findingCount=0)
+        return [run], [], []
+
+    state = ReviewRun(
+        path=tmp_path,
+        mode="review",
+        config=RepoLensConfig(),
+        progress=prog,
+    )
+    state.prog = prog
+    state.root = tmp_path
+    state.cfg = RepoLensConfig()
+    state.tools = ["trivy"]
+    state.import_sarif = None
+    state.scanner_issues = []
+    state.scanner_runs = []
+    state.scanner_gaps = []
+    with patch("repolens.pipeline.run_collect.run_scanners", slow):
+        _postprocess_scanner_issues(state)
+    text = buf.getvalue()
+    assert text.count("Scanners: running trivy") == 1
+    assert "still running: trivy" in text
+    assert "Scanners: running trivy… — still running" not in text
+    assert "Scanners: trivy finished (0.1s)" in text

@@ -54,7 +54,7 @@ def test_two_lane_headline_includes_counts() -> None:
     line = format_two_lane_headline(report)
     assert "Fast Brain: 184" in line
     assert "Slow Brain: 26" in line
-    assert "4 high" in line.lower() or "High 4" in line
+    assert "Release gate failed" in line
 
 
 def test_two_lane_headline_includes_lane_seconds_when_present():
@@ -185,7 +185,7 @@ def test_markdown_heading_names_the_reviewed_project(tmp_path: Path) -> None:
     assert head.startswith(f"# Gate review report — {reviewed.name} — ")
     assert f"**Project:** `{reviewed.name}`" in head
     assert f"**Path:** `{reviewed}`" in head
-    assert f"**Git:** `{branch} {sha[:12]}` (dirty)" in head
+    assert f"**Source:** `Local git · {branch} {sha[:12]} (dirty)`" in head
     assert f"**RepoLens:** `{version}`" in head
 
 
@@ -248,10 +248,11 @@ def test_metrics_and_coverage_explain_formulas(tmp_path: Path) -> None:
     assert "[Checklist](#checklist)" in text
     assert "Reliability audit 55%" in text
     assert "Medium and Low findings do not change" in text
-    assert "| Critical | 0 |" in text
-    assert "| High | 1 |" in text
-    assert "| Medium | 2 |" in text
-    assert "| Low | 3 |" in text
+    assert "**Release gate:** Failed." in text
+    assert "| Release gate | Failed |" not in text
+    assert "1 high, 2 medium, 3 low" in text
+    assert "| Confirmed items |" not in text
+    assert "| Gate critical |" not in text
     assert "| Duration | 1h 12m 17s |" in text
     assert "| Duration | 4337" not in text
     assert "### Answered" in text
@@ -277,7 +278,7 @@ def test_markdown_notes_llm_skipped_but_keeps_counts(tmp_path: Path) -> None:
     text = write_markdown_report(report, tmp_path, mode="review").read_text(
         encoding="utf-8"
     )
-    assert "Critical 0" in text
+    assert "Nothing was recorded." in text
     assert "**LLM:** skipped" in text
 
 

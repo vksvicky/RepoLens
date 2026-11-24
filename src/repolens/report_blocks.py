@@ -46,14 +46,17 @@ def _scanner_ratio(report: FindingReport) -> str | None:
 
 def deterministic_gate_lines(report: FindingReport) -> list[str]:
     """Heading plus one detail line for the scanner and Fast Brain gate."""
-    verdict = "PASS" if deterministic_gate_passes(report) else "FAIL"
     high_count = report.summary.critical + report.summary.high
+    if deterministic_gate_passes(report):
+        verdict = "Scanner gate: no critical or high"
+    else:
+        verdict = f"Scanner gate: {high_count} critical or high"
     parts: list[str] = []
     ratio = _scanner_ratio(report)
     if ratio is not None:
         parts.append(ratio)
     parts.append(f"Fast Brain Critical/High {high_count}")
-    return [f"DETERMINISTIC GATE: {verdict}", "  " + " · ".join(parts)]
+    return [verdict, "  " + " · ".join(parts)]
 
 
 def _kept_pass(report: FindingReport, role: str) -> bool:

@@ -10,7 +10,7 @@ from repolens.deep import (
     coverage_checklist_tail,
     coverage_closure_prompt,
 )
-from repolens.llm import default_model, resolve_llm_timeout
+from repolens.llm import default_model
 from repolens.pipeline.deep_job import DeepJob
 from repolens.pipeline.prompt import _append_source_files
 from repolens.progress import LlmGenerateProgress, ReviewProgress
@@ -18,13 +18,9 @@ from repolens.schema import FindingReport, Summary
 
 
 def _ollama_wait_bits(progress: LlmGenerateProgress, base: str | None) -> list[str]:
-    from repolens.provider_status import ollama_running_summary
-
-    bits = [progress.summary()]
-    live = ollama_running_summary(base)
-    if live:
-        bits.append(live)
-    return bits
+    """Heartbeat text for one pass. The host line is not repeated here."""
+    del base
+    return [progress.summary()]
 
 
 def _pass_report(result, pass_name: str, prog: ReviewProgress) -> FindingReport:
@@ -50,8 +46,6 @@ def _run_deep_pass(job: DeepJob):
     raw_dir = job.raw_dir
     model_name = job.model_name
     provider = job.provider
-    timeout = job.timeout
-    file_work = job.file_work
     from repolens.llm_structured import analyze_structured
 
     prog.phase(f"→ Deep pass {idx}/{n} ({deep_pass.name})…")
@@ -66,10 +60,7 @@ def _run_deep_pass(job: DeepJob):
     prompt += coverage_checklist_tail(deep_pass.coverage_ids)
     if prompt_prefix:
         prompt = prompt_prefix + "\n\n" + prompt
-    wait_label = (
-        f"Deep pass {idx}/{n} ({deep_pass.name}) — {model_name} via {provider} "
-        f"(timeout {timeout:g}s — large repos can take several minutes)"
-    )
+    wait_label = f"Deep pass {idx}/{n} ({deep_pass.name}) — {model_name} via {provider}"
     wait_hint = (
         "streaming chat completions; "
         f"prompt ≈ {len(prompt):,} chars; "
@@ -78,9 +69,14 @@ def _run_deep_pass(job: DeepJob):
         f"{len(deep_pass.coverage_ids)} coverage id(s)"
     )
     gen = LlmGenerateProgress()
-    gen.file_work = file_work
-    ollama_base = cfg.model.base_url if provider == "ollama" else None
-    use_ollama = provider == "ollama"
+    total = job.files_total or len(deep_pass.files)
+    gen.file_work = f"{job.files_done} of {total} files"
+    if provider == "ollama":
+        from repolens.provider_status import ollama_running_summary
+
+        live = ollama_running_summary(cfg.model.base_url)
+        if live:
+            prog.detail(live)
     from repolens.pipeline.pass_timing import StreamClock
 
     clock = StreamClock()
@@ -90,8 +86,6 @@ def _run_deep_pass(job: DeepJob):
         gen.note_delta(text)
 
     def status_fn(progress: LlmGenerateProgress = gen) -> str | None:
-        if use_ollama:
-            return " | ".join(_ollama_wait_bits(progress, ollama_base))
         return progress.summary()
 
     clock.start()
@@ -192,7 +186,6 @@ def _apply_coverage_closure(
 
     prog.phase(f"→ Coverage closure: {len(missed)} unanswered checklist id(s)…")
     provider = cfg.model.provider or "unknown"
-    timeout = resolve_llm_timeout(cfg.model)
     gen = LlmGenerateProgress()
     clock = StreamClock()
     prompt = coverage_closure_prompt(
@@ -208,7 +201,7 @@ def _apply_coverage_closure(
 
     clock.start()
     with prog.waiting(
-        f"Coverage closure — {model_name} via {provider} (timeout {timeout:g}s)",
+        f"Coverage closure — {model_name} via {provider}",
         hint=f"{len(missed)} checklist id(s); no source re-pack",
         status_fn=lambda progress=gen: progress.summary(),
     ):

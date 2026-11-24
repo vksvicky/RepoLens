@@ -12,6 +12,22 @@ It is a local CLI. There is no hosted dashboard. Scanners, tests, and your exist
 
 A report is evidence, not a “% secure” score. If you will read the report and not run the tool, start with [RepoLens in plain language](https://github.com/vksvicky/RepoLens/blob/main/docs/for-everyone.md).
 
+## Fast Brain and Slow Brain
+
+A review has three lanes. They look at different amounts of the tree, and they finish on different clocks.
+
+| Lane | What it does | How much it sees | How long |
+|---|---|---|---|
+| **Fast Brain** | Fixed checks, with no model. Findings and a quality scorecard. | The matched tree, up to 10,000 files | Seconds |
+| **Slow Brain** | The model writes the P1, P2, and P3 explanation. | A chosen set, 200 files by default. The report states the count. | Minutes to hours. A local 32B model spends that time reading each new prompt, then writing the answer. |
+| **Scanners** | Gitleaks, Semgrep, OSV, Trivy, and Checkov. | The whole tree | Seconds to a few minutes |
+
+Fast Brain records, on the matched files: files and functions that are too long, deep nesting, near-duplicate blocks, long parameter lists, boolean flags the function branches on, repeated numbers, logging mistakes (a secret in a log, a dropped traceback, a message built before the call), plain HTTP, missing secret patterns in `.gitignore`, CI and standards gaps, and script hygiene. On Python it also counts cyclomatic and cognitive complexity, and it counts test files and test cases. The import graph, for Python cycles, runs beside Fast Brain.
+
+Slow Brain is one model request per band: Security, then Reliability, then Architecture, then a short checklist pass when coverage is still open. Each request is a new prompt, so a model already in memory still reads that prompt from the start and then writes the JSON answer. A saved pass whose files still match is kept and is not run again.
+
+Which flags turn a lane on: [command-atlas.md](https://github.com/vksvicky/RepoLens/blob/main/docs/command-atlas.md#fast-brain-vs-slow-brain-commands--examples).
+
 ## Install and run
 
 ```bash

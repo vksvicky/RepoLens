@@ -150,6 +150,11 @@ def test_unanswered_questions_say_what_to_do() -> None:
     assert "Re-run" in silent
     assert "coverage:" not in silent
 
+    scores = explain_missed_id("arch.scores", [])
+    assert "1–10 scores" in scores
+    assert "architecture, security, maintainability" in scores
+    assert scores.index("Production readiness scores") < scores.index("arch.scores")
+
     rejected = explain_missed_id(
         "arch.licensing",
         ["coverage:arch.licensing: missed — lazy N/A rejected (not reviewed)"],

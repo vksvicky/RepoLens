@@ -28,10 +28,15 @@ The number on the report says **how complete this review was**. A high number me
 
 Read the three traffic lights first: security, reliability, architecture. Then read items marked **Critical** or **High**. Those are the ones to discuss. Medium and Low can wait.
 
-The report also says how much of the project each kind of check looked at:
+The report also says how much of the project each kind of check looked at. Three lanes do that work.
 
-- The automatic checkers can walk the **whole** project.
-- The written explanation looks at a **chosen set** of files, usually up to 200, and the report says how many.
+| Name in the report | What it does | How much it sees | How long |
+|---|---|---|---|
+| **Fast Brain** | Fixed checks, with no model. It flags files and functions that are too long, deep nesting, copied blocks, logging mistakes, weak web links, a `.gitignore` that would not catch a password file, and gaps in the project's CI or standards notes. On Python it also counts how tangled a function is, and how many tests exist. | A large share of the project, up to 10,000 files | Seconds |
+| **Slow Brain** | The written explanation: security, then reliability, then architecture. This is the model. | A chosen set of files, usually up to 200. The report says how many. | Minutes to hours when the model runs on the team's own computer. Most of that time is the model reading the question and writing the answer. |
+| **Checkers** | Secret search, pattern check, known-bug list, container check, and the infrastructure check | The whole project | Seconds to a few minutes |
+
+A model that is already loaded still takes that Slow Brain time. Loading it once only skips the startup. Each explanation is a new question, and the model reads and writes it from the start.
 
 ## What the automatic checks are looking for
 

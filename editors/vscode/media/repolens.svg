@@ -1,4 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none">
-  <rect x="1" y="1" width="14" height="14" rx="2" stroke="#c5c5c5" stroke-width="1.5"/>
-  <path d="M4 8h8M8 4v8" stroke="#c5c5c5" stroke-width="1.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="100%" height="100%">
+  <!-- Bottom Isometric Slate Layer -->
+  <path d="M 12 21 L 3 16.2 L 12 11.4 L 21 16.2 Z" fill="#334155" stroke="#64748b" stroke-width="0.9" stroke-linejoin="round" />
+
+  <!-- Middle Isometric Sage Green Layer -->
+  <path d="M 12 17.5 L 3 12.7 L 12 7.9 L 21 12.7 Z" fill="#34d399" fill-opacity="0.35" stroke="#6ee7b7" stroke-width="0.9" stroke-linejoin="round" />
+
+  <!-- Top Isometric Frosted Blue Layer -->
+  <path d="M 12 14 L 3 9.2 L 12 4.4 L 21 9.2 Z" fill="#3b82f6" fill-opacity="0.55" stroke="#93c5fd" stroke-width="1" stroke-linejoin="round" />
+
+  <!-- Subtle Magnifying Lens Resting on Top Right -->
+  <circle cx="15.5" cy="9.2" r="3.1" fill="#0f172a" fill-opacity="0.65" stroke="#f8fafc" stroke-width="1.2" />
+  <path d="M 17.8 11.3 L 20.6 13.5" stroke="#cbd5e1" stroke-width="1.6" stroke-linecap="round" />
 </svg>

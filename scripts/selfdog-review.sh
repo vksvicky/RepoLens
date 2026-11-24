@@ -10,11 +10,23 @@
 # Reviews this checkout. When TARGET is set, reviews that tree instead and
 # still writes the report under reports/selfdog-deep in this checkout.
 # The dev install may point at another checkout. PYTHONPATH keeps this
-# checkout's src first. Often an hour or more on local qwen2.5-coder:32b.
+# checkout's src first. full reviews Security, Reliability, and Architecture
+# on the git change set. whole sends the whole tree and can take an hour or more.
 # Extra flags are added at the end of the review. --timeout 7200 is the
-# longest one model pass may run. --dry-run counts files and does not write HTML.
+# longest one model pass may run on whole. --dry-run counts files and does not write HTML.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+# Copy first. Bash reads this file as it runs, so a later edit splices a long review.
+if [[ -z "${SELFDOG_COPY:-}" ]]; then
+  repo="$(cd "$(dirname "$0")/.." && pwd)"
+  copy="$(mktemp "${TMPDIR:-/tmp}/selfdog-review.XXXXXX")"
+  cp "$0" "$copy"
+  chmod +x "$copy"
+  export SELFDOG_COPY=1
+  export SELFDOG_REPO="$repo"
+  exec bash "$copy" "$@"
+fi
+trap 'rm -f "$0"' EXIT
+cd "${SELFDOG_REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
 
 review_path="${TARGET:-.}"
 out_dir="reports/selfdog-deep"
@@ -37,26 +49,36 @@ show_menu() {
 RepoLens selfdog
 
   1  full
-     Full review, then one HTML file for that run. Often an hour or more.
-     repolens review --path "$TARGET" --out reports/selfdog-deep --full --full-audit --deep --scanners gitleaks,semgrep,osv,trivy,checkov --model qwen2.5-coder:32b --timeout 7200 --verbose
+     Security, Reliability, and Architecture. The model sees the git change set.
+     Scanners still see the whole tree. With no change set, the model sees the whole tree.
+     repolens review --path "$TARGET" --out reports/selfdog-deep --full-audit --deep --git-diff auto --scanners gitleaks,semgrep,osv,trivy,checkov --model qwen2.5-coder:32b --timeout 1800
 
   2  html [report.md]
      HTML only, for a report you already have. Omit the file to use the newest run in reports/selfdog-deep.
      repolens export <report.md> --report-html <report.html>
 
   3  changed
-     This change-set. One deep pass. Scanners still see the whole tree.
-     repolens review --path "$TARGET" --out reports/selfdog-deep --full-audit --deep --deep-passes 1 --git-diff auto --scanners gitleaks,semgrep,osv,trivy,checkov --model qwen2.5-coder:32b --timeout 1800 --verbose
+     Security only, on the git change set. Reliability and Architecture are not sent to the model.
+     Scanners still see the whole tree.
+     repolens review --path "$TARGET" --out reports/selfdog-deep --full-audit --deep --deep-passes 1 --git-diff auto --scanners gitleaks,semgrep,osv,trivy,checkov --model qwen2.5-coder:32b --timeout 1800
 
   4  short
-     One deep pass. Markdown and JSON. No scanners unless you add them.
-     repolens review --path "$TARGET" --out reports/selfdog-deep --full-audit --deep --deep-passes 1 --model qwen2.5-coder:32b --timeout 3600 --verbose --format both
+     Security only. Markdown and JSON. No scanners unless you add them.
+     repolens review --path "$TARGET" --out reports/selfdog-deep --full-audit --deep --deep-passes 1 --model qwen2.5-coder:32b --timeout 3600 --format both
 
   5  fast
      Scanners and measurements only. No model.
-     repolens review --path "$TARGET" --out reports/selfdog-deep --scanners-only --scanners gitleaks,semgrep,osv,trivy,checkov --sarif --verbose
+     repolens review --path "$TARGET" --out reports/selfdog-deep --scanners-only --scanners gitleaks,semgrep,osv,trivy,checkov --sarif
 
-Choice [1-5]:
+  6  explain [report.md]
+     HTML for that report, plus an explanation of each issue taken from the report itself. No model.
+     repolens export <report.md> --report-html <report.html> --explain
+
+  7  whole
+     Security, Reliability, and Architecture on the whole tree, then HTML. Often an hour or more.
+     repolens review --path "$TARGET" --out reports/selfdog-deep --full --full-audit --deep --scanners gitleaks,semgrep,osv,trivy,checkov --model qwen2.5-coder:32b --timeout 7200
+
+Choice [1-7]:
 TARGET sets the tree under review. The report still lands in reports/selfdog-deep here.
 --dry-run counts files and does not write HTML. Extra flags after a choice are added to that review.
 EOF
@@ -65,15 +87,17 @@ EOF
 ask_choice() {
   local picked=""
   while true; do
-    read -r -p "Choice [1-5]: " picked
+    read -r -p "Choice [1-6]: " picked
     case "$picked" in
       1|full) choice="full"; return ;;
       2|html) choice="html"; return ;;
       3|changed) choice="changed"; return ;;
       4|short) choice="short"; return ;;
       5|fast) choice="fast"; return ;;
+      6|explain) choice="explain"; return ;;
+      7|whole) choice="whole"; return ;;
       q|quit) exit 0 ;;
-      *) echo "Enter 1, 2, 3, 4, or 5." ;;
+      *) echo "Enter 1, 2, 3, 4, 5, 6, or 7." ;;
     esac
   done
 }
@@ -92,10 +116,14 @@ latest_report() {
 }
 
 write_html() {
-  local report="$1" dest="$1"
+  local report="$1" dest="$1" mode="${2:-}"
   dest="${dest%.json}"
   dest="${dest%.md}.html"
-  "${REPOLENS[@]}" export "$report" --report-html "$dest"
+  if [[ "$mode" == "explain" ]]; then
+    "${REPOLENS[@]}" export "$report" --report-html "$dest" --explain
+  else
+    "${REPOLENS[@]}" export "$report" --report-html "$dest"
+  fi
 }
 
 choice=""
@@ -117,7 +145,7 @@ else
         exit 0
       fi
       ;;
-    full|html|changed|short|fast)
+    full|html|changed|short|fast|explain|whole)
       choice="$1"
       shift
       ;;
@@ -130,14 +158,14 @@ else
   esac
 fi
 
-if [[ "$choice" == "html" ]]; then
+if [[ "$choice" == "html" || "$choice" == "explain" ]]; then
   report=""
   if [[ $# -gt 0 && "$1" != -* ]]; then
     report="$1"
     shift
   fi
   if [[ $# -gt 0 ]]; then
-    echo "html takes only the report file." >&2
+    echo "That choice takes only the report file." >&2
     exit 2
   fi
   if [[ -z "$report" ]]; then
@@ -147,12 +175,12 @@ if [[ "$choice" == "html" ]]; then
     echo "No gate_review_report_*.json under $out_dir" >&2
     exit 2
   fi
-  write_html "$report"
+  write_html "$report" "$choice"
   exit 0
 fi
 
 case "$choice" in
-  full|changed|short|fast) ;;
+  full|changed|short|fast|whole) ;;
   *)
     echo "Unknown choice: $choice" >&2
     show_menu
@@ -167,32 +195,56 @@ for arg in "$@"; do
   fi
 done
 
+change_set_ready() {
+  local py="python3"
+  if [[ -x .venv/bin/python3 ]]; then
+    py=".venv/bin/python3"
+  fi
+  SELFDOG_REVIEW_PATH="$review_path" "$py" - <<'PY'
+from pathlib import Path
+import os
+from repolens.changeset import list_git_changed_paths
+from repolens.git_refs import resolve_diff_base
+root = Path(os.environ["SELFDOG_REVIEW_PATH"]).resolve()
+base = resolve_diff_base(cli_base=None, cwd=root)
+paths = list_git_changed_paths(root, base, include_dirty=True)
+print("yes" if paths else "no")
+PY
+}
+
 args=(review --path "$review_path" --out reports/selfdog-deep)
+scanners=(--scanners gitleaks,semgrep,osv,trivy,checkov)
 case "$choice" in
   full)
-    args+=(
-      --full --full-audit --deep
-      --scanners gitleaks,semgrep,osv,trivy,checkov
-      --model qwen2.5-coder:32b --timeout 7200 --verbose
-    )
+    if [[ "$(change_set_ready)" == "yes" ]]; then
+      args+=(--full-audit --deep --git-diff auto "${scanners[@]}")
+      args+=(--model qwen2.5-coder:32b --timeout 1800)
+    else
+      args+=(--full --full-audit --deep "${scanners[@]}")
+      args+=(--model qwen2.5-coder:32b --timeout 7200)
+    fi
+    ;;
+  whole)
+    args+=(--full --full-audit --deep "${scanners[@]}")
+    args+=(--model qwen2.5-coder:32b --timeout 7200)
     ;;
   changed)
-    args+=(
-      --full-audit --deep --deep-passes 1 --git-diff auto
-      --scanners gitleaks,semgrep,osv,trivy,checkov
-      --model qwen2.5-coder:32b --timeout 1800 --verbose
-    )
+    args+=(--full-audit --deep --deep-passes 1 --git-diff auto "${scanners[@]}")
+    args+=(--model qwen2.5-coder:32b --timeout 1800)
     ;;
   short)
-    args+=(
-      --full-audit --deep --deep-passes 1
-      --model qwen2.5-coder:32b --timeout 3600 --verbose --format both
-    )
+    args+=(--full-audit --deep --deep-passes 1)
+    args+=(--model qwen2.5-coder:32b --timeout 3600 --format both)
     ;;
   fast)
-    args+=(--scanners-only --scanners gitleaks,semgrep,osv,trivy,checkov --sarif --verbose)
+    args+=(--scanners-only "${scanners[@]}" --sarif)
     ;;
 esac
+
+if [[ "${SELFDOG_PLAN:-}" == "1" ]]; then
+  printf '%s\n' "${args[@]}"
+  exit 0
+fi
 
 set +e
 "${REPOLENS[@]}" "${args[@]}" "$@"

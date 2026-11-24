@@ -318,4 +318,6 @@ def run_or_resume_pass(job: DeepJob) -> tuple[FindingReport, str, bool, int]:
         provider=provider,
         timeout=timeout,
         file_work=file_work,
+        files_done=files_done,
+        files_total=files_total or len(deep_pass.files),
     ))

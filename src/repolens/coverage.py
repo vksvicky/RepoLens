@@ -217,6 +217,12 @@ _FIX_POINTER = (
     "Findings under P1, P2, and P3 are the changes that make the product more secure and stable."
 )
 
+# The title alone does not say which scores the question asked for.
+_SCORES_IN_WORDS = (
+    "the 1–10 scores for architecture, security, maintainability, "
+    "performance, scalability, and production readiness"
+)
+
 
 def checklist_title(cid: str) -> str:
     """Human title for a checklist id. Unknown ids stay as the id."""
@@ -228,6 +234,8 @@ def checklist_title(cid: str) -> str:
 
 def _question_label(cid: str) -> str:
     title = checklist_title(cid)
+    if cid == "arch.scores":
+        return f"{title}: {_SCORES_IN_WORDS} ({cid})"
     if title == cid:
         return cid
     return f"{title} ({cid})"

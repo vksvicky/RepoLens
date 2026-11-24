@@ -220,6 +220,29 @@ def test_run_scanners_collects_gaps(tmp_path: Path) -> None:
     assert any("gitleaks" in g for g in gaps)
 
 
+def test_run_scanners_reports_each_tool_when_it_returns(tmp_path: Path) -> None:
+    from repolens.scanners.base import ScannerResult
+    from repolens.scanners.runner import still_running
+
+    runners = {"gitleaks": MagicMock(), "semgrep": MagicMock(), "trivy": MagicMock()}
+    finished: list[str] = []
+    with patch("repolens.scanners.runner._RUNNERS", runners) as mocked:
+        for name in runners:
+            mocked[name].return_value = ScannerResult(
+                run=ScannerRun(tool=name, status="ran", findingCount=0)
+            )
+        run_scanners(
+            tmp_path,
+            ["gitleaks", "semgrep", "trivy"],
+            on_finished=lambda tool, _elapsed: finished.append(tool),
+        )
+    assert set(finished) == {"gitleaks", "semgrep", "trivy"}
+    assert still_running(["gitleaks", "semgrep", "trivy"], {"trivy"}) == (
+        "still running: trivy"
+    )
+    assert still_running(["gitleaks"], set()) == "all scanners returned"
+
+
 def test_scanners_only_pipeline(tmp_path: Path) -> None:
     (tmp_path / "a.py").write_text("print(1)\n", encoding="utf-8")
     cfg = RepoLensConfig(

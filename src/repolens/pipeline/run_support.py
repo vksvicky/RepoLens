@@ -142,32 +142,11 @@ def _invoke_deep_llm(state) -> None:
         state.pass_timings = close_pass_timings(token)
 
 
-def _status_with_ollama(gen, ollama_base: str | None):
-    def status_fn(tick=gen, base: str | None = ollama_base) -> str | None:
-        from repolens.provider_status import ollama_running_summary
-
-        bits = [tick.summary()]
-        live = ollama_running_summary(base)
-        if live:
-            bits.append(live)
-        return " | ".join(bits)
-
-    return status_fn
-
-
-def _status_without_ollama(gen):
+def _status_summary(gen):
     def status_fn(tick=gen) -> str | None:
         return tick.summary()
 
     return status_fn
-
-
-def _ollama_status_fn(gen, ollama_base: str | None, use_ollama: bool):
-    return (
-        _status_with_ollama(gen, ollama_base)
-        if use_ollama
-        else _status_without_ollama(gen)
-    )
 
 
 def _invoke_single_llm(state) -> None:
@@ -175,8 +154,13 @@ def _invoke_single_llm(state) -> None:
     from repolens.progress import LlmGenerateProgress
 
     gen = LlmGenerateProgress()
-    ollama_base = state.cfg.model.base_url if state.provider == "ollama" else None
-    status_fn = _ollama_status_fn(gen, ollama_base, state.provider == "ollama")
+    if state.provider == "ollama":
+        from repolens.provider_status import ollama_running_summary
+
+        live = ollama_running_summary(state.cfg.model.base_url)
+        if live:
+            state.prog.detail(live)
+    status_fn = _status_summary(gen)
     with state.prog.waiting(
         state.llm_label,
         hint="streaming chat completions",
@@ -302,6 +286,7 @@ def _build_finished_provenance(state):
         journal_tip_hash,
         prompt_template_hash,
         scanner_binary_digests,
+        source_label,
     )
     from repolens.schema import ProvenanceBlock
 
@@ -309,6 +294,7 @@ def _build_finished_provenance(state):
     state.report.provenance = ProvenanceBlock(
         repoLensVersion=__version__,
         reviewedPath=str(state.root),
+        sourceLabel=source_label(state.root),
         gitSha=_git_sha(state.root),
         gitBranch=git_branch(state.root),
         model=state.cfg.model.model,
@@ -395,6 +381,37 @@ def _enforce_memory_ceiling(state) -> None:
         state.prog.phase(hint)
     if stop:
         raise MemoryCeilingError(hint or "memory ceiling")
+
+
+def _scan_while_talking(state, run_scanners) -> None:
+    """Run the scanners and keep a line on screen until the last one returns."""
+    import threading
+
+    pending = list(state.tools)
+    lock = threading.Lock()
+
+    def on_finished(tool: str, elapsed: float) -> None:
+        with lock:
+            if tool in pending:
+                pending.remove(tool)
+        state.prog.phase(f"Scanners: {tool} finished ({elapsed}s)")
+
+    def status() -> str:
+        from repolens.scanners.runner import still_running
+
+        with lock:
+            return still_running(list(state.tools), set(pending))
+
+    with state.prog.waiting(
+        f"Scanners: running {', '.join(state.tools)}…",
+        status_fn=status,
+        live=True,
+    ):
+        state.scanner_runs, state.scanner_issues, state.scanner_gaps = run_scanners(
+            state.root,
+            state.tools,
+            on_finished=on_finished,
+        )
 
 
 def _overlap_scanners_and_fast_brain(state, *, postprocess, supply, fast_brain) -> None:

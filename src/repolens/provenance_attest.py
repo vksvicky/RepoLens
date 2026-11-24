@@ -10,6 +10,100 @@ from pathlib import Path
 
 from repolens.pipeline.pass_cache import PROMPT_TEMPLATE_VERSION
 
+_KNOWN_HOSTS = (
+    ("github.com", "GitHub"),
+    ("bitbucket.org", "Bitbucket"),
+    ("gitlab.com", "GitLab"),
+    ("dev.azure.com", "Azure DevOps"),
+    ("visualstudio.com", "Azure DevOps"),
+    ("huggingface.co", "Hugging Face"),
+)
+
+
+def host_label(url: str) -> str:
+    """Name the repository host. An unknown host keeps its hostname."""
+    lowered = url.strip().lower()
+    if lowered.startswith("git@"):
+        host = lowered.split("@", 1)[1].split(":", 1)[0]
+    else:
+        rest = lowered.split("://", 1)[-1]
+        host = rest.split("/", 1)[0]
+        if "@" in host:
+            host = host.rsplit("@", 1)[1]
+        host = host.split(":", 1)[0]
+    host = host.strip()
+    for needle, label in _KNOWN_HOSTS:
+        if host == needle or host.endswith(f".{needle}"):
+            return label
+    return host or "Local git"
+
+
+def _git_text(root: Path, args: list[str]) -> str | None:
+    try:
+        completed = subprocess.run(
+            ["git", *args],
+            cwd=root,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        logging.getLogger(__name__).debug("handled expected error", exc_info=True)
+        return None
+    if completed.returncode != 0:
+        return None
+    text = (completed.stdout or "").strip()
+    return text or None
+
+
+def _remote_url(root: Path) -> str | None:
+    origin = _git_text(root, ["remote", "get-url", "origin"])
+    if origin:
+        return origin
+    names = _git_text(root, ["remote"])
+    if not names:
+        return None
+    name = names.splitlines()[0].strip()
+    if not name:
+        return None
+    return _git_text(root, ["remote", "get-url", name])
+
+
+def source_label(root: Path) -> str:
+    """Local folder, local git, or the host the remote points at."""
+    if _git_text(root, ["rev-parse", "--is-inside-work-tree"]) != "true":
+        return "Local folder"
+    url = _remote_url(root)
+    if not url:
+        return "Local git"
+    return host_label(url)
+
+
+def source_value(prov) -> str | None:
+    """One source line for the summary, the report, and the JSON label."""
+    if prov is None:
+        return None
+    label = prov.sourceLabel
+    if not label and prov.reviewedPath:
+        path = Path(prov.reviewedPath)
+        if path.exists():
+            label = source_label(path)
+    if not label:
+        if prov.gitSha:
+            label = "Local git"
+        elif prov.reviewedPath:
+            label = "Local folder"
+        else:
+            return None
+    if label == "Local folder":
+        return "Local folder"
+    state = {True: "dirty", False: "clean"}.get(prov.dirtyTree, "unknown")
+    branch = f"{prov.gitBranch} " if prov.gitBranch else ""
+    sha = (prov.gitSha or "")[:12]
+    commit = f"{branch}{sha}".strip() or "no commit"
+    return f"{label} · {commit} ({state})"
+
 
 def git_branch(root: Path) -> str | None:
     try:

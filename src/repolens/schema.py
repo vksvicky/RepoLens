@@ -203,6 +203,8 @@ class ProvenanceBlock(BaseModel):
 
     repoLensVersion: str | None = None
     reviewedPath: str | None = None
+    # Local folder, Local git, or a host name such as Bitbucket. Optional on older reports.
+    sourceLabel: str | None = None
     gitSha: str | None = None
     gitBranch: str | None = None
     model: str | None = None

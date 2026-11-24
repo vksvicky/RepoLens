@@ -39,6 +39,8 @@ The plain-language summary is in the decisions section above.
 | **Slow Brain** | Top **200** (`[general].max_files`) | LLM deep / single-shot sample; `--ci` triage often fewer (hit files only) |
 | **Scanners** | **Full tree** | gitleaks / Semgrep / OSV / Trivy / Checkov |
 
+What each lane checks, and what it leaves alone, is in [command-atlas.md — what each lane can do](./command-atlas.md#what-each-lane-can-do). The [PyPI page](../README.md#fast-brain-and-slow-brain) and [plain-language guide](./for-everyone.md) name the same three lanes.
+
 **Yes — for the LLM narrative** the rest of the tree is unreviewed by the model. **No — for Fast Brain + scanners** on typical repos under the Fast Brain cap.
 
 **How priority order is chosen** (both lanes share the same sort, then different caps):
@@ -450,38 +452,38 @@ To check the **security audit confidence** fix without a 40‑minute full audit:
 
 ## Which model should I use? (quality vs time vs machine)
 
-Findings quality is mostly **model + pack size**, not CPU brand alone. Apple Silicon (M4) is strong for local LLMs; **unified memory** and model size dominate wall time.
+The measured recommendation is added to this repo after the local-versus-BYOK benchmark. Until those two rows exist, this section says what fits a machine and what a run has been seen to cost. It does not name a winner. The pair under measurement, and the rule for writing that recommendation, are in [benchmark.md](./benchmark.md).
 
-**Recommended:** private-cloud **BYOK** (Bedrock / Vertex / Gemini / Anthropic / OpenAI…) for daily deep audits. **Ollama** is the air-gap path — see [setup guide](./setup-ai-and-scanners.md#recommended-daily-path).
+Apple Silicon is strong for a local model. Unified memory and model size dominate wall time. Setup for a cloud key or for Ollama is in the [setup guide](./setup-ai-and-scanners.md).
 
 ### Runtime estimates by provider class
 
-Order-of-magnitude for a **~100–200 file** Slow Brain pack (not a SLA). `repolens plan` prints a coarse pre-flight estimate for the current tree; use this table to pick a provider class first.
+Order-of-magnitude for a **~100–200 file** Slow Brain pack (not a SLA, and not the recommendation). `repolens plan` prints a coarse pre-flight estimate for the current tree.
 
-| Provider class | Typical deep wall clock | Cost shape | When to use |
-|----------------|-------------------------|------------|-------------|
-| **Cloud BYOK** (Bedrock / Vertex / Gemini / Anthropic / OpenAI / Groq…) | Often **tens of minutes** (tokens + multi-pass); not a hard “5 minutes” for every repo | API $/token; stays in *your* cloud account | **Daily / release** due diligence |
-| **Local Ollama 14B–32B+** | Often **1–3+ hours** on mid laptops; high-end Apple Silicon still often **≥1 h** for full deep | Electricity / GPU time; no cloud egress | **Air-gap** when policy forbids BYOK |
-| **Local Ollama 7B** | Faster but thinner narrative | Same | Scoped `--changed` only — not full-audit grade |
-| **`--preset pr` / `--scanners-only`** | **Seconds–minutes** | Free (local tools) | PR CI; no LLM |
+| Provider class | Typical deep wall clock | Cost shape | Fits when |
+|----------------|-------------------------|------------|-----------|
+| **Cloud BYOK** (Bedrock / Vertex / Gemini / Anthropic / OpenAI / Groq…) | Often **tens of minutes** (tokens + multi-pass); not a hard “5 minutes” for every repo | API $/token; stays in *your* cloud account | You bring a key and the prompt may leave the machine |
+| **Local Ollama 14B–32B+** | Often **1–3+ hours** on mid laptops; high-end Apple Silicon still often **≥1 h** for full deep | Electricity / GPU time; no cloud egress | The model stays on the machine and the RAM below can hold it |
+| **Local Ollama 7B** | Faster on the same pack | Same | The machine has about 16 GB or less |
+| **`--preset pr` / `--scanners-only`** | **Seconds–minutes** | Free (local tools) | The run should not call a model |
 
-`repolens plan --path .` (or a dry pre-flight on `review`) surfaces pack size and a lower-band Slow Brain estimate — still budget BYOK vs 32B local from the table above.
+`repolens plan --path .` (or a dry pre-flight on `review`) surfaces pack size and a lower-band Slow Brain estimate.
 
-| Setup | Quality (depth / adherence) | Speed | Notes |
-|-------|----------------------------|-------|-------|
-| Cloud Claude / GPT / Gemini / Bedrock / Vertex | Highest for checklist prose | Minutes–tens of min | **BYOK primary**; same `--deep` pipeline |
-| Local **32B+** coder (e.g. `qwen2.5-coder:32b`) | Strong local | Slow (often ≥1 h full deep) | Air-gap; needs ~24–48 GB+ unified memory |
-| Local **14B** | Medium | Medium–slow | Air-gap daily driver on 16–24 GB |
-| Local **7B** | Thinner / more N/A | Faster | Prefer `--changed` / smaller packs |
-| `--scanners-only` / `--preset pr` | No LLM narrative | Fast | Complements, does not replace playbook review |
+| Setup | Speed seen | Memory |
+|-------|------------|--------|
+| Cloud Claude / GPT / Gemini / Bedrock / Vertex | Minutes–tens of min | The provider's machines. Same `--deep` pipeline |
+| Local **32B+** coder (e.g. `qwen2.5-coder:32b`) | Often ≥1 h for a full deep pack | About 24–48 GB unified memory |
+| Local **14B** | Medium–slow on the same pack | About 16–24 GB |
+| Local **7B** | Faster on the same pack | About 16 GB or less |
+| `--scanners-only` / `--preset pr` | Seconds–minutes | No model |
 
-**Rough local guidance**
+**What fits in memory**
 
-| Machine RAM (unified / system) | Prefer | Avoid for full-audit packs |
-|-------------------------------|--------|----------------------------|
-| ≤16 GB | 7B, deep + `--changed`, or cloud | 32B full-audit on large repos |
-| 24–36 GB | 14B daily; 32B for sentinel / scoped review | Frequent 32B `--full-audit` |
-| 48 GB+ (e.g. high-spec M4) | 32B deep review OK; full-audit for releases | Expect 30–60+ min on large packs anyway |
+| Machine RAM (unified / system) | A model that fits |
+|-------------------------------|-------------------|
+| ≤16 GB | A 7B model, or a cloud key. A 32B model needs more memory. |
+| 24–36 GB | A 14B model. A 32B model fits a short pack. |
+| 48 GB+ (e.g. high-spec M4) | A 32B model. A large pack still takes 30–60+ minutes. |
 
 Guided script warns when a large model is paired with a likely full pack. Timeouts: 7B ~900s, 14B ~1800s, 32B ~3600s per HTTP call (see guided helpers).
 
@@ -650,12 +652,13 @@ See competitive landscape and the Semgrep vs CodeQL study (#93): keep both as ev
 ### Air-gapped Ollama vs private BYOK?
 
 **Fast Brain** (heuristics, grimp, scanners) runs on ordinary hardware in
-seconds. **Slow Brain** deep review needs a capable model: **recommended
-daily path is private BYOK** (Bedrock / Vertex / Gemini / Anthropic /
-OpenAI…) so code stays in approved cloud boundaries without a RepoLens
-server — typically **tens of minutes**, not a hard five-minute SLA.
-Local Ollama typically wants **14B–32B+** (slow or OOM on thin laptops)
-and is the **air-gap** path.
+seconds. **Slow Brain** deep review needs a capable model. A private
+cloud key (Bedrock / Vertex / Gemini / Anthropic / OpenAI…) keeps the
+prompt in that account and has been seen at **tens of minutes**, not a
+hard five-minute SLA. Local Ollama typically wants **14B–32B+** (slow or
+out of memory on thin laptops) and keeps the model on the machine. Which
+of those to run is written after the benchmark, in
+[benchmark.md](./benchmark.md).
 
 Air-gap is *enabled* by Ollama — not “full deep audit instantly offline
 on every machine.” See [runtime estimates by provider class](#runtime-estimates-by-provider-class).
@@ -849,7 +852,7 @@ repolens export reports/gate_review_report_review_YYYY-MM-DD_HHMM.md \
 
 The `.json` sibling must sit next to the Markdown. A directory argument uses the newest `gate_review_report_*.json` in that directory. The page embeds its style, does not call the network, and does not need pandoc. It is the full P1–P3 report. The two-page board summary and `repolens view` stay separate.
 
-`./scripts/selfdog-review.sh` opens a menu. Choice `1` or `full` writes this page after the review. Choice `2` or `./scripts/selfdog-review.sh html <report.md>` does only that step for a run you already have.
+`./scripts/selfdog-review.sh` opens a menu. Choice `1` or `full` reviews Security, Reliability, and Architecture. The model sees the git change set, and the scanners see the whole tree. With no change set, the model sees the whole tree. Choice `3` or `changed` is Security only. Choice `7` or `whole` reviews all three bands on the whole tree. The terminal prints the verdict once: what to fix, the three areas, and whether the release gate failed. The page keeps the longer readings. Choice `2` or `./scripts/selfdog-review.sh html <report.md>` does only that step for a run you already have. Choice `6`, or `./scripts/selfdog-review.sh explain <report.md>`, adds `--explain`. That puts the current code beside the recommended change and does not call the model. The summary and the report open with a reading for each audience. Everyone can tell whether to call the code good. Leadership and non-technical readers see what was confirmed and what the model asked a person to read. Product sees Security, Reliability, and Architecture with a next step. Architects see those as the P1, P2, and P3 sections. Developers see each item, its file, how serious it is, and whether it is confirmed or a review note. The JSON `brief` object carries the same readings. The release gate still fails only on a confirmed critical or high item.
 
 `--report-html` cannot be combined with `--evidence-pack`, `--executive-summary`, `--pdf`, `--gitlab-codequality`, or `--bitbucket-insights`. That combination exits 2. The HTML file is not added to the evidence zip.
 

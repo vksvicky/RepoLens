@@ -83,7 +83,7 @@ def test_continue_line_ignores_an_older_cancel_once_a_run_finished(tmp_path: Pat
 def test_summary_leads_with_file_checks(done: int) -> None:
     gen = LlmGenerateProgress()
     gen.file_work = file_work_line(done, 48)
-    assert gen.summary().startswith(file_work_line(done, 48))
+    assert gen.summary() == file_work_line(done, 48)
     gen.note_delta("token")
-    assert "file checks" in gen.summary()
-    assert "characters" in gen.summary()
+    assert gen.summary() == file_work_line(done, 48)
+    assert "characters per second" not in gen.summary()

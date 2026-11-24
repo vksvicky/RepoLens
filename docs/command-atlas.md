@@ -150,7 +150,7 @@ Copy **Fingerprint** from the gate report (Occurrence also works) — [which UUI
 | `repolens score-report …` | Actionability metrics table | `repolens score-report "$TARGET/reports/gate_review_report_review_2026-08-06_1928.json"` |
 | `… --json` | Same metrics as JSON | `repolens score-report "$TARGET/reports/….json" --json` |
 | `repolens export …` | `--pdf` / `--evidence-pack` / `--executive-summary` / `--report-html` | `repolens export "$TARGET/reports/gate_….md" --evidence-pack --out "$TARGET/reports"` |
-| `repolens export … --report-html` | One self-contained HTML file for the full P1–P3 gate report. Stands alone. | `repolens export "$TARGET/reports/gate_review_report_review_YYYY-MM-DD_HHMM.md" --report-html "$TARGET/reports/gate.html"` |
+| `repolens export … --report-html` | One self-contained HTML file for the full P1–P3 gate report. Stands alone. `--explain` puts the current code beside the recommended change and does not call the model. | `repolens export "$TARGET/reports/gate_review_report_review_YYYY-MM-DD_HHMM.md" --report-html "$TARGET/reports/gate.html"` |
 | `repolens diff-audit A B` | Table, `--json`, or `--format md\|html` client one-pager | `repolens diff-audit a.json b.json --format md --out diff.md` |
 | `repolens fix FP` | `--patch` / `--interactive` grounded single-file fix | `repolens fix <fingerprint> --patch` |
 | `repolens blast-radius SEED` | Transitive consumers + % graph + boundaries | `repolens blast-radius pkg/core.py --json` |
@@ -215,6 +215,17 @@ RepoLens is a **Two-Lane** product. The CLI summary and Markdown report open wit
 | **Slow Brain** | LLM narrative (`--deep` multi-pass by default) | Triage hits, adaptive pack, or forced full (≤ **200** by default) | **Minutes–hours** (local 32B) |
 
 **Rule of thumb:** Fast Brain + scanners answer “what lights up quickly?” Slow Brain answers “explain and plan fixes on a prioritised slice.” They are not the same cost.
+
+### What each lane can do
+
+| Lane | It can | It leaves to someone else |
+|---|---|---|
+| **Fast Brain** | Record findings from fixed checks, and a quality scorecard. On the matched files: mega-files, large functions, deep nesting, near-clones, long parameter lists, boolean flags, repeated numbers, logging mistakes, plain HTTP, `.gitignore` secret gaps, CI gaps, standards gaps, agent-context hygiene, and script hygiene. On Python: cyclomatic and cognitive complexity, plus a test-file and test-case count. | Parsing a full language tree (that is Semgrep, or the Python complexity and test counts above), and writing the P1–P3 narrative. |
+| **Import graph** | One finding per Python import cycle. It runs beside Fast Brain when the tree has Python. | Other languages. |
+| **Scanners** | Secrets, SAST patterns, known vulnerabilities, container and license issues, and infrastructure files. The whole tree. | A written fix plan. |
+| **Slow Brain** | A model answer for Security, then Reliability, then Architecture, plus a checklist pass when a coverage id is still open. Concrete file and line notes. On a full audit, the architecture themes include DRY, KISS, and SOLID where the code supports them. | The files outside its pack. The report states that count. A pass whose saved files still match is kept. |
+
+Keeping the model in memory skips the load. Each Slow Brain pass is a new prompt, so the time is the read of that prompt and then the writing of the answer. The report splits those two on their own rows.
 
 ### Which command runs which lane?
 

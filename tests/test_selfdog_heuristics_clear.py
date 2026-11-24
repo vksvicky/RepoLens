@@ -93,6 +93,7 @@ def test_selfdog_29_heuristic_locations_remain_clear() -> None:
         "src/repolens/pipeline/run_finish.py",
         "src/repolens/plan_forecast.py",
         "src/repolens/plugins.py",
+        "src/repolens/report_brief.py",
         "src/repolens/report_metrics.py",
         "src/repolens/scanners/trivy.py",
         "src/repolens/heuristics/transport_tls.py",

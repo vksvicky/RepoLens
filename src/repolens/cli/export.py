@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 
 import typer
@@ -15,7 +16,7 @@ from repolens.cli.exit_codes import EXIT_BAD_INPUT
 from repolens.evidence_pack import build_evidence_pack, resolve_evidence_inputs
 from repolens.executive_summary import write_executive_summary
 from repolens.gitlab_codequality import write_gitlab_codequality
-from repolens.report_html import write_full_report_html
+from repolens.report_html import collect_explanations, write_full_report_html
 from repolens.schema import FindingReport
 
 
@@ -63,9 +64,44 @@ def export(
         "--report-html",
         help="Write the full gate report as one self-contained HTML file",
     ),
+    explain_issues: bool = typer.Option(
+        False, "--explain", help="Add each issue's stored explanation to the HTML page"
+    ),
 ) -> None:
     """Export or convert an existing report."""
-    typer.echo(f"Report: {report.resolve()}")
+    _run_export(
+        _ExportJob(
+            report, pdf, evidence_pack, executive_summary, fmt, out,
+            gitlab_codequality, bitbucket_insights, report_html, explain_issues,
+        )
+    )
+
+
+@dataclass(frozen=True)
+class _ExportJob:
+    report: Path
+    pdf: bool
+    evidence_pack: bool
+    executive_summary: bool
+    fmt: str
+    out: Path | None
+    gitlab_codequality: Path | None
+    bitbucket_insights: Path | None
+    report_html: Path | None
+    explain_issues: bool
+
+
+def _run_export(job: _ExportJob) -> None:
+    report = job.report
+    pdf = job.pdf
+    evidence_pack = job.evidence_pack
+    executive_summary = job.executive_summary
+    fmt = job.fmt
+    out = job.out
+    gitlab_codequality = job.gitlab_codequality
+    bitbucket_insights = job.bitbucket_insights
+    report_html = job.report_html
+    explain_issues = job.explain_issues
     host_exports = [flag for flag in (gitlab_codequality, bitbucket_insights) if flag is not None]
     pack_or_board = evidence_pack or executive_summary or pdf
     html_clash = report_html is not None and (host_exports or pack_or_board)
@@ -83,8 +119,10 @@ def export(
             report, gitlab_codequality, write_gitlab_codequality, "GitLab code quality"
         )
         return
+    explain_mode = "each" if explain_issues else None
+    _require_html_for_explain(explain_mode, report_html)
     if report_html is not None:
-        _write_report_html(report, report_html)
+        _write_report_html(report, report_html, explain_mode=explain_mode)
         return
     dest = out or (report.resolve() if report.is_dir() else report.resolve().parent)
     if evidence_pack:
@@ -97,14 +135,33 @@ def export(
             _pandoc_pdf(path)
         return
     if not pdf:
+        typer.echo(f"Report: {report.resolve()}")
         return
     _pandoc_pdf(report)
 
 
-def _write_report_html(report: Path, dest: Path) -> None:
+def _require_html_for_explain(mode: str | None, report_html: Path | None) -> None:
+    if mode == "each" and report_html is None:
+        console.print("[red]--explain needs --report-html[/red]")
+        raise typer.Exit(code=EXIT_BAD_INPUT)
+
+
+def _write_report_html(
+    report: Path, dest: Path, *, explain_mode: str | None = None
+) -> None:
     try:
         inputs = resolve_evidence_inputs(report)
-        path = write_full_report_html(inputs.report, dest)
+        written = inputs.markdown.read_text(encoding="utf-8")
+        notes = None
+        if explain_mode == "each":
+            root = None
+            prov = inputs.report.provenance
+            if prov is not None and prov.reviewedPath:
+                root = Path(prov.reviewedPath)
+            notes = collect_explanations(inputs.report, root=root)
+        path = write_full_report_html(
+            inputs.report, dest, markdown=written, explanations=notes
+        )
     except (OSError, FileNotFoundError, ValueError) as exc:
         console.print(f"[red]report html failed:[/red] {exc}")
         raise typer.Exit(code=EXIT_BAD_INPUT) from exc
@@ -176,131 +233,126 @@ def llm_status_label(report: FindingReport) -> str | None:
     return None
 
 
-def _print_gate_and_ai_blocks(report: FindingReport) -> None:
-    """Deterministic gate and AI deep audit, kept visually separate."""
-    from rich.markup import escape
-
-    from repolens.report_blocks import ai_audit_lines, deterministic_gate_lines
-
-    for head, detail in (deterministic_gate_lines(report), ai_audit_lines(report)):
-        console.print(f"[bold]{escape(head)}[/bold]")
-        console.print(escape(detail))
-
-
-def _summary_title(prov) -> str:
-    if prov is None or not prov.reviewedPath:
-        return "RepoLens summary"
-    return Path(prov.reviewedPath).name
-
-
 def _reviewed_banner(prov) -> str | None:
     if prov is None or not prov.reviewedPath:
         return None
+    from repolens.provenance_attest import source_value
+
     path = Path(prov.reviewedPath)
     bits = [f"Reviewed: {path.name}", str(path)]
-    if prov.gitSha:
-        state = {True: "dirty", False: "clean"}.get(prov.dirtyTree, "unknown")
-        branch = f"{prov.gitBranch} " if prov.gitBranch else ""
-        bits.append(f"{branch}{prov.gitSha[:12]} ({state})")
+    place = source_value(prov)
+    if place:
+        bits.append(place)
     return " · ".join(bits)
 
 
-def _add_reviewed_rows(table: Table, prov) -> None:
+def _work_line(row) -> str:
+    from repolens.report_brief import _count_phrase
+
+    confirmed = _count_phrase(row.confirmed, "confirmed item", "confirmed items")
+    notes = _count_phrase(row.notes, "review note", "review notes")
+    return f"{confirmed}, {notes}. {row.action}"
+
+
+def _add_work_rows(table: Table, report: FindingReport) -> None:
+    from repolens.report_brief import issue_answer, review_brief, seriousness_line
+
+    brief = review_brief(report)
+    table.add_row("Issues", issue_answer(report))
+    table.add_row("For everyone", brief.for_everyone)
+    if brief.confirmed_unlisted:
+        table.add_row("To fix", brief.confirmed_unlisted)
+        return
+    for row in brief.for_product:
+        table.add_row(row.area, _work_line(row))
+    tally = seriousness_line(report)
+    if tally:
+        table.add_row("Seriousness", tally.replace(" by seriousness", ""))
+
+
+def _add_place_rows(table: Table, prov) -> None:
     if prov is None or not prov.reviewedPath:
         return
+    from repolens.provenance_attest import source_value
+
     path = Path(prov.reviewedPath)
     table.add_row("Project", path.name)
     table.add_row("Path", str(path))
-    if prov.gitSha:
-        state = {True: "dirty", False: "clean"}.get(prov.dirtyTree, "unknown")
-        branch = f"{prov.gitBranch} " if prov.gitBranch else ""
-        table.add_row("Git", f"{branch}{prov.gitSha[:12]} ({state})")
-    if prov.repoLensVersion:
-        table.add_row("RepoLens", prov.repoLensVersion)
+    place = source_value(prov)
+    if place:
+        table.add_row("Source", place)
 
 
-def _add_rss_row(table: Table, prov) -> None:
-    if prov is None or prov.pythonPeakRssBytes is None:
-        return
-    from repolens.memory_sample import format_peak_rss
-
-    value = format_peak_rss(prov.pythonPeakRssBytes).split(": ", 1)[1]
-    table.add_row("Python process peak RSS", value)
-
-
-def _add_dry_run_row(table: Table) -> None:
-    table.add_row("Dry run", "yes")
-
-
-def _print_summary(confidence: int, files: int, report: FindingReport, *, dry_run: bool) -> None:
-    from repolens.metrics import low_audit_brief
-    from repolens.report import (
-        GATE_ADEQUACY_ONE_LINER,
-        format_collapsed_duplicates,
-        format_duration,
-        format_two_lane_headline,
+def _add_audit_rows(table: Table, report: FindingReport, confidence: int) -> None:
+    table.add_row("Gate confidence", f"{confidence}%")
+    audits = (
+        ("P1 Security audit", report.securityAuditConfidence),
+        ("P2 Reliability audit", report.reliabilityAuditConfidence),
+        ("P3 Architecture audit", report.architectureAuditConfidence),
     )
+    for label, value in audits:
+        table.add_row(label, "not run" if value is None else f"{value}%")
+
+
+def _add_run_rows(table: Table, report: FindingReport) -> None:
+    from repolens.report import format_duration
 
     prov = report.provenance
-    table = Table(title=_summary_title(prov))
-    table.add_column("Metric")
-    table.add_column("Value")
-    _add_dry_run_row(table) if dry_run else None
-    _add_reviewed_rows(table, prov)
-    _add_rss_row(table, prov)
-    fb = prov.fastBrainFiles if prov is not None else None
-    llm = prov.llmPackFiles if prov is not None else None
-    if fb is not None:
-        table.add_row("Files scanned (Fast Brain)", str(fb))
-        if llm is not None:
-            table.add_row("LLM pack files", str(llm))
-    else:
-        table.add_row("Files scanned", str(files))
-    table.add_row("Gate confidence", f"{confidence}%")
-    if report.securityAuditConfidence is not None:
-        table.add_row("Security audit", f"{report.securityAuditConfidence}%")
-    if report.reliabilityAuditConfidence is not None:
-        table.add_row("Reliability audit", f"{report.reliabilityAuditConfidence}%")
-    if report.architectureAuditConfidence is not None:
-        table.add_row("Architecture audit", f"{report.architectureAuditConfidence}%")
+    scanned = prov.fastBrainFiles if prov is not None else None
+    packed = prov.llmPackFiles if prov is not None else None
+    if scanned is not None:
+        table.add_row("Files scanned", str(scanned))
+    if packed is not None:
+        table.add_row("LLM pack files", str(packed))
     duration = format_duration(report.durationSeconds)
     if duration is not None:
         table.add_row("Duration", duration)
-    llm_label = llm_status_label(report)
-    if llm_label is not None:
-        table.add_row("LLM", llm_label)
-    collapsed = format_collapsed_duplicates(report)
-    if collapsed is not None:
-        table.add_row("Same issue, counted once", collapsed)
-    table.add_row("Critical", str(report.summary.critical))
-    table.add_row("High", str(report.summary.high))
-    table.add_row("Medium", str(report.summary.medium))
-    table.add_row("Low", str(report.summary.low))
-    if report.suppressedIssues:
-        from repolens.report_metrics import suppression_suffix
+    from repolens.pipeline.pass_timing import activity_time_rows
 
-        table.add_row(
-            "Suppressed",
-            f"{len(report.suppressedIssues)}{suppression_suffix(report)}",
-        )
+    for label, value in activity_time_rows(report):
+        table.add_row(label, value)
     if report.scannerRuns:
-        ran = sum(1 for r in report.scannerRuns if r.status == "ran")
+        ran = sum(1 for row in report.scannerRuns if row.status == "ran")
         table.add_row("Scanners ran", f"{ran}/{len(report.scannerRuns)}")
         from repolens.report_blocks import format_scanner_times
 
         times = format_scanner_times(report.scannerRuns)
         if times:
             table.add_row("Scanner time", times.removeprefix("Scanners: "))
-    banner = _reviewed_banner(prov)
-    if banner:
-        console.print(banner)
-    headline = format_two_lane_headline(report)
-    if headline:
-        console.print(f"[bold]Two-Lane[/bold]: {headline}")
-    console.print(table)
-    _print_gate_and_ai_blocks(report)
-    notes = list(report.scoreNotes) or low_audit_brief(report)
-    for reason in notes:
+
+
+def _print_close(report: FindingReport, confidence: int) -> None:
+    from repolens.report import GATE_CONFIDENCE_TABLE_NOTE, format_duration
+    from repolens.report_brief import review_brief
+
+    brief = review_brief(report)
+    duration = format_duration(report.durationSeconds)
+    clock = f" {duration}." if duration else ""
+    console.print(
+        f"Release gate {brief.release_gate.lower()}.{clock} "
+        f"Review completeness {confidence}%."
+    )
+    console.print(GATE_CONFIDENCE_TABLE_NOTE)
+    console.print("Review incomplete.") if report.auditIncomplete else None
+    label = llm_status_label(report)
+    if label is not None:
+        console.print(f"Model: {label}")
+
+
+def _print_extra_lines(report: FindingReport) -> None:
+    from repolens.metrics import low_audit_brief
+    from repolens.report import format_collapsed_duplicates
+
+    collapsed = format_collapsed_duplicates(report)
+    if collapsed is not None:
+        console.print(f"Same issue, counted once: {collapsed}")
+    if report.suppressedIssues:
+        from repolens.report_metrics import suppression_suffix
+
+        console.print(
+            f"Suppressed: {len(report.suppressedIssues)}{suppression_suffix(report)}"
+        )
+    for reason in list(report.scoreNotes) or low_audit_brief(report):
         console.print(reason)
     cov = report.coverage
     if cov is not None and cov.missed:
@@ -310,4 +362,20 @@ def _print_summary(confidence: int, files: int, report: FindingReport, *, dry_ru
         for cid in cov.missed:
             sentence = cov.missedNotes.get(cid) or explain_missed_id(cid, report.durabilityGaps)
             console.print(f"- {sentence}")
-    console.print(f"* {GATE_ADEQUACY_ONE_LINER}")
+
+
+def _print_summary(confidence: int, files: int, report: FindingReport, *, dry_run: bool) -> None:
+    banner = _reviewed_banner(report.provenance)
+    if banner:
+        console.print(banner)
+    console.print(f"Dry run. Files: {files}.") if dry_run else None
+    table = Table(title="Summary")
+    table.add_column("Metric")
+    table.add_column("Value")
+    _add_work_rows(table, report)
+    _add_place_rows(table, report.provenance)
+    _add_audit_rows(table, report, confidence)
+    _add_run_rows(table, report)
+    console.print(table)
+    _print_close(report, confidence)
+    _print_extra_lines(report)

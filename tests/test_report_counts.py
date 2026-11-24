@@ -73,8 +73,14 @@ def test_render_markdown_mentions_merge_without_a_combined_severity() -> None:
     assert "not retained" not in md
     assert "tool rows evaluated" not in md
     assert "Unique Critical/High" not in md
-    assert "High 2" in md
-    assert "Medium 1" in md
+    assert "2 high, 1 medium" in md
+
+
+def test_empty_review_says_nothing_was_recorded() -> None:
+    from repolens.report_brief import audit_outcome
+
+    report = FindingReport(confidence=100, summary=Summary())
+    assert audit_outcome(report).startswith("Nothing was recorded.")
 
 
 def test_model_note_is_visible_and_not_counted() -> None:
@@ -104,6 +110,7 @@ def test_model_note_is_visible_and_not_counted() -> None:
     )
     report = FindingReport(
         confidence=95,
+        securityAuditConfidence=95,
         summary=Summary(),
         issues=[measured, note],
     )
@@ -113,5 +120,80 @@ def test_model_note_is_visible_and_not_counted() -> None:
     assert report.summary.medium == 1
     assert report.summary.low == 0
     assert "Function is overly complex" in md
-    assert "## Model notes" in md
-    assert "do not change Critical, High, Medium, or Low" in md
+    p2 = md.split("## P2 —", 1)[1].split("## P3 —", 1)[0]
+    assert "def smaller():" in p2
+    assert "_No findings in this band._" not in p2
+    assert "## Review notes" in md
+    assert "A review note stays a note until a person checks it." in md
+    assert "**Kind:** Review note" in md
+    assert "**Kind:** Confirmed" in md
+    assert "**Impact:** harder to change" in md
+    assert "def smaller():" in md
+    assert "| Model notes |" not in md
+    assert "| Gate medium |" not in md
+    assert "| P2 Reliability | 1 | 1 | Fix the confirmed items and read the notes |" in md
+    assert "confirmed item ·" not in md
+    assert "### Issues identified" not in md
+    assert "### For leadership" not in md
+    assert "### For product" not in md
+    assert "### For architects" not in md
+    assert "### For developers" not in md
+    assert "Same issues by seriousness: 1 High · 1 Medium" in md
+    assert md.count("Same issues by seriousness") == 1
+    assert "Function is overly complex" not in md.split("## P2 —", 1)[0]
+    assert "Yes. 2 issues." in md
+    assert md.index("Yes. 2 issues.") < md.index("### For everyone")
+    assert md.index("### For everyone") < md.index("## P2 —")
+    from repolens.report_brief import brief_payload
+
+    payload = brief_payload(report)
+    assert payload["forEveryone"] in md
+    reliability = next(row for row in payload["forProduct"] if row["area"] == "P2 Reliability")
+    assert reliability["confirmed"] == 1
+    assert reliability["reviewNotes"] == 1
+    assert reliability["nextStep"] == "Fix the confirmed items and read the notes"
+
+
+def _listed_notes(count: int) -> list[Issue]:
+    return [
+        Issue(
+            severity=Severity.LOW,
+            priority="P2",
+            category="rel.edge_cases",
+            file=f"src/note_{index}.py",
+            line=index + 1,
+            title=f"Listed note {index}",
+            explanation="A model note.",
+            impact="harder to change",
+            recommendedFix="Read it below.",
+            source="llm",
+        )
+        for index in range(count)
+    ]
+
+
+def test_fewer_than_ten_issues_are_named_and_ten_are_counted() -> None:
+    named = render_markdown(
+        FindingReport(confidence=90, summary=Summary(), issues=_listed_notes(9)),
+        mode="review",
+        commit_go="n/a",
+        push_go="n/a",
+    )
+    named_opening = named.split("## P2 —", 1)[0]
+    assert "Yes. 9 issues." in named_opening
+    assert "| P2 Reliability | 0 | 9 |" in named_opening
+    assert "Same issues by seriousness: 9 Low" in named_opening
+    assert "Listed note 0" not in named_opening
+    assert "Listed note 0" in named.split("## P2 —", 1)[1]
+
+    counted_report = FindingReport(confidence=90, summary=Summary(), issues=_listed_notes(10))
+    counted = render_markdown(counted_report, mode="review", commit_go="n/a", push_go="n/a")
+    opening = counted.split("## P2 —", 1)[0]
+    band = counted.split("## P2 —", 1)[1]
+    assert "Yes. 10 issues." in opening
+    assert "| P2 Reliability | 0 | 10 |" in opening
+    assert "Same issues by seriousness: 10 Low" in opening
+    assert opening.count("Same issues by seriousness") == 1
+    assert opening.count("Yes. 10 issues.") == 1
+    assert "Listed note 0" not in opening
+    assert "Listed note 0" in band

@@ -282,14 +282,17 @@ def test_print_summary_includes_gate_adequacy_one_liner() -> None:
     with patch.object(export_mod, "console", fake):
         export_mod._print_summary(75, 10, report, dry_run=False)
     out = buf.getvalue()
-    assert GATE_ADEQUACY_ONE_LINER in out or "review-package adequacy" in out
+    assert "Gate confidence in the table" in out
+    assert "how complete this review was" in out
+    assert "* Gate confidence" not in out
+    assert GATE_ADEQUACY_ONE_LINER not in out
     assert "Unique Critical/High" not in out
     assert "Same issue, counted once" in out
     assert "2 extra reports of issues already counted above" in out
     assert "not retained" not in out
     assert "tool rows evaluated" not in out
-    assert "Critical" in out
-    assert "High" in out
+    assert "1 high" in out
+    assert out.count("Release gate failed.") == 1
 
 
 def test_print_summary_names_the_reviewed_project() -> None:
@@ -324,6 +327,122 @@ def test_print_summary_names_the_reviewed_project() -> None:
     assert str(reviewed) in out
     assert sha[:12] in out
     assert "clean" in out
+    assert "Local git" in out
+
+
+def test_print_summary_names_model_notes_outside_the_gate_counts() -> None:
+    from io import StringIO
+
+    from rich.console import Console
+
+    from repolens.cli import export as export_mod
+    from repolens.schema import FindingReport, Issue, Severity, Summary
+
+    note = Issue(
+        severity=Severity.HIGH,
+        priority="P2",
+        category="arch.readability_complexity",
+        file="src/app.py",
+        line=4,
+        title="Function is overly complex",
+        explanation="The model estimated a high score.",
+        impact="harder to change",
+        recommendedFix="split",
+        codeExample="def smaller():\n    return 1\n",
+        source="llm",
+    )
+    report = FindingReport(confidence=95, summary=Summary(), issues=[note])
+    buf = StringIO()
+    fake = Console(file=buf, force_terminal=False, width=160)
+    with patch.object(export_mod, "console", fake):
+        export_mod._print_summary(95, 10, report, dry_run=False)
+    text = buf.getvalue()
+    sentence = "Has issues. Read the notes before calling this code good."
+    assert text.count(sentence) == 1
+    assert "Yes. 1 issue." in text
+    assert "For leadership" not in text
+    assert "For architects" not in text
+    assert "For developers" not in text
+    assert "What to fix" not in text
+    assert "Scanner gate" not in text
+    assert "Release gate did not fail." in text
+    assert "Review completeness 95%." in text
+    assert "Issues identified" not in text
+    assert "Function is overly complex" not in text
+    assert "P2 Reliability" in text
+    assert "P1 Security" in text
+    assert "P3 Architecture" in text
+    assert "Gate confidence" in text
+    assert "Summary" in text
+    assert "Read the notes before the release decision" in text
+    assert "Gate high" not in text
+    assert "2 high" not in text
+
+
+def _listed_note(index: int, *, severity: str = "LOW", source: str = "llm") -> object:
+    from repolens.schema import Issue
+
+    return Issue(
+        severity=severity,
+        priority="P2",
+        category="rel.edge_cases",
+        file=f"src/note_{index}.py",
+        line=index + 1,
+        title=f"Listed note {index}",
+        explanation="A model note.",
+        impact="harder to change",
+        recommendedFix="Read it in the report.",
+        source=source,
+    )
+
+
+def _summary_text(report: object) -> str:
+    from io import StringIO
+
+    from rich.console import Console
+
+    from repolens.cli import export as export_mod
+
+    buf = StringIO()
+    fake = Console(file=buf, force_terminal=False, width=160)
+    with patch.object(export_mod, "console", fake):
+        export_mod._print_summary(90, 10, report, dry_run=False)  # type: ignore[arg-type]
+    return buf.getvalue()
+
+
+def test_print_summary_lists_fewer_than_ten_issues_and_counts_from_ten() -> None:
+    from repolens.schema import FindingReport, Summary
+
+    listed = FindingReport(
+        confidence=90,
+        summary=Summary(),
+        issues=[_listed_note(i) for i in range(9)],
+    )
+    listed_text = _summary_text(listed)
+    assert "Yes. 9 issues." in listed_text
+    assert "Issues identified" not in listed_text
+    assert "Same issues: 9 Low" in listed_text
+    assert "Listed note 0" not in listed_text
+    assert "Listed note 8" not in listed_text
+    assert "Each issue is listed in the report." not in listed_text
+
+    counted = FindingReport(
+        confidence=90,
+        summary=Summary(),
+        issues=[
+            _listed_note(0, severity="MEDIUM", source="heuristic"),
+            *[_listed_note(i) for i in range(1, 10)],
+        ],
+    )
+    counted_text = _summary_text(counted)
+    assert "Yes. 10 issues." in counted_text
+    assert "1 confirmed item, 9 review notes." in counted_text
+    assert counted_text.count("1 confirmed item, 9 review notes.") == 1
+    assert "Same issues: 1 Medium · 9 Low" in counted_text
+    assert counted_text.count("Yes. 10 issues.") == 1
+    assert "Each issue is listed in the report." not in counted_text
+    assert "Listed note 0" not in counted_text
+    assert "Listed note 9" not in counted_text
 
 
 def test_print_summary_counts_suppressed_rows() -> None:
@@ -379,5 +498,8 @@ def test_print_summary_explains_each_missed_checklist_id() -> None:
         export_mod._print_summary(19, 10, report, dry_run=False)
     out = buf.getvalue()
     assert "Questions the review did not finish:" in out
+    assert out.index("Gate confidence in the table") < out.index(
+        "Questions the review did not finish:"
+    )
     assert "DRY (Don't Repeat Yourself)" in out
     assert "Re-run" in out

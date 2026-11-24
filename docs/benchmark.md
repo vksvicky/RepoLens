@@ -10,6 +10,12 @@ This is a script in the RepoLens checkout. It is not a `repolens benchmark` comm
 
 The first documented pair, once that writer lands, is Ollama `qwen2.5-coder:32b` and Anthropic `claude-3-5-sonnet` on this fixture.
 
+## Recommendation comes after the rows
+
+A model is chosen from those two measured rows, compared activity by activity: scanners, Fast Brain, and each model pass as the wait before the first word and then the writing time. A saved pass was not run again. Those times are not added into one model-seconds number.
+
+The user-facing recommendation is written in this repo after the rows exist, so a reader can pick a model from the measurement. This page names the pair to measure. It does not name a winner before that.
+
 ## Commands
 
 From the RepoLens checkout:

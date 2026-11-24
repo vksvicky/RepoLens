@@ -282,7 +282,9 @@ def test_deep_helpers_cover_degraded_passes_and_metrics(monkeypatch) -> None:
         lambda base: "ollama up" if base else None,
     )
     progress = LlmGenerateProgress()
-    assert "ollama up" in " | ".join(_ollama_wait_bits(progress, "http://127.0.0.1:11434"))
+    joined = " | ".join(_ollama_wait_bits(progress, "http://127.0.0.1:11434"))
+    assert "ollama up" not in joined
+    assert joined
     assert _ollama_wait_bits(progress, None)
 
     empty = _pass_report(SimpleNamespace(layer="degraded", report=None), "p1", verbose)

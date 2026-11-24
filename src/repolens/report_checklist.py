@@ -25,7 +25,14 @@ def _render_durability_gaps_section(report: FindingReport) -> list[str]:
     real_gaps = [
         g for g in report.durabilityGaps if not is_coverage_transport_gap(g)
     ]
-    lines: list[str] = ["## Durability gaps", ""]
+    lines: list[str] = [
+        "## Durability gaps",
+        "",
+        "A durability gap is a hole in the next review: a missing test, check, or log. "
+        "A line that starts with `coverage:` is a checklist answer, and the same answer "
+        "is written under Checklist.",
+        "",
+    ]
     if real_gaps:
         for gap in real_gaps:
             lines.append(f"- [ ] {gap}")

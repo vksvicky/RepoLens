@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
 
+from repolens.report_brief import review_brief, seriousness_line
 from repolens.schema import FindingReport, Issue, Severity
 
 _CRITICAL_HIGH = {Severity.CRITICAL, Severity.HIGH}
@@ -71,14 +72,52 @@ def _attestation(report: FindingReport) -> str:
     prov = report.provenance
     if prov is None:
         return "Attestation: provenance block absent on this report."
-    dirty = "dirty tree" if prov.dirtyTree else "clean tree"
+    from repolens.provenance_attest import source_value
+
+    place = source_value(prov) or "source not recorded"
     return (
         f"Attestation seal — RepoLens {prov.repoLensVersion or '?'} · "
-        f"git {prov.gitSha or 'n/a'} ({dirty}) · "
+        f"{place} · "
         f"{prov.provider or '?'}/{prov.model or '?'} · "
         f"template {prov.promptTemplateHash or 'n/a'} · "
         f"journal tip {prov.journalTipHash or 'n/a'}"
     )
+
+
+def _audience_lines(report: FindingReport) -> list[str]:
+    brief = review_brief(report)
+    lines = [
+        f"**For everyone:** {brief.for_everyone}",
+        "",
+    ]
+    if brief.confirmed_unlisted:
+        lines.append(
+            "Confirmed items are not split into Security, Reliability, and Architecture "
+            f"on this report: {brief.confirmed_unlisted}."
+        )
+    else:
+        lines.extend(
+            [
+                "| Area | Confirmed | Review notes | Next step |",
+                "|------|----------:|-------------:|-----------|",
+            ]
+        )
+        for row in brief.for_product:
+            lines.append(f"| {row.area} | {row.confirmed} | {row.notes} | {row.action} |")
+    tally = seriousness_line(report)
+    if tally:
+        lines.extend(["", tally, ""])
+    lines.extend(
+        [
+            "",
+            "The full report lists each item once, under Security, Reliability, "
+            "or Architecture.",
+            "",
+            f"**Release gate:** {brief.release_gate}. {brief.release_gate_detail}",
+            "",
+        ]
+    )
+    return lines
 
 
 def render_executive_summary_md(report: FindingReport) -> str:
@@ -92,14 +131,13 @@ def render_executive_summary_md(report: FindingReport) -> str:
         "",
         "## Page 1 — Status",
         "",
+        *_audience_lines(report),
         "| Band | Traffic light |",
         "|------|---------------|",
         f"| Security | {_light(report.securityAuditConfidence)} |",
         f"| Reliability | {_light(report.reliabilityAuditConfidence)} |",
         f"| Architecture | {_light(report.architectureAuditConfidence)} |",
         f"| Gate confidence | {_light(report.confidence)} |",
-        "",
-        f"**Deterministic gate:** {_gate_status(report)}",
         "",
         f"**Debt signal:** {_debt_signal(report)}",
         "",
@@ -173,11 +211,12 @@ h1,h2 {{ font-family: system-ui, sans-serif; }}
 “% secure” score. Person-week bands are <strong>order-of-magnitude</strong>, not quotes.</p>
 <section class="page" id="page-1">
 <h2>Page 1 — Status</h2>
+<p><strong>For everyone:</strong> {escape(review_brief(report).for_everyone)}</p>
 {cell("Security", sec)}
 {cell("Reliability", rel)}
 {cell("Architecture", arch)}
 {cell("Gate confidence", gate)}
-<p><strong>Deterministic gate:</strong> {escape(_gate_status(report))}</p>
+<p><strong>Release gate:</strong> {escape(review_brief(report).release_gate_detail)}</p>
 <p><strong>Debt signal:</strong> {escape(_debt_signal(report))}</p>
 </section>
 <section class="page" id="page-2">

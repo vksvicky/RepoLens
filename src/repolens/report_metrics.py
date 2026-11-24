@@ -59,31 +59,7 @@ def _clock(seconds: float | None) -> str:
 
 
 def _metrics_severity_rows(report: FindingReport) -> list[str]:
-    counts = report.summary
     rows: list[str] = []
-    for label, count, meaning in (
-        (
-            "Critical",
-            counts.critical,
-            "Scanner and Fast Brain findings at Critical. Model notes are not included.",
-        ),
-        (
-            "High",
-            counts.high,
-            "Scanner and Fast Brain findings at High. Model notes are not included.",
-        ),
-        (
-            "Medium",
-            counts.medium,
-            "Scanner and Fast Brain findings at Medium. These do not change the percentages.",
-        ),
-        (
-            "Low",
-            counts.low,
-            "Scanner and Fast Brain findings at Low. These do not change the percentages.",
-        ),
-    ):
-        rows.append(f"| {label} | {count} | {meaning} |")
     if report.suppressedIssues:
         rows.append(
             f"| Suppressed | {len(report.suppressedIssues)} | "
@@ -112,14 +88,25 @@ def _metrics_provenance_rows(report: FindingReport) -> list[str]:
             "0 if bypassed or scanners-only |"
         )
     if prov.fastBrainSeconds is not None:
+        from repolens.pipeline.pass_timing import activity_clock
+
         rows.append(
-            f"| Fast Brain time | {_clock(prov.fastBrainSeconds)} | Wall time "
+            f"| Fast Brain time | {activity_clock(prov.fastBrainSeconds)} | Wall time "
             "for whole-tree heuristics |"
         )
     if prov.llmSeconds is not None:
         rows.append(
             f"| Slow Brain time | {_clock(prov.llmSeconds)} | Wall time for "
-            "LLM / deep analysis |"
+            "LLM / deep analysis. The pass rows below are the split. |"
+        )
+    from repolens.pipeline.pass_timing import activity_time_rows
+
+    for label, value in activity_time_rows(report):
+        if label == "Fast Brain time":
+            continue
+        rows.append(
+            f"| {label} | {value} | This activity on its own. "
+            "Do not add it into another row. |"
         )
     return rows
 
@@ -268,7 +255,7 @@ def _render_audit_ledger(report: FindingReport) -> list[str]:
     if prov is None:
         lines.append("- **Execution:** not recorded")
         lines.append("- **Data boundary:** Model provider was not recorded.")
-        lines.append("- **Tree:** Git commit was not recorded.")
+        lines.append("- **Tree:** source was not recorded.")
         lines.append("")
         return lines
     bits: list[str] = []
@@ -286,9 +273,12 @@ def _render_audit_ledger(report: FindingReport) -> list[str]:
         "- **Execution:** " + (" | ".join(bits) if bits else "times were not recorded")
     )
     lines.append(f"- **Data boundary:** {_data_boundary(prov.provider)}")
-    if prov.gitSha:
-        lines.append(f"- **Tree:** commit `{prov.gitSha}`")
+    from repolens.provenance_attest import source_value
+
+    place = source_value(prov)
+    if place:
+        lines.append(f"- **Tree:** {place}")
     else:
-        lines.append("- **Tree:** Git commit was not recorded.")
+        lines.append("- **Tree:** source was not recorded.")
     lines.append("")
     return lines

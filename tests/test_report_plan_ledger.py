@@ -170,7 +170,10 @@ def test_plan_to_fix_omits_a_suppressed_advisory() -> None:
     assert "left-pad" not in plan
     assert "Bare except" in plan
     assert "Suppressed: 1" not in plan
-    assert "Suppressed 2 (via .repolens-ignore)" in text
+    assert (
+        "| Suppressed | 2 | Reviewed and excluded from the gate (via .repolens-ignore) |"
+        in text
+    )
     assert "### Audit Ledger" in text
 
 
@@ -223,7 +226,7 @@ def test_audit_ledger_does_not_call_a_cloud_run_air_gapped() -> None:
     assert "RepoLens 0.1.0a1" in local_md
     assert "qwen2.5-coder:32b" in local_md
     assert "not sent to a cloud model API" in local_md
-    assert "commit `abc1234`" in local_md
+    assert "Local git · abc1234" in local_md
     assert "0 external network" not in local_md
     assert "pipx" not in local_md
 

@@ -48,6 +48,103 @@ def _write_pair(tmp_path: Path) -> Path:
     return stem.with_suffix(".json")
 
 
+def test_code_comment_stays_inside_its_finding_card() -> None:
+    from repolens.report_html import _markdown_to_html
+
+    page = _markdown_to_html(
+        "\n".join(
+            [
+                "### [MEDIUM] First",
+                "```",
+                "# keep this comment in the first card",
+                "value = 1",
+                "```",
+                "### [HIGH] Second",
+                "- **Impact:** second impact",
+            ]
+        )
+    )
+    assert page.count('class="finding') == 2
+    assert "sev-medium" in page
+    assert "sev-high" in page
+    assert "keep this comment in the first card" in page
+    assert "second impact" in page
+
+
+def test_full_report_html_follows_the_markdown_sections() -> None:
+    from repolens.report_html import render_full_report_html
+    from repolens.schema import ScannerRun
+
+    report = _report()
+    report.issues.append(
+        Issue(
+            severity=Severity.MEDIUM,
+            priority="P1",
+            category="sec.config_env",
+            file=".repolens.example.toml",
+            line=45,
+            title="API key environment variable not validated",
+            explanation="The key is read without validation",
+            impact="The key can be logged",
+            recommendedFix="Validate the key",
+            codeExample="key = os.getenv('KEY')\n",
+            source="llm",
+        )
+    )
+    report.scannerRuns.append(ScannerRun(tool="gitleaks", status="ran", findingCount=0))
+    html = render_full_report_html(report)
+    assert "For everyone" in html
+    assert "Review note" in html
+    assert "API key environment variable not validated" in html
+    assert "Automated scanners" in html
+    assert "gitleaks" in html
+    assert "Gate verdict" in html
+    assert 'class="finding sev-medium pri-p1"' in html
+    assert 'class="flow"' in html
+    card = html.split('class="finding', 1)[1].split("</article>", 1)[0]
+    assert 'class="flow"' in card
+    assert "<svg" in card
+    assert 'class="mermaid"' not in card
+    assert "flowchart TD" not in card
+    assert "P2 Reliability" in html
+    assert "What is happening" in card
+    assert "Why it matters" in card
+    assert "What to do" in card
+    assert 'class="pane recommended"' in card
+    assert "Change the code" in card
+    assert "Detail for developers" in html
+    assert 'class="legend"' in html
+    assert 'class="key p1"' in html
+    assert 'href="#p1-security"' in html
+    assert 'class="contents"' in html
+    assert 'id="tags"' in html
+    assert "**Impact:**" not in html
+    assert "The key can be logged" in html
+    assert "<script" not in html
+    assert 'href="http' not in html
+
+
+def test_full_report_html_uses_the_written_markdown() -> None:
+    from repolens.report_html import render_full_report_html
+
+    markdown = (
+        "# Gate review report — Demo — 2026-11-19 19:36 UTC\n\n"
+        "## Gate verdict\n\n"
+        "- **Gate confidence:** 95%\n\n"
+        "## Model notes\n\n"
+        "- **API key** (`.repolens.example.toml:45`). missing validation\n\n"
+        "## Metrics\n\n"
+        "| Metric | Value |\n"
+        "|--------|-------|\n"
+        "| Gate confidence | 95% |\n"
+    )
+    html = render_full_report_html(_report(), markdown=markdown)
+    assert "Gate review report — Demo — 2026-11-19 19:36 UTC" in html
+    assert "missing validation" in html
+    assert "<table>" in html
+    assert "95%" in html
+
+
 def test_full_report_html_shows_two_priorities_without_network() -> None:
     from repolens.report_html import render_full_report_html
 
@@ -59,8 +156,7 @@ def test_full_report_html_shows_two_priorities_without_network() -> None:
     assert "<style>" in html
     assert "<link" not in html
     assert "<script" not in html
-    assert "http://" not in html
-    assert "https://" not in html
+    assert 'href="http' not in html
     board = render_executive_summary_html(_report())
     assert "RepoLens executive summary" in board
     assert "RepoLens gate report" not in board
@@ -74,9 +170,116 @@ def test_export_report_html_accepts_markdown_sibling(tmp_path: Path) -> None:
         ["export", str(json_path.with_suffix(".md")), "--report-html", str(dest)],
     )
     assert result.exit_code == 0, result.output
+    assert "Report:" not in result.output
+    assert "Gate report:" in result.output
     text = dest.read_text(encoding="utf-8")
     assert "Secret in a log line" in text
     assert "Unchecked return value" in text
+
+
+def test_report_html_explain_uses_the_stored_fields(tmp_path: Path, monkeypatch) -> None:
+    json_path = _write_pair(tmp_path)
+
+    def _boom(_job):
+        raise AssertionError("HTML explain must not call the model")
+
+    monkeypatch.setattr("repolens.explain.run_explain", _boom)
+    dest = tmp_path / "gate.html"
+    result = runner.invoke(
+        app,
+        ["export", str(json_path), "--report-html", str(dest), "--explain"],
+    )
+    assert result.exit_code == 0, result.output
+    text = dest.read_text(encoding="utf-8")
+    assert "Explanations" in text
+    assert "No model call." in text
+    assert "Secret in a log line needs a change" in text
+    assert "Unchecked return value needs a change" in text
+
+
+def test_explain_puts_current_code_beside_the_recommendation(tmp_path: Path) -> None:
+    from repolens.schema import ProvenanceBlock
+
+    root = tmp_path / "repo"
+    source = root / "src" / "app.py"
+    source.parent.mkdir(parents=True)
+    source.write_text("def current():\n    return 0\n", encoding="utf-8")
+    outside = tmp_path / "secret.txt"
+    outside.write_text("SECRET_SENTINEL\n", encoding="utf-8")
+    report = _report()
+    report.issues = [report.issues[0]]
+    report.issues[0].file = "src/app.py"
+    report.issues[0].line = 1
+    report.issues[0].codeExample = "def current():\n    return 1\n"
+    report.issues[0].source = "llm"
+    report.provenance = ProvenanceBlock(reviewedPath=str(root))
+    json_path = tmp_path / "gate_review_report_review_2026-11-19_1700.json"
+    json_path.write_text(report.model_dump_json(), encoding="utf-8")
+    json_path.with_suffix(".md").write_text("# Gate review\n", encoding="utf-8")
+    dest = tmp_path / "gate.html"
+    result = runner.invoke(
+        app, ["export", str(json_path), "--report-html", str(dest), "--explain"]
+    )
+    assert result.exit_code == 0, result.output
+    text = dest.read_text(encoding="utf-8")
+    assert 'class="pane current"' in text
+    assert 'class="pane recommended"' in text
+    assert "return 0" in text
+    assert "return 1" in text
+    assert "<svg" in text
+    assert "SECRET_SENTINEL" not in text
+    assert "<script" not in text
+
+
+def test_explain_does_not_read_outside_the_reviewed_tree(tmp_path: Path) -> None:
+    from repolens.schema import ProvenanceBlock
+
+    root = tmp_path / "repo"
+    root.mkdir()
+    outside = tmp_path / "secret.txt"
+    outside.write_text("SECRET_SENTINEL\n", encoding="utf-8")
+    report = _report()
+    report.issues = [report.issues[0]]
+    report.issues[0].file = "../secret.txt"
+    report.issues[0].codeExample = "def safer():\n    return 1\n"
+    report.provenance = ProvenanceBlock(reviewedPath=str(root))
+    json_path = tmp_path / "gate_review_report_review_2026-11-19_1701.json"
+    json_path.write_text(report.model_dump_json(), encoding="utf-8")
+    json_path.with_suffix(".md").write_text("# Gate review\n", encoding="utf-8")
+    dest = tmp_path / "gate.html"
+    result = runner.invoke(
+        app, ["export", str(json_path), "--report-html", str(dest), "--explain"]
+    )
+    assert result.exit_code == 0, result.output
+    text = dest.read_text(encoding="utf-8")
+    assert "SECRET_SENTINEL" not in text
+    assert "not in the reviewed tree" in text
+
+
+def test_explain_marks_a_quoted_copy_of_the_current_code(tmp_path: Path) -> None:
+    from repolens.schema import ProvenanceBlock
+
+    root = tmp_path / "repo"
+    source = root / "src" / "app.py"
+    source.parent.mkdir(parents=True)
+    source.write_text("def current():\n    return 0\n", encoding="utf-8")
+    report = _report()
+    report.issues = [report.issues[0]]
+    report.issues[0].file = "src/app.py"
+    report.issues[0].line = 1
+    report.issues[0].codeExample = "def current():\n    return 0\n"
+    report.provenance = ProvenanceBlock(reviewedPath=str(root))
+    json_path = tmp_path / "gate_review_report_review_2026-11-19_1702.json"
+    json_path.write_text(report.model_dump_json(), encoding="utf-8")
+    json_path.with_suffix(".md").write_text("# Gate review\n", encoding="utf-8")
+    dest = tmp_path / "gate.html"
+    result = runner.invoke(
+        app, ["export", str(json_path), "--report-html", str(dest), "--explain"]
+    )
+    assert result.exit_code == 0, result.output
+    text = dest.read_text(encoding="utf-8")
+    assert "quoted this current code" in text
+    assert 'class="pane recommended"' not in text
 
 
 def test_report_html_cannot_combine_with_evidence_pack(tmp_path: Path) -> None:

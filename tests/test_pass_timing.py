@@ -137,3 +137,57 @@ def test_plan_says_when_this_tree_has_no_sample(tmp_path: Path) -> None:
     )
     assert line.startswith("Slow Brain estimate: coarse")
     assert "No first-token sample" in line
+
+
+def test_summary_and_report_keep_each_activity_time() -> None:
+    from io import StringIO
+    from unittest.mock import patch
+
+    from rich.console import Console
+
+    from repolens.cli import export as export_mod
+    from repolens.pipeline.pass_timing import activity_time_rows
+    from repolens.report import render_markdown
+    from repolens.schema import FindingReport, Summary
+
+    live = PassTiming(
+        passName="p1",
+        outcome="live",
+        timeToFirstTokenSeconds=318.9,
+        generationSeconds=126.6,
+    )
+    checklist = PassTiming(
+        passName="coverage",
+        outcome="live",
+        timeToFirstTokenSeconds=8.9,
+        generationSeconds=205.7,
+    )
+    report = FindingReport(
+        confidence=95,
+        summary=Summary(),
+        durationSeconds=1874.8,
+        provenance=ProvenanceBlock(
+            fastBrainFiles=1190,
+            fastBrainSeconds=2.4,
+            llmSeconds=1745.5,
+            passTimings=[live, resumed_pass_timing("p3"), checklist],
+        ),
+    )
+    rows = activity_time_rows(report)
+    assert ("Fast Brain time", "2.4s") in rows
+    assert ("P1 Security time", "5m 19s before the first word · 2m 7s writing") in rows
+    assert ("P3 Architecture time", "saved, not run again") in rows
+    assert ("Checklist time", "8.9s before the first word · 3m 26s writing") in rows
+    markdown = render_markdown(report, mode="review", commit_go="n/a", push_go="n/a")
+    assert "| P1 Security time | 5m 19s before the first word · 2m 7s writing |" in markdown
+    assert "| P3 Architecture time | saved, not run again |" in markdown
+    assert markdown.count("5m 19s before the first word") == 1
+    buf = StringIO()
+    fake = Console(file=buf, force_terminal=False, width=160)
+    with patch.object(export_mod, "console", fake):
+        export_mod._print_summary(95, 10, report, dry_run=False)
+    text = buf.getvalue()
+    assert "P1 Security" in text
+    assert "5m 19s before the first word · 2m 7s writing" in text
+    assert "saved, not run again" in text
+    assert "Checklist" in text

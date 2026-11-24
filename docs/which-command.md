@@ -57,17 +57,19 @@ One command for **scanners + clean code + cycles + full-tree model write-up** (s
 ./scripts/selfdog-review.sh
 ```
 
-With no arguments, that opens a numbered menu. Each row is the choice, a short description, and the command with its flags. Type `1` through `5`, or the name. `q` leaves the menu.
+With no arguments, that opens a numbered menu. Each row is the choice, a short description, and the command with its flags. Type `1` through `7`, or the name. `q` leaves the menu.
 
 | Choice | What it runs |
 | --- | --- |
-| `1` `full` | The review below, then the HTML file. |
+| `1` `full` | Security, Reliability, and Architecture. The model sees the git change set. Scanners still see the whole tree. With no change set, the model sees the whole tree. |
 | `2` `html [report.md]` | HTML only. Omit the file to use the newest run in `reports/selfdog-deep/`. |
-| `3` `changed` | This change-set, one deep pass, then HTML. No `--full`. |
-| `4` `short` | One deep pass, Markdown and JSON, then HTML. No scanners unless you add them. |
+| `3` `changed` | Security only, on the git change set. Reliability and Architecture are not sent to the model. |
+| `4` `short` | Security only. Markdown and JSON. No scanners unless you add them. |
 | `5` `fast` | Scanners only, then HTML. No model. |
+| `6` `explain [report.md]` | HTML for that report. Each issue shows the current code beside the recommended change. No model. |
+| `7` `whole` | Security, Reliability, and Architecture on the whole tree, then HTML. Often an hour or more. This is the command written out below. |
 
-`./scripts/selfdog-review.sh full` starts the full review without the menu. The script puts this checkout's `src` first on `PYTHONPATH`, so a dev install that points at another checkout still runs this tree. Set `TARGET` to review another tree and still write the report here. Add `--dry-run` to count files and stop before scanners, the model, and the HTML file. Any extra flag after the choice is passed through to the review.
+`./scripts/selfdog-review.sh full` reviews Security, Reliability, and Architecture. The model sees the git change set when one exists. `./scripts/selfdog-review.sh whole` reviews those three bands on the whole tree. The terminal prints the verdict once. The report files keep the longer readings. The script puts this checkout's `src` first on `PYTHONPATH`, so a dev install that points at another checkout still runs this tree. Set `TARGET` to review another tree and still write the report here. Add `--dry-run` to count files and stop before scanners, the model, and the HTML file. Any extra flag after the choice is passed through to the review.
 
 The review already wrote Markdown and JSON. To make the full gate page for an older run, name that file. The stamp in the name is the run. Both the `.md` and the `.json` must be present.
 
@@ -76,9 +78,9 @@ repolens export reports/selfdog-deep/gate_review_report_review_YYYY-MM-DD_HHMM.m
   --report-html reports/selfdog-deep/gate_review_report_review_YYYY-MM-DD_HHMM.html
 ```
 
-`--report-html` stands alone. Do not add `--evidence-pack`, `--executive-summary`, `--pdf`, `--gitlab-codequality`, or `--bitbucket-insights` on that command. The page is not added to the evidence zip. The board summary and `repolens view` stay as they are.
+`--report-html` stands alone. Do not add `--evidence-pack`, `--executive-summary`, `--pdf`, `--gitlab-codequality`, or `--bitbucket-insights` on that command. Add `--explain` on that same command to put the current code beside the recommended change. That step does not call the model. The page is not added to the evidence zip. The board summary and `repolens view` stay as they are.
 
-The same command, written out:
+The whole-tree command, written out:
 
 ```bash
 repolens review \
@@ -89,8 +91,7 @@ repolens review \
   --deep \
   --scanners gitleaks,semgrep,osv,trivy,checkov \
   --model qwen2.5-coder:32b \
-  --timeout 7200 \
-  --verbose
+  --timeout 7200
 ```
 
 | Flag | What it does |
@@ -103,7 +104,7 @@ repolens review \
 | `--scanners gitleaks,semgrep,osv,trivy,checkov` | The closed scanner list. Fast Brain runs at the same time. Supply chain starts after those scanners return. |
 | `--model qwen2.5-coder:32b` | Local Ollama model for this run. |
 | `--timeout 7200` | Longest one model pass may run, in seconds. Finished passes are kept. |
-| `--verbose` | Phase lines while the run is going. |
+| `--verbose` | Extra detail under the phase lines. The menu commands leave this off. Add it after the choice when you want that detail. |
 
 The report already records these. You do not add a flag for them.
 

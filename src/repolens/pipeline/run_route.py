@@ -68,10 +68,9 @@ def _run_fallback_scanners(state: ReviewRun) -> bool:
     state.tools = list(state.cfg.scanners.enabled)
     if not state.tools:
         return False
-    state.prog.phase(f"Scanners: running {', '.join(state.tools)}…")
-    state.scanner_runs, state.scanner_issues, state.scanner_gaps = run_scanners(
-        state.root, state.tools
-    )
+    from repolens.pipeline.run_support import _scan_while_talking
+
+    _scan_while_talking(state, run_scanners)
     _extend_from_import_sarif(
         state.import_sarif,
         state.root,
@@ -419,10 +418,7 @@ def _prepare_llm_prompt(state: ReviewRun) -> None:
     state.provider = state.cfg.model.provider or "unknown"
     state.model_name = state.cfg.model.model or default_model(state.cfg.model.provider)
     state.timeout = resolve_llm_timeout(state.cfg.model)
-    state.llm_label = (
-        f"LLM: {state.model_name} via {state.provider} "
-        f"(timeout {state.timeout:g}s — large repos can take several minutes)"
-    )
+    state.llm_label = f"LLM: {state.model_name} via {state.provider}"
     state.started = time.time()
     state._llm_t0 = time.monotonic()
     from repolens.llm.model_lock import reset_queue_wait

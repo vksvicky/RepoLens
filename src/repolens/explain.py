@@ -158,6 +158,17 @@ class RunExplain:
     render_image: str | None = None
     no_diagram: bool = False
     progress: ReviewProgress | None = None
+    report_json: Path | None = None
+
+def _load_named_report(
+    job: RunExplain, root: Path, report_out: Path | None
+) -> tuple[FindingReport, Path]:
+    if job.report_json is not None:
+        report_path = job.report_json.resolve()
+        text = report_path.read_text(encoding="utf-8")
+        return FindingReport.model_validate_json(text), report_path
+    return load_latest_report(root, out_dir=report_out)
+
 
 def run_explain(job: RunExplain) -> Path:
     """Resolve issue, call LLM (or degrade), write ``explain_*.md``."""
@@ -185,7 +196,7 @@ def run_explain(job: RunExplain) -> Path:
         report_out = root / report_out
 
     prog.phase("Explain: loading latest gate report…")
-    report, report_path = load_latest_report(root, out_dir=report_out)
+    report, report_path = _load_named_report(job, root, report_out)
     prog.detail(f"report: {report_path}")
     issue = find_issue(report, uuid)
     prog.phase(f"Explain: found {issue.severity.value} · {issue.category} · `{issue.file}`")

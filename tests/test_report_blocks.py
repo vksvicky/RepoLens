@@ -52,15 +52,15 @@ def _cli(report: FindingReport) -> str:
 
 def test_markdown_contains_both_blocks_in_order() -> None:
     md = _md(_report())
-    assert "DETERMINISTIC GATE: PASS" in md
+    assert "Scanner gate: no critical or high" in md
     assert "AI DEEP AUDIT: 75%" in md
-    assert md.index("DETERMINISTIC GATE") < md.index("AI DEEP AUDIT")
+    assert md.index("Scanner gate:") < md.index("AI DEEP AUDIT")
     assert md.index("AI DEEP AUDIT") < md.index("## Metrics")
 
 
 def test_markdown_gate_fails_on_high_findings() -> None:
     md = _md(_report(summary=Summary(critical=0, high=2)))
-    assert "DETERMINISTIC GATE: FAIL" in md
+    assert "Scanner gate: 2 critical or high" in md
     assert "Critical/High 2" in md
 
 
@@ -162,25 +162,27 @@ def test_deterministic_gate_unaffected_by_incomplete_ai() -> None:
 # --- Cross-check: CLI matches Markdown ------------------------------------
 
 
-def test_cli_summary_prints_both_blocks() -> None:
+def test_cli_summary_prints_the_verdict_once() -> None:
     out = _cli(_report())
-    assert "DETERMINISTIC GATE: PASS" in out
-    assert "AI DEEP AUDIT: 75%" in out
-    assert "Scanners: 1/2" in out
+    assert out.count("Release gate did not fail.") == 1
+    assert "Review completeness 80%." in out
+    assert "AI DEEP AUDIT" not in out
+    assert "Scanner gate" not in out
 
 
 def test_cli_summary_incomplete() -> None:
     out = _cli(_report(auditIncomplete=True, architectureAuditConfidence=None))
-    assert "AI DEEP AUDIT: INCOMPLETE" in out
-    assert "Architecture UNVERIFIED" in out
+    assert "Review incomplete." in out
+    assert "AI DEEP AUDIT" not in out
 
 
-def test_cli_and_markdown_use_same_headings() -> None:
+def test_cli_verdict_stays_short_when_markdown_keeps_the_blocks() -> None:
     report = _report(summary=Summary(high=1))
     md, out = _md(report), _cli(report)
-    for heading in ("DETERMINISTIC GATE: FAIL", "AI DEEP AUDIT: 75%"):
+    for heading in ("Scanner gate: 1 critical or high", "AI DEEP AUDIT: 75%"):
         assert heading in md
-        assert heading in out
+        assert heading not in out
+    assert "Release gate failed." in out
 
 
 # --- Performance ----------------------------------------------------------
