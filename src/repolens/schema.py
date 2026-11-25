@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -270,6 +270,8 @@ class FindingReport(BaseModel):
     themes: list[ThemeEntry] | None = None
     supplyChain: SupplyChainBlock | None = None
     graph: GraphBlock | None = None
+    # Import-graph facts (outline, package rollup, communities). Not a finding.
+    graphMap: dict[str, Any] | None = None
     changeSet: ChangeSetBlock | None = None
     provenance: ProvenanceBlock | None = None
     # Phase 5.1 audit metrics (optional for backward compatibility with older reports).

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 
+from repolens.graph.map import attach_graph_map
 from repolens.last_llm import (
     save_last_llm_report,
 )
@@ -75,6 +76,7 @@ def _stamp_finished_report(state: ReviewRun) -> None:
     state.report.durationSeconds = round(time.time() - state.run_started, 1)
     if state.graph_block is not None:
         state.report.graph = state.graph_block
+    attach_graph_map(state.report, state.graph_result)
     if state.change_set_block is not None:
         state.report.changeSet = state.change_set_block
     if state.graph_gaps:

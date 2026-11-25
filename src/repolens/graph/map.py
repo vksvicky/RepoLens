@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 from repolens.graph.types import CycleGroup, GraphResult, GraphStatus, ImportEdge
 
@@ -359,3 +360,48 @@ def build_graph_map(result: GraphResult) -> GraphMap:
             notes.append(f"Largest community holds {largest} of {len(endpoints)} linked modules.")
 
     return GraphMap(status, notes, isolated, outline, packages, communities)
+
+
+def attach_graph_map(report: object, result: GraphResult | None) -> None:
+    """Set ``report.graphMap`` from an ok or partial graph, else clear it."""
+    if result is None or result.status not in {GraphStatus.OK, GraphStatus.PARTIAL}:
+        report.graphMap = None  # type: ignore[attr-defined]
+        return
+    report.graphMap = build_graph_map(result).as_dict()  # type: ignore[attr-defined]
+
+
+def graph_map_markdown(report: Any) -> list[str]:
+    """Markdown lines for the ``## Graph map`` section, or ``[]`` without a map."""
+    data = getattr(report, "graphMap", None)
+    if not data:
+        return []
+    lines = [
+        "## Graph map",
+        "",
+        "Facts from the import graph: a capped outline, a package rollup, and communities. "
+        "They are not findings and do not change severity.",
+        "",
+    ]
+    mermaid = (data.get("outline") or {}).get("mermaid")
+    if mermaid:
+        lines += ["```mermaid", mermaid, "```", ""]
+    packages = data.get("packages") or {}
+    pkg_edges = packages.get("edges") or []
+    if pkg_edges:
+        lines += ["### Package edges", ""]
+        lines += [f"- {e['importer']} -> {e['imported']}" for e in pkg_edges]
+        lines.append("")
+    communities = data.get("communities") or []
+    if communities:
+        lines += ["### Communities", ""]
+        for c in communities:
+            lines.append(
+                f"- {c['label']}: {len(c['members'])} modules, cohesion {c['cohesion']}"
+            )
+        lines.append("")
+    notes = data.get("notes") or []
+    if notes:
+        lines += ["### Notes", ""]
+        lines += [f"- {n}" for n in notes]
+        lines.append("")
+    return lines

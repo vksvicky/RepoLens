@@ -7,6 +7,7 @@ import json
 import random
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from typer.testing import CliRunner as TyperCliRunner
@@ -16,10 +17,12 @@ from repolens.cli.app import app
 from repolens.graph import map as graph_map
 from repolens.graph.map import (
     GraphMap,
+    attach_graph_map,
     build_graph_map,
     build_outline,
     escape_mermaid_label,
     finish_communities,
+    graph_map_markdown,
     propagate_labels,
     unique_pairs,
 )
@@ -31,6 +34,7 @@ from repolens.graph.types import (
     ImportEdge,
     ImportScope,
 )
+from repolens.schema import FindingReport, Summary
 
 
 def edge(importer: str, imported: str, line: int | None = 1) -> ImportEdge:
@@ -713,3 +717,108 @@ def test_map_partial_writes_the_map_and_keeps_stderr_empty(tmp_path: Path, monke
     assert payload == build_graph_map(graph).as_dict()
     assert payload["status"] == "partial"
     assert payload["notes"][0] == "grimp failed"
+
+
+def test_markdown_omits_heading_without_map() -> None:
+    assert graph_map_markdown(SimpleNamespace(graphMap=None)) == []
+    assert graph_map_markdown(SimpleNamespace()) == []
+
+
+def test_markdown_includes_outline_fence() -> None:
+    report = SimpleNamespace(
+        graphMap={
+            "notes": ["Outline kept 1 of 1 modules and 1 of 1 edges."],
+            "outline": {"mermaid": 'flowchart LR\n  n0["a"]\n  n0 --> n0'},
+            "packages": {"groups": ["a"], "edges": []},
+            "communities": [],
+        }
+    )
+    text = "\n".join(graph_map_markdown(report))
+    assert "## Graph map" in text
+    assert "```mermaid" in text
+
+
+def test_markdown_lists_package_edges_communities_and_notes() -> None:
+    report = SimpleNamespace(
+        graphMap={
+            "notes": ["Isolated modules: 2."],
+            "outline": {"mermaid": "flowchart LR\n  %% no module edges"},
+            "packages": {
+                "groups": ["pkg.a", "pkg.b"],
+                "edges": [{"importer": "pkg.a", "imported": "pkg.b"}],
+            },
+            "communities": [{"label": "pkg", "members": ["pkg.a", "pkg.b"], "cohesion": 0.5}],
+        }
+    )
+    text = "\n".join(graph_map_markdown(report))
+    assert "- pkg.a -> pkg.b" in text
+    assert "pkg" in text and "2 modules" in text
+    assert "- Isolated modules: 2." in text
+
+
+def test_attach_sets_map_only_for_ok_and_partial() -> None:
+    report = FindingReport(confidence=80, summary=Summary())
+    ok = GraphResult(
+        status=GraphStatus.OK,
+        gated_edges=[ImportEdge("pkg.a", "pkg.b", EdgeKind.RUNTIME, ImportScope.MODULE, 1)],
+        module_names=("pkg.a", "pkg.b"),
+        module_count=2,
+    )
+    attach_graph_map(report, ok)
+    assert report.graphMap is not None
+    issues_before = list(report.issues)
+    attach_graph_map(report, GraphResult(status=GraphStatus.SKIPPED))
+    assert report.graphMap is None
+    assert report.issues == issues_before
+
+
+def test_attach_none_result_and_failed_status_leave_null() -> None:
+    report = FindingReport(confidence=80, summary=Summary())
+    attach_graph_map(report, None)
+    assert report.graphMap is None
+    attach_graph_map(report, GraphResult(status=GraphStatus.FAILED))
+    assert report.graphMap is None
+
+
+def test_attach_keeps_summary_and_schema_version() -> None:
+    report = FindingReport(confidence=80, summary=Summary(high=1))
+    ok = GraphResult(
+        status=GraphStatus.PARTIAL,
+        gated_edges=[edge("pkg.a", "pkg.b")],
+        module_names=("pkg.a", "pkg.b"),
+        module_count=2,
+    )
+    attach_graph_map(report, ok)
+    assert report.graphMap is not None
+    assert report.summary.high == 1
+    assert report.schemaVersion == "1.0"
+    assert json.loads(report.model_dump_json())["graphMap"]["status"] == "partial"
+
+
+def test_finished_report_default_has_null_graph_map() -> None:
+    report = FindingReport(confidence=80, summary=Summary())
+    assert report.graphMap is None
+    assert json.loads(report.model_dump_json())["graphMap"] is None
+
+
+def test_render_markdown_shows_graph_map_section_only_when_set() -> None:
+    from repolens.report import render_markdown
+
+    report = FindingReport(confidence=80, summary=Summary())
+    assert "## Graph map" not in render_markdown(report, mode="full", commit_go="go", push_go="go")
+    attach_graph_map(
+        report,
+        GraphResult(
+            status=GraphStatus.OK,
+            gated_edges=[edge("pkg.a", "pkg.b")],
+            module_names=("pkg.a", "pkg.b"),
+            module_count=2,
+        ),
+    )
+    assert "## Graph map" in render_markdown(report, mode="full", commit_go="go", push_go="go")
+
+
+def test_stamp_finished_report_attaches_map_without_rebuilding_graph() -> None:
+    from repolens.pipeline import run_finish
+
+    assert "attach_graph_map" in inspect.getsource(run_finish._stamp_finished_report)

@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `repolens graph map` prints a dependency outline, a package rollup, and communities from the import graph. A review with an ok or partial graph writes the same facts as `graphMap` and a Graph map section. The facts do not change severity counts or exit code 1.
+
 ### Fixed
 
 - The Markdown report, the JSON report, and the HTML page show the same issue fields. Model notes include the explanation, impact, fix, and code example. The HTML page lays those out as cards.
