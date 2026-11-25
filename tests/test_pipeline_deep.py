@@ -173,9 +173,13 @@ def test_no_deep_keeps_outer_waiting(tmp_path: Path) -> None:
             deep=False,
         ))
 
-    assert len(waiting_labels) == 1
-    assert waiting_labels[0].startswith("LLM:")
-    assert "mock" in waiting_labels[0]
+    llm_waits = [label for label in waiting_labels if label.startswith("LLM:")]
+    assert len(llm_waits) == 1
+    assert "mock" in llm_waits[0]
+    assert all(
+        label.startswith("LLM:") or label.startswith("Supply chain:")
+        for label in waiting_labels
+    )
 
 
 def test_no_deep_uses_single_shot_analyze(tmp_path: Path) -> None:

@@ -68,7 +68,7 @@ def _run_fallback_scanners(state: ReviewRun) -> bool:
     state.tools = list(state.cfg.scanners.enabled)
     if not state.tools:
         return False
-    from repolens.pipeline.run_support import _scan_while_talking
+    from repolens.pipeline.run_collect import _scan_while_talking
 
     _scan_while_talking(state, run_scanners)
     _extend_from_import_sarif(

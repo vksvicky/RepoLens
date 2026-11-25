@@ -186,10 +186,39 @@ def _run_scanner_tools(state: ReviewRun) -> None:
     state.triage_plan = None
 
 
+def _scan_while_talking(state, run_scanners) -> None:
+    """Run the scanners and keep a line on screen until the last one returns."""
+    import threading
+
+    pending = list(state.tools)
+    lock = threading.Lock()
+
+    def on_finished(tool: str, elapsed: float) -> None:
+        with lock:
+            if tool in pending:
+                pending.remove(tool)
+        state.prog.phase(f"Scanners: {tool} finished ({elapsed}s)")
+
+    def status() -> str:
+        from repolens.scanners.runner import still_running
+
+        with lock:
+            return still_running(list(state.tools), set(pending))
+
+    with state.prog.waiting(
+        f"Scanners: running {', '.join(state.tools)}…",
+        status_fn=status,
+        live=True,
+    ):
+        state.scanner_runs, state.scanner_issues, state.scanner_gaps = run_scanners(
+            state.root,
+            state.tools,
+            on_finished=on_finished,
+        )
+
+
 def _postprocess_scanner_issues(state: ReviewRun) -> None:
     if state.tools:
-        from repolens.pipeline.run_support import _scan_while_talking
-
         _scan_while_talking(state, run_scanners)
         for run in state.scanner_runs:
             state.prog.detail(

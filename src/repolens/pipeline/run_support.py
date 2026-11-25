@@ -383,37 +383,6 @@ def _enforce_memory_ceiling(state) -> None:
         raise MemoryCeilingError(hint or "memory ceiling")
 
 
-def _scan_while_talking(state, run_scanners) -> None:
-    """Run the scanners and keep a line on screen until the last one returns."""
-    import threading
-
-    pending = list(state.tools)
-    lock = threading.Lock()
-
-    def on_finished(tool: str, elapsed: float) -> None:
-        with lock:
-            if tool in pending:
-                pending.remove(tool)
-        state.prog.phase(f"Scanners: {tool} finished ({elapsed}s)")
-
-    def status() -> str:
-        from repolens.scanners.runner import still_running
-
-        with lock:
-            return still_running(list(state.tools), set(pending))
-
-    with state.prog.waiting(
-        f"Scanners: running {', '.join(state.tools)}…",
-        status_fn=status,
-        live=True,
-    ):
-        state.scanner_runs, state.scanner_issues, state.scanner_gaps = run_scanners(
-            state.root,
-            state.tools,
-            on_finished=on_finished,
-        )
-
-
 def _overlap_scanners_and_fast_brain(state, *, postprocess, supply, fast_brain) -> None:
     """Run scanner postprocess and Fast Brain together.
 

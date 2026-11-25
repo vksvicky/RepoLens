@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import sys
 import threading
 import time
@@ -11,6 +12,8 @@ from dataclasses import dataclass, field
 from typing import TextIO
 
 from rich.console import Console
+
+logger = logging.getLogger(__name__)
 
 _SECONDS_PER_MINUTE = 60
 _MINUTES_PER_HOUR = 60
@@ -129,6 +132,7 @@ class ReviewProgress:
             try:
                 return status_fn()
             except Exception:  # noqa: BLE001 — never break wait on status probe
+                logger.debug("status probe failed", exc_info=True)
                 return None
 
         def _heartbeat(status) -> None:
