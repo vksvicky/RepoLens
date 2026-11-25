@@ -90,6 +90,7 @@ def load_precomputed_edges(path: Path, *, config: GraphConfig | None = None) -> 
         cycles=cycles,
         cyclicity=cyclicity(cyclic_sccs),
         module_count=len(modules),
+        module_names=tuple(sorted(modules)),
         durability_gaps=gaps,
     )
 

@@ -95,6 +95,7 @@ def _result_from_edges(
         cycles=cycles,
         cyclicity=cyclicity(cyclic),
         module_count=len(modules),
+        module_names=tuple(sorted(modules)),
         durability_gaps=gaps,
     )
 

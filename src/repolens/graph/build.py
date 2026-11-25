@@ -59,6 +59,7 @@ def analyse_python_graph(root: Path, *, config: GraphConfig | None = None) -> Gr
         cycles=cycles,
         cyclicity=cyclicity(cyclic_sccs),
         module_count=len(graph.modules),
+        module_names=tuple(sorted(graph.modules)),
         durability_gaps=all_gaps,
     )
 

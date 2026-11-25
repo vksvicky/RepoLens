@@ -142,10 +142,12 @@ def collect_tree_sitter_edges(root: Path, *, config: GraphConfig) -> GraphResult
                 )
             )
     status = GraphStatus.PARTIAL if gaps else GraphStatus.OK
+    modules = {e.importer for e in edges} | {e.imported for e in edges}
     return GraphResult(
         status=status,
         edges=edges,
         gated_edges=edges,
         durability_gaps=gaps,
-        module_count=len({e.importer for e in edges} | {e.imported for e in edges}),
+        module_count=len(modules),
+        module_names=tuple(sorted(modules)),
     )

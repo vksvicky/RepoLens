@@ -46,4 +46,6 @@ class GraphResult:
     cycles: list[CycleGroup] = field(default_factory=list)
     cyclicity: int = 0
     module_count: int = 0
+    module_names: tuple[str, ...] = ()
+    workspace_packages: tuple[str, ...] = ()
     durability_gaps: list[str] = field(default_factory=list)
