@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
+import inspect
+import json
 import random
 import time
+from pathlib import Path
 from unittest.mock import patch
 
+from typer.testing import CliRunner as TyperCliRunner
+
+from repolens.cli import commands_graph
+from repolens.cli.app import app
 from repolens.graph import map as graph_map
 from repolens.graph.map import (
     GraphMap,
@@ -523,3 +530,186 @@ def test_two_hundred_chain_nodes_finish_under_a_second() -> None:
     assert time.perf_counter() - start < 1.0
     assert gm["outline"]["nodesKept"] == 40
     assert gm["outline"]["nodesTotal"] == 200
+
+
+# --- CLI -----------------------------------------------------------------
+
+
+class CliRunner(TyperCliRunner):
+    """Click 8.1 took ``mix_stderr``; Typer 0.29 separates stdout and stderr already."""
+
+    def __init__(
+        self,
+        *args: object,
+        mix_stderr: bool = False,
+        **kwargs: object,
+    ) -> None:
+        if mix_stderr:
+            raise TypeError("stdout and stderr must stay separate")
+        super().__init__(*args, **kwargs)
+
+
+runner = CliRunner(mix_stderr=False)
+
+
+def test_map_bad_format_writes_stderr_only(tmp_path: Path) -> None:
+    result = runner.invoke(app, ["graph", "map", "--path", str(tmp_path), "--format", "xml"])
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "format" in result.stderr.lower()
+
+
+def test_map_failed_graph_writes_gaps_to_stderr(tmp_path: Path) -> None:
+    result = runner.invoke(app, ["graph", "map", "--path", str(tmp_path), "--format", "json"])
+    assert result.exit_code == 3
+    assert result.stdout == ""
+    assert result.stderr.strip() != ""
+
+
+def test_map_skipped_mermaid_comment(tmp_path: Path) -> None:
+    root = tmp_path / "proj"
+    root.mkdir()
+    pkg = root / "mypkg"
+    pkg.mkdir()
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    (pkg / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (root / ".repolens.toml").write_text("[graph]\nenabled = false\n", encoding="utf-8")
+    result = runner.invoke(app, ["graph", "map", "--path", str(root), "--format", "mermaid"])
+    assert result.exit_code == 0
+    assert result.stdout.startswith("%% graph skipped:")
+    assert "\n" not in result.stdout.strip()
+    assert result.stderr.strip() != ""
+    assert "%%" not in result.stderr
+
+
+def test_map_command_echoes_errors_without_scanners_or_model() -> None:
+    source = inspect.getsource(commands_graph.graph_map)
+    assert "typer.echo" in source
+    assert "console.print" not in source
+    assert "_graph(" not in source
+    module_source = inspect.getsource(commands_graph)
+    assert "run_scanners" not in module_source
+    assert "chat_completion" not in module_source
+    assert commands_graph.graph_map.__doc__ == (
+        "Dependency outline, package rollup, and communities from the import graph. No LLM."
+    )
+
+
+def _disable_graph(root: Path) -> None:
+    pkg = root / "mypkg"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    (pkg / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (root / ".repolens.toml").write_text("[graph]\nenabled = false\n", encoding="utf-8")
+
+
+def test_map_skipped_json_and_text(tmp_path: Path) -> None:
+    root = tmp_path / "proj"
+    _disable_graph(root)
+    as_json = runner.invoke(app, ["graph", "map", "--path", str(root), "--format", "json"])
+    assert as_json.exit_code == 0
+    assert as_json.stderr.strip() != ""
+    assert "%%" not in as_json.stderr
+    payload = json.loads(as_json.stdout)
+    assert payload["status"] == "skipped"
+    assert payload["isolatedModules"] == 0
+    assert payload["outline"]["edges"] == []
+    assert payload["packages"]["groups"] == []
+    assert payload["packages"]["edges"] == []
+    assert payload["communities"] == []
+    assert payload["notes"]
+    text = runner.invoke(app, ["graph", "map", "--path", str(root), "--format", "text"])
+    assert text.exit_code == 0
+    assert text.stderr.strip() != ""
+    assert "%%" not in text.stderr
+    notes = [str(note) for note in payload["notes"]]
+    assert text.stdout.splitlines() == [" ".join(note.split()) for note in notes]
+    assert text.stderr.strip() == " ".join("; ".join(notes).split())
+
+
+def test_map_skipped_collapses_whitespace(tmp_path: Path, monkeypatch) -> None:
+    graph = result([], status=GraphStatus.SKIPPED, gaps=["alpha\nbeta", "gamma  delta"])
+    monkeypatch.setattr(commands_graph, "analyse_repo_graph", lambda *_a, **_k: graph)
+    note = "alpha beta; gamma delta"
+    mermaid = runner.invoke(app, ["graph", "map", "--path", str(tmp_path), "--format", "mermaid"])
+    assert mermaid.exit_code == 0
+    assert mermaid.stdout == f"%% graph skipped: {note}\n"
+    assert mermaid.stderr == f"{note}\n"
+    text = runner.invoke(app, ["graph", "map", "--path", str(tmp_path), "--format", "text"])
+    assert text.exit_code == 0
+    assert text.stdout == "alpha beta\ngamma delta\n"
+    assert text.stderr == f"{note}\n"
+    as_json = runner.invoke(app, ["graph", "map", "--path", str(tmp_path), "--format", "json"])
+    payload = json.loads(as_json.stdout)
+    assert payload["status"] == "skipped"
+    assert payload["notes"] == ["alpha\nbeta", "gamma  delta"]
+    assert payload["isolatedModules"] == 0
+    assert payload["outline"]["edges"] == []
+    assert payload["packages"]["groups"] == []
+    assert payload["packages"]["edges"] == []
+    assert payload["communities"] == []
+    assert as_json.stderr == f"{note}\n"
+
+
+def test_map_skipped_empty_gaps_say_graph_skipped(tmp_path: Path, monkeypatch) -> None:
+    graph = result([], status=GraphStatus.SKIPPED, gaps=[])
+    monkeypatch.setattr(commands_graph, "analyse_repo_graph", lambda *_a, **_k: graph)
+    mermaid = runner.invoke(app, ["graph", "map", "--path", str(tmp_path), "--format", "mermaid"])
+    assert mermaid.exit_code == 0
+    assert mermaid.stdout == "%% graph skipped: graph skipped\n"
+    assert mermaid.stderr == "graph skipped\n"
+    text = runner.invoke(app, ["graph", "map", "--path", str(tmp_path), "--format", "text"])
+    assert text.stdout == "graph skipped\n"
+    assert text.stderr == "graph skipped\n"
+    payload = json.loads(
+        runner.invoke(app, ["graph", "map", "--path", str(tmp_path), "--format", "json"]).stdout
+    )
+    assert payload["status"] == "skipped"
+    assert payload["notes"] == ["graph skipped"]
+    assert payload["isolatedModules"] == 0
+    assert payload["communities"] == []
+
+
+def test_map_ok_formats_match_built_map(tmp_path: Path, monkeypatch) -> None:
+    graph = result([edge("pkg.a", "pkg.b")], module_names=("pkg.a", "pkg.b"))
+    monkeypatch.setattr(commands_graph, "analyse_repo_graph", lambda *_a, **_k: graph)
+    expected = build_graph_map(graph).as_dict()
+
+    as_json = runner.invoke(app, ["graph", "map", "--path", str(tmp_path)])
+    assert as_json.exit_code == 0
+    assert as_json.stderr == ""
+    assert json.loads(as_json.stdout) == expected
+
+    text = runner.invoke(app, ["graph", "map", "--path", str(tmp_path), "--format", "text"])
+    assert text.exit_code == 0
+    assert text.stderr == ""
+    lines = list(expected["notes"])
+    lines += [f"{item['importer']} → {item['imported']}" for item in expected["packages"]["edges"]]
+    lines += [
+        f"{row['id']} {row['label']} {len(row['members'])} {row['cohesion']}"
+        for row in expected["communities"]
+    ]
+    assert text.stdout == "\n".join(lines) + "\n"
+
+    mermaid = runner.invoke(app, ["graph", "map", "--path", str(tmp_path), "--format", "mermaid"])
+    assert mermaid.exit_code == 0
+    assert mermaid.stderr == ""
+    assert mermaid.stdout == expected["outline"]["mermaid"] + "\n"
+    assert "```" not in mermaid.stdout
+
+
+def test_map_partial_writes_the_map_and_keeps_stderr_empty(tmp_path: Path, monkeypatch) -> None:
+    graph = result(
+        [edge("pkg.a", "pkg.b")],
+        module_names=("pkg.a", "pkg.b"),
+        status=GraphStatus.PARTIAL,
+        gaps=["grimp failed"],
+    )
+    monkeypatch.setattr(commands_graph, "analyse_repo_graph", lambda *_a, **_k: graph)
+    as_json = runner.invoke(app, ["graph", "map", "--path", str(tmp_path), "--format", "json"])
+    assert as_json.exit_code == 0
+    assert as_json.stderr == ""
+    payload = json.loads(as_json.stdout)
+    assert payload == build_graph_map(graph).as_dict()
+    assert payload["status"] == "partial"
+    assert payload["notes"][0] == "grimp failed"
