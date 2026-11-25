@@ -16,6 +16,7 @@ from repolens.graph.types import CycleGroup, GraphResult, GraphStatus, ImportEdg
 OUTLINE_MAX_NODES = 40
 OUTLINE_MAX_EDGES = 80
 OUTLINE_MAX_CHARS = 8000
+MIN_COMMUNITY_MEMBERS = 2
 COMMUNITY_MAX = 30
 COMMUNITY_MAX_PASSES = 20
 PACKAGE_MAX_GROUPS = 40
@@ -74,16 +75,22 @@ def _raw_label(members: Sequence[str]) -> str:
     return min(counts, key=lambda p: (-counts[p], len(p), p))
 
 
+def _community_sort_key(item: tuple[int, str, str, list[str]]) -> tuple[int, str, str]:
+    """Order by descending size, then label, then first member."""
+    size, label, first, _members = item
+    return (-size, label, first)
+
+
 def finish_communities(groups: list[list[str]], pairs: list[tuple[str, str]]) -> list[dict]:
     """Label, rank, cap, id, disambiguate, and attach cohesion and neighbors."""
     uniq = unique_pairs(pairs)
     prepared = []
     for group in groups:
         members = sorted(set(group))
-        if len(members) < 2:
+        if len(members) < MIN_COMMUNITY_MEMBERS:
             continue
         prepared.append((len(members), _raw_label(members), members[0], members))
-    prepared.sort(key=lambda item: (-item[0], item[1], item[2]))
+    prepared.sort(key=_community_sort_key)
     kept = prepared[:COMMUNITY_MAX]
 
     owner: dict[str, int] = {}
@@ -267,8 +274,8 @@ def _communities(pairs: list[tuple[str, str]]) -> tuple[list[list[str]], bool, i
     by_label: dict[str, list[str]] = {}
     for node in nodes:
         by_label.setdefault(labels[node], []).append(node)
-    groups = [sorted(g) for g in by_label.values() if len(g) >= 2]
-    outside = sum(len(g) for g in by_label.values() if len(g) < 2)
+    groups = [sorted(g) for g in by_label.values() if len(g) >= MIN_COMMUNITY_MEMBERS]
+    outside = sum(len(g) for g in by_label.values() if len(g) < MIN_COMMUNITY_MEMBERS)
     return groups, stopped, outside
 
 
