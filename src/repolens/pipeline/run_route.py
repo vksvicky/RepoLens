@@ -180,14 +180,19 @@ def _select_adaptive_pack(state: ReviewRun) -> None:
         )
 
 
+def _blast_scope_note() -> str:
+    return (
+        "Slow Brain = change-set ∪ direct import neighbours; "
+        "scanners and Fast Brain remain whole-tree"
+    )
+
+
+def _changeset_scope_note() -> str:
+    return "Slow Brain restricted to git change-set; scanners and Fast Brain remain whole-tree"
+
+
 def _git_diff_note(blast_radius: bool, extra: str) -> str:
-    if blast_radius:
-        note = (
-            "Slow Brain = change-set ∪ direct import neighbours; "
-            "scanners and Fast Brain remain whole-tree"
-        )
-    else:
-        note = "Slow Brain restricted to git change-set; scanners and Fast Brain remain whole-tree"
+    note = _blast_scope_note() if blast_radius else _changeset_scope_note()
     if extra:
         return f"{note}. {extra}"
     return note

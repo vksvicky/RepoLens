@@ -31,35 +31,37 @@ def _status_text(status_fn: Callable[[], str | None] | None) -> str | None:
 def _heartbeat_tick(live: bool, status, base: float) -> float:
     if live and status is not None:
         return min(1.0, base)
-    if live:
+    if live and status is None:
         return min(5.0, base)
     return base
 
 
-def _beat_line(
-    *,
-    progress: ReviewProgress,
-    message: str,
-    hint: str | None,
-    live: bool,
-    status,
-    status_fn: Callable[[], str | None] | None,
-    started: float,
-    base: float,
-    stop: threading.Event,
-) -> None:
-    tick = _heartbeat_tick(live, status, base)
-    while not stop.wait(tick):
-        clock = _elapsed_label(int(time.monotonic() - started))
-        current = _status_text(status_fn)
-        if live and status is not None:
-            status.update(f"{current or message} ({clock})")
+@dataclass
+class _Beat:
+    progress: ReviewProgress
+    message: str
+    hint: str | None
+    live: bool
+    status: object
+    status_fn: Callable[[], str | None] | None
+    started: float
+    base: float
+    stop: threading.Event
+
+
+def _beat_line(beat: _Beat) -> None:
+    tick = _heartbeat_tick(beat.live, beat.status, beat.base)
+    while not beat.stop.wait(tick):
+        clock = _elapsed_label(int(time.monotonic() - beat.started))
+        current = _status_text(beat.status_fn)
+        if beat.live and beat.status is not None:
+            beat.status.update(f"{current or beat.message} ({clock})")
             continue
-        if live:
-            progress._print(f"[dim]… {clock} — {current or 'still working'}[/dim]")
+        if beat.live:
+            beat.progress._print(f"[dim]… {clock} — {current or 'still working'}[/dim]")
             continue
-        extra = current or hint or "Waiting. Ctrl+C keeps any pass that already finished."
-        progress._print(f"[dim]… {clock} — {message} — {extra}[/dim]")
+        extra = current or beat.hint or "Waiting. Ctrl+C keeps any pass that already finished."
+        beat.progress._print(f"[dim]… {clock} — {beat.message} — {extra}[/dim]")
 
 
 def _elapsed_label(seconds: int) -> str:
@@ -173,17 +175,19 @@ class ReviewProgress:
                 if float(self.heartbeat_seconds) > 0:
                     thread = threading.Thread(
                         target=_beat_line,
-                        kwargs={
-                            "progress": self,
-                            "message": message,
-                            "hint": hint,
-                            "live": live,
-                            "status": status,
-                            "status_fn": status_fn,
-                            "started": started,
-                            "base": max(0.05, float(self.heartbeat_seconds)),
-                            "stop": stop,
-                        },
+                        args=(
+                            _Beat(
+                                progress=self,
+                                message=message,
+                                hint=hint,
+                                live=live,
+                                status=status,
+                                status_fn=status_fn,
+                                started=started,
+                                base=max(0.05, float(self.heartbeat_seconds)),
+                                stop=stop,
+                            ),
+                        ),
                         name="repolens-heartbeat",
                         daemon=True,
                     )

@@ -84,6 +84,9 @@ def workspace_graph_result(root: Path) -> GraphResult:
             packages=[m.name for m in ws.members],
             edges=[],
             gated_edges=[],
+            workspace_packages=tuple(m.name for m in ws.members),
+            module_names=(),
+            module_count=0,
             durability_gaps=gaps,
         )
     return GraphResult(
@@ -92,7 +95,9 @@ def workspace_graph_result(root: Path) -> GraphResult:
         edges=edges,
         gated_edges=list(edges),
         durability_gaps=gaps,
-        module_count=len({e.importer for e in edges} | {e.imported for e in edges}),
+        workspace_packages=tuple(m.name for m in ws.members),
+        module_names=(),
+        module_count=0,
     )
 
 

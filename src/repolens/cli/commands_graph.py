@@ -16,6 +16,7 @@ from repolens.cli.app import app, console
 from repolens.cli.exit_codes import EXIT_BAD_INPUT, EXIT_NOT_READY, JSON_INDENT
 from repolens.config import load_config
 from repolens.graph import analyse_repo_graph
+from repolens.graph.map import build_graph_map
 from repolens.graph.query import (
     direct_dependencies,
     direct_dependents,
@@ -199,3 +200,96 @@ def graph_would_cycle(
     console.print(check.detail)
     if check.would_create_or_enlarge:
         raise typer.Exit(code=1)
+
+
+_MAP_FORMATS = frozenset({"json", "text", "mermaid"})
+_EMPTY_OUTLINE = "flowchart LR\n  %% no module edges"
+
+
+def _collapsed(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _skipped_note(gaps: list[str]) -> str:
+    if not gaps:
+        return "graph skipped"
+    return _collapsed("; ".join(gaps))
+
+
+def _skipped_text_lines(gaps: list[str]) -> list[str]:
+    if not gaps:
+        return ["graph skipped"]
+    return [_collapsed(gap) for gap in gaps]
+
+
+def _skipped_payload(gaps: list[str]) -> dict:
+    notes = list(gaps) if gaps else ["graph skipped"]
+    return {
+        "status": "skipped",
+        "notes": notes,
+        "isolatedModules": 0,
+        "outline": {
+            "mermaid": _EMPTY_OUTLINE,
+            "nodesKept": 0,
+            "nodesTotal": 0,
+            "edgesKept": 0,
+            "edgesTotal": 0,
+            "edges": [],
+        },
+        "packages": {"source": "modules", "depth": None, "groups": [], "edges": []},
+        "communities": [],
+    }
+
+
+def _map_text_lines(mapped: dict) -> list[str]:
+    lines = [str(note) for note in mapped["notes"]]
+    for edge in mapped["packages"]["edges"]:
+        lines.append(f"{edge['importer']} → {edge['imported']}")
+    for row in mapped["communities"]:
+        lines.append(
+            f"{row['id']} {row['label']} {len(row['members'])} {row['cohesion']}"
+        )
+    return lines
+
+
+@graph_app.command("map")
+def graph_map(
+    path: Path = typer.Option(Path("."), "--path"),
+    fmt: str = typer.Option("json", "--format", help="json, text, or mermaid"),
+) -> None:
+    """Dependency outline, package rollup, and communities from the import graph. No LLM."""
+    chosen = fmt.strip().lower()
+    if chosen not in _MAP_FORMATS:
+        typer.echo("--format must be json, text, or mermaid", err=True)
+        raise typer.Exit(code=EXIT_BAD_INPUT)
+
+    root = path.resolve()
+    cfg = load_config(root)
+    read_repo = analyse_repo_graph
+    analysed = read_repo(root, config=cfg.graph)
+    if analysed.status == GraphStatus.FAILED:
+        for gap in analysed.durability_gaps:
+            typer.echo(gap, err=True)
+        raise typer.Exit(code=EXIT_NOT_READY)
+
+    if analysed.status == GraphStatus.SKIPPED:
+        note = _skipped_note(analysed.durability_gaps)
+        typer.echo(note, err=True)
+        if chosen == "mermaid":
+            typer.echo(f"%% graph skipped: {note}")
+        elif chosen == "text":
+            for line in _skipped_text_lines(analysed.durability_gaps):
+                typer.echo(line)
+        else:
+            typer.echo(json.dumps(_skipped_payload(analysed.durability_gaps), indent=JSON_INDENT))
+        return
+
+    mapped = build_graph_map(analysed).as_dict()
+    if chosen == "json":
+        typer.echo(json.dumps(mapped, indent=JSON_INDENT))
+        return
+    if chosen == "text":
+        for line in _map_text_lines(mapped):
+            typer.echo(line)
+        return
+    typer.echo(mapped["outline"]["mermaid"])

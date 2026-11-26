@@ -8,6 +8,8 @@ from pathlib import Path
 
 from repolens.inventory import FileEntry
 
+_GAP_PREVIEW = 3
+
 
 def _rel_to_module(relative: str) -> str | None:
     norm = relative.replace("\\", "/").removesuffix(".py")
@@ -72,7 +74,7 @@ def _graph_for_expansion(
         return None, "blast-radius skipped: graph imports unavailable"
     if graph is not None:
         if getattr(graph, "status", None) != GraphStatus.OK:
-            gaps = "; ".join(getattr(graph, "durability_gaps", [])[:3]) or "unavailable"
+            gaps = "; ".join(getattr(graph, "durability_gaps", [])[:_GAP_PREVIEW]) or "unavailable"
             return None, f"blast-radius skipped: graph {gaps}"
         return graph, None
     try:
@@ -86,7 +88,7 @@ def _graph_for_expansion(
     except Exception as exc:
         return None, f"blast-radius skipped: graph failed ({exc})"
     if built.status != GraphStatus.OK:
-        gaps = "; ".join(built.durability_gaps[:3]) or built.status.value
+        gaps = "; ".join(built.durability_gaps[:_GAP_PREVIEW]) or built.status.value
         return None, f"blast-radius skipped: graph {gaps}"
     return built, None
 

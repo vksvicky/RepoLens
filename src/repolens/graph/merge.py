@@ -48,10 +48,6 @@ def merge_graph_results(
             None,
         )
         cycles.append(CycleGroup(modules=scc, representative_edge=representative))
-    modules: set[str] = set()
-    for edge in edges:
-        modules.add(edge.importer)
-        modules.add(edge.imported)
 
     produced = bool(edges)
     statuses = {part.status for part in parts}
@@ -71,6 +67,17 @@ def merge_graph_results(
         status = GraphStatus.PARTIAL
     else:
         status = GraphStatus.OK
+    workspace_packages = tuple(
+        dict.fromkeys(name for part in parts for name in part.workspace_packages)
+    )
+    seen: set[str] = set()
+    module_names: list[str] = []
+    for part in parts:
+        for name in part.module_names:
+            if name in workspace_packages or name in seen:
+                continue
+            seen.add(name)
+            module_names.append(name)
     return GraphResult(
         status=status,
         packages=list(dict.fromkeys(packages)),
@@ -78,6 +85,8 @@ def merge_graph_results(
         gated_edges=gated,
         cycles=cycles,
         cyclicity=cyclicity(cyclic),
-        module_count=len(modules),
+        module_names=tuple(module_names),
+        workspace_packages=workspace_packages,
+        module_count=len(module_names),
         durability_gaps=gaps,
     )

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import ast
 import json
+import logging
 import re
 import subprocess
 from collections import defaultdict
@@ -21,6 +22,8 @@ from repolens.graph.types import GraphResult, GraphStatus
 from repolens.inventory import IGNORE_DIR_NAMES, IGNORE_SUFFIXES, _is_ignored
 from repolens.module_paths import module_to_path, path_to_module
 from repolens.path_globs import DEFAULT_REVIEW_SKIP_GLOBS, is_skipped_path
+
+logger = logging.getLogger(__name__)
 
 SHALLOW_HISTORY_NOTE = "Shallow or short git history; companion check skipped."
 EMPTY_CHANGE_NOTE = "No files in this change-set."
@@ -113,12 +116,15 @@ def imported_names(tree: ast.AST) -> set[str]:
     return found
 
 
-def format_what_breaks(result: WhatBreaks, *, as_json: bool) -> str:
-    if as_json:
-        return json.dumps(result.as_dict(), indent=2)
+def _what_breaks_text(result: WhatBreaks) -> str:
     if not result.change_set:
         return result.notes[0] if result.notes else EMPTY_CHANGE_NOTE
     return "\n".join(brief_lines(result))
+
+
+def format_what_breaks(result: WhatBreaks, *, as_json: bool) -> str:
+    rendered = json.dumps(result.as_dict(), indent=2) if as_json else _what_breaks_text(result)
+    return rendered
 
 
 def brief_lines(result: WhatBreaks) -> list[str]:
@@ -183,6 +189,14 @@ def _fill_callers(result: WhatBreaks, root: Path, graph: GraphResult | None) -> 
         result.notes.append(omitted)
 
 
+def _reraise_history(exc: GitChurnError, _result: WhatBreaks) -> None:
+    raise exc
+
+
+def _note_history(_exc: GitChurnError, result: WhatBreaks) -> None:
+    result.notes.append("Companion check skipped: git history could not be read.")
+
+
 def _fill_companions(
     result: WhatBreaks,
     root: Path,
@@ -194,10 +208,9 @@ def _fill_companions(
     if commits is None:
         try:
             commits = load_commit_files(root, since)
-        except GitChurnError:
-            if history_required:
-                raise
-            result.notes.append("Companion check skipped: git history could not be read.")
+        except GitChurnError as exc:
+            handler = _reraise_history if history_required else _note_history
+            handler(exc, result)
             return
     if len(commits) < _MIN_COMMITS:
         result.notes.append(SHALLOW_HISTORY_NOTE)
@@ -348,6 +361,7 @@ def _inventory_keeps(root: Path, relative: str) -> bool:
     try:
         candidate.resolve().relative_to(root.resolve())
     except ValueError:
+        logger.debug("path escapes the review root", exc_info=True)
         return False
     if any(part in IGNORE_DIR_NAMES for part in Path(rel).parts):
         return False

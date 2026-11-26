@@ -270,6 +270,8 @@ class FindingReport(BaseModel):
     themes: list[ThemeEntry] | None = None
     supplyChain: SupplyChainBlock | None = None
     graph: GraphBlock | None = None
+    # Import-graph facts (outline, package rollup, communities). Not a finding.
+    graphMap: dict[str, Any] | None = None
     changeSet: ChangeSetBlock | None = None
     # Facts for a git change-set. Null when the review had no change-set.
     whatBreaks: dict[str, Any] | None = None
