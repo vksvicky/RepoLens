@@ -165,7 +165,7 @@ def _write_report_html(
     except (OSError, FileNotFoundError, ValueError) as exc:
         console.print(f"[red]report html failed:[/red] {exc}")
         raise typer.Exit(code=EXIT_BAD_INPUT) from exc
-    console.print(f"[green]Gate report:[/green] {path}")
+    console.print(f"[green]HTML report:[/green] {path}")
 
 
 def _write_evidence_pack(

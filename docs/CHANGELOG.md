@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `repolens breaks` lists the files that import a git change, the files that usually change with it and are missing from the diff, and the test files that import it. A review with a git change-set writes the same facts in the terminal and in the Markdown, JSON, and HTML reports. The lists are facts. They do not change the severity counts or exit code 1.
+
 ### Fixed
 
 - The Markdown report, the JSON report, and the HTML page show the same issue fields. Model notes include the explanation, impact, fix, and code example. The HTML page lays those out as cards.
@@ -19,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Model notes are listed in the P1, P2, and P3 sections. The HTML page colors each section and each severity the same way as the legend.
 - `repolens export --report-html <path> --explain` shows the current code beside the recommended change, with a diagram between them. It reads the reviewed tree and does not call the model. `./scripts/selfdog-review.sh explain` is that choice.
 - An unanswered production-readiness question names the 1–10 scores it asked for. The gate-confidence sentence sits with the summary table and names that row. `repolens export` prints the file it wrote, and it does not print the input report again.
+- The HTML page is labeled HTML report, next to the Markdown report and the JSON report. The files the last review named as too long or too tangled are split: the HTML cards, the scanner overlap, the CLI summary tests, the wait heartbeat, the false N/A check, the architecture boundary check, the Cargo workspace reader, the learn-note narrator, and the git-diff pack.
 
 ### Changed
 

@@ -68,7 +68,7 @@ def _run_fallback_scanners(state: ReviewRun) -> bool:
     state.tools = list(state.cfg.scanners.enabled)
     if not state.tools:
         return False
-    from repolens.pipeline.run_support import _scan_while_talking
+    from repolens.pipeline.run_overlap import _scan_while_talking
 
     _scan_while_talking(state, run_scanners)
     _extend_from_import_sarif(
@@ -180,55 +180,104 @@ def _select_adaptive_pack(state: ReviewRun) -> None:
         )
 
 
-def _apply_git_diff_scope(state: ReviewRun) -> None:
-    if state.git_diff_requested:
-        from repolens.blast_radius import expand_blast_radius
-        from repolens.changeset import (
-            cap_changeset_paths,
-            filter_entries_to_changeset,
-            list_git_changed_paths,
-        )
-        from repolens.git_refs import resolve_diff_base
-        from repolens.schema import ChangeSetBlock
-
-        resolved_base = resolve_diff_base(cli_base=state.git_diff_base_cli, cwd=state.root)
-        changed = list_git_changed_paths(state.root, resolved_base, include_dirty=True)
-        blast = expand_blast_radius(
-            state.root,
-            changed,
-            state.files or state.llm_files,
-            enabled=bool(state.cfg.deep.blast_radius),
-        )
-        expanded = blast.paths
-        state.git_changed_paths = expanded
-        state.llm_files = filter_entries_to_changeset(state.llm_files, expanded)
+def _git_diff_note(blast_radius: bool, extra: str) -> str:
+    if blast_radius:
         note = (
             "Slow Brain = change-set ∪ direct import neighbours; "
             "scanners and Fast Brain remain whole-tree"
-            if bool(state.cfg.deep.blast_radius)
-            else (
-                "Slow Brain restricted to git change-set; scanners and Fast Brain remain whole-tree"
-            )
         )
-        if blast.note:
-            note = f"{note}. {blast.note}"
-            state.prog.detail(blast.note)
-        state.change_set_block = ChangeSetBlock(
-            base=resolved_base,
-            pathCount=len(expanded),
-            paths=cap_changeset_paths(expanded),
-            note=note,
+    else:
+        note = "Slow Brain restricted to git change-set; scanners and Fast Brain remain whole-tree"
+    if extra:
+        return f"{note}. {extra}"
+    return note
+
+
+def _apply_git_diff_scope(state: ReviewRun) -> None:
+    if not state.git_diff_requested:
+        return
+    from repolens.blast_radius import expand_blast_radius
+    from repolens.changeset import (
+        cap_changeset_paths,
+        filter_entries_to_changeset,
+        list_git_changed_paths,
+    )
+    from repolens.git_refs import resolve_diff_base
+    from repolens.schema import ChangeSetBlock
+
+    resolved_base = resolve_diff_base(cli_base=state.git_diff_base_cli, cwd=state.root)
+    changed = list_git_changed_paths(state.root, resolved_base, include_dirty=True)
+    graph = _graph_once(state)
+    _store_what_breaks(state, changed, graph)
+    blast = expand_blast_radius(
+        state.root,
+        changed,
+        state.files or state.llm_files,
+        enabled=bool(state.cfg.deep.blast_radius),
+        graph=graph,
+    )
+    expanded = blast.paths
+    state.git_changed_paths = expanded
+    state.llm_files = filter_entries_to_changeset(state.llm_files, expanded)
+    if blast.note:
+        state.prog.detail(blast.note)
+    state.change_set_block = ChangeSetBlock(
+        base=resolved_base,
+        pathCount=len(expanded),
+        paths=cap_changeset_paths(expanded),
+        note=_git_diff_note(bool(state.cfg.deep.blast_radius), blast.note),
+    )
+    state.prog.phase(
+        f"LLM pack: git-diff blast-radius → {len(state.llm_files)} file(s) "
+        f"(base={resolved_base or 'worktree'}; "
+        f"{len(changed)} git path(s) → {len(expanded)} after neighbours)"
+    )
+    if not state.llm_files:
+        state.prog.detail(
+            "Change-set intersection with inventory is empty — "
+            "Slow Brain will skip (scanners/Fast Brain still ran)"
         )
-        state.prog.phase(
-            f"LLM pack: git-diff blast-radius → {len(state.llm_files)} file(s) "
-            f"(base={resolved_base or 'worktree'}; "
-            f"{len(changed)} git path(s) → {len(expanded)} after neighbours)"
+
+
+def _graph_once(state: ReviewRun) -> object | None:
+    """Reuse the import graph from the graph phase. Build it only when missing."""
+    if state.graph_result is not None:
+        return state.graph_result
+    from repolens.graph.repo import analyse_repo_graph
+    from repolens.graph.types import GraphResult, GraphStatus
+
+    try:
+        state.graph_result = analyse_repo_graph(state.root, config=state.cfg.graph)
+    except Exception as exc:
+        state.graph_result = GraphResult(
+            status=GraphStatus.FAILED,
+            durability_gaps=[f"graph failed ({exc})"],
         )
-        if not state.llm_files:
-            state.prog.detail(
-                "Change-set intersection with inventory is empty — "
-                "Slow Brain will skip (scanners/Fast Brain still ran)"
-            )
+    return state.graph_result
+
+
+def _record_what_breaks(state: ReviewRun) -> None:
+    if not state.git_diff_requested or state.what_breaks is not None:
+        return
+    from repolens.changeset import list_git_changed_paths
+    from repolens.git_refs import resolve_diff_base
+
+    resolved = resolve_diff_base(cli_base=state.git_diff_base_cli, cwd=state.root)
+    changed = list_git_changed_paths(state.root, resolved, include_dirty=True)
+    _store_what_breaks(state, changed, _graph_once(state))
+
+
+def _store_what_breaks(state: ReviewRun, changed: list[str], graph: object | None) -> None:
+    if state.what_breaks is not None or not changed:
+        return
+    from repolens.what_breaks import brief_lines, what_breaks
+
+    result = what_breaks(state.root, changed, graph=graph)
+    state.what_breaks = result.as_dict()
+    if state.prog is None:
+        return
+    for line in brief_lines(result):
+        state.prog._print(line)
 
 
 def _apply_triage_routing(state: ReviewRun) -> None:

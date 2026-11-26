@@ -28,6 +28,35 @@ def _inventory_blob(entries: Sequence[FileEntry], *, sample: int = 80) -> str:
     return "\n".join(parts)
 
 
+_ABSENCE_TOKENS = ("no ", "none", "absent", "not present", "does not", "don't", "without")
+
+
+def _claims_absence(reason: str) -> bool:
+    return any(token in reason for token in _ABSENCE_TOKENS)
+
+
+def _hints_for(cid: str) -> tuple[str, ...] | None:
+    hints = _ABSENCE_HINTS.get(cid)
+    if hints:
+        return hints
+    for key, values in _ABSENCE_HINTS.items():
+        if cid.startswith(key) or key.startswith(cid):
+            return values
+    return None
+
+
+def _remember(extra: list[str], gaps: list[str], residual: str) -> None:
+    if residual not in gaps and residual not in extra:
+        extra.append(residual)
+
+
+def _path_residual(cid: str, hints: tuple[str, ...], root: Path) -> str | None:
+    for hint in hints:
+        if ("/" in hint or hint.startswith(".")) and (root / hint.lstrip("./")).exists():
+            return f"hallucination_residual:{cid}: path {hint} exists"
+    return None
+
+
 def reject_false_na_claims(
     gaps: list[str],
     entries: Sequence[FileEntry],
@@ -43,33 +72,17 @@ def reject_false_na_claims(
             continue
         cid = match.group("id").strip()
         reason = match.group("reason").strip().lower()
-        if not any(
-            token in reason
-            for token in ("no ", "none", "absent", "not present", "does not", "don't", "without")
-        ):
-            continue
-        hints = _ABSENCE_HINTS.get(cid)
-        if not hints:
-            # Also try prefix match e.g. sec.injection.foo
-            for key, values in _ABSENCE_HINTS.items():
-                if cid.startswith(key) or key.startswith(cid):
-                    hints = values
-                    break
+        hints = _hints_for(cid) if _claims_absence(reason) else None
         if not hints:
             continue
-        if any(h in blob for h in hints):
-            residual = f"hallucination_residual:{cid}: inventory contradicts N/A ({reason[:80]})"
-            if residual not in gaps and residual not in extra:
-                extra.append(residual)
+        if any(hint in blob for hint in hints):
+            _remember(
+                extra,
+                gaps,
+                f"hallucination_residual:{cid}: inventory contradicts N/A ({reason[:80]})",
+            )
         elif root is not None:
-            # Optional deeper peek for common secret filenames
-            for hint in hints:
-                if "/" in hint or hint.startswith("."):
-                    if (root / hint.lstrip("./")).exists():
-                        residual = (
-                            f"hallucination_residual:{cid}: path {hint} exists"
-                        )
-                        if residual not in gaps and residual not in extra:
-                            extra.append(residual)
-                        break
+            residual = _path_residual(cid, hints, root)
+            if residual:
+                _remember(extra, gaps, residual)
     return list(gaps) + extra

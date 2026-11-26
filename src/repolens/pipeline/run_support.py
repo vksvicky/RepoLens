@@ -13,6 +13,9 @@ if TYPE_CHECKING:
 from pathlib import Path
 
 from repolens.learning.store import RecordRun
+from repolens.pipeline.run_overlap import (
+    _overlap_scanners_and_fast_brain,
+)
 from repolens.progress import ReviewProgress
 from repolens.schema import (
     FindingReport,
@@ -383,66 +386,6 @@ def _enforce_memory_ceiling(state) -> None:
         raise MemoryCeilingError(hint or "memory ceiling")
 
 
-def _scan_while_talking(state, run_scanners) -> None:
-    """Run the scanners and keep a line on screen until the last one returns."""
-    import threading
-
-    pending = list(state.tools)
-    lock = threading.Lock()
-
-    def on_finished(tool: str, elapsed: float) -> None:
-        with lock:
-            if tool in pending:
-                pending.remove(tool)
-        state.prog.phase(f"Scanners: {tool} finished ({elapsed}s)")
-
-    def status() -> str:
-        from repolens.scanners.runner import still_running
-
-        with lock:
-            return still_running(list(state.tools), set(pending))
-
-    with state.prog.waiting(
-        f"Scanners: running {', '.join(state.tools)}…",
-        status_fn=status,
-        live=True,
-    ):
-        state.scanner_runs, state.scanner_issues, state.scanner_gaps = run_scanners(
-            state.root,
-            state.tools,
-            on_finished=on_finished,
-        )
-
-
-def _overlap_scanners_and_fast_brain(state, *, postprocess, supply, fast_brain) -> None:
-    """Run scanner postprocess and Fast Brain together.
-
-    Supply chain starts only after the scanner call returns, so a second Trivy
-    does not share the pool with the first. Both sides are joined before the
-    caller continues. An error on one side waits for the other, then surfaces
-    on this thread.
-    """
-    from concurrent.futures import ThreadPoolExecutor
-
-    with ThreadPoolExecutor(max_workers=1, thread_name_prefix="repolens-fast-brain") as pool:
-        fast_future = pool.submit(fast_brain, state)
-        scanner_error: BaseException | None = None
-        try:
-            postprocess(state)
-            supply(state)
-        except BaseException as exc:
-            scanner_error = exc
-        fast_error: BaseException | None = None
-        try:
-            fast_future.result()
-        except BaseException as exc:
-            fast_error = exc
-    if scanner_error is not None:
-        raise scanner_error
-    if fast_error is not None:
-        raise fast_error
-
-
 def _execute_review_body(state):
     from repolens.pipeline.run import _invoke_llm
     from repolens.pipeline.run_collect import (
@@ -462,6 +405,7 @@ def _execute_review_body(state):
         _apply_provider_fallback,
         _apply_triage_routing,
         _prepare_llm_prompt,
+        _record_what_breaks,
         _report_empty_inventory,
         _report_scanners_only,
         _reuse_or_skip_llm,
@@ -480,6 +424,7 @@ def _execute_review_body(state):
     )
     _apply_provider_fallback(state)
     if state.scanners_only:
+        _record_what_breaks(state)
         _report_scanners_only(state)
     elif not state.files and not state.fast_files:
         _report_empty_inventory(state)

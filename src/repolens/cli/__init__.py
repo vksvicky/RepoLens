@@ -8,6 +8,7 @@ from repolens.cli import commands_architecture as commands_architecture  # noqa:
 from repolens.cli import commands_baseline as commands_baseline  # noqa: F401
 from repolens.cli import commands_benchmark as commands_benchmark  # noqa: F401
 from repolens.cli import commands_blast_radius as commands_blast_radius  # noqa: F401
+from repolens.cli import commands_breaks as commands_breaks  # noqa: F401
 from repolens.cli import commands_check as commands_check  # noqa: F401
 from repolens.cli import commands_diff_audit as commands_diff_audit  # noqa: F401
 from repolens.cli import commands_duplicates as commands_duplicates  # noqa: F401

@@ -188,7 +188,7 @@ def _run_scanner_tools(state: ReviewRun) -> None:
 
 def _postprocess_scanner_issues(state: ReviewRun) -> None:
     if state.tools:
-        from repolens.pipeline.run_support import _scan_while_talking
+        from repolens.pipeline.run_overlap import _scan_while_talking
 
         _scan_while_talking(state, run_scanners)
         for run in state.scanner_runs:

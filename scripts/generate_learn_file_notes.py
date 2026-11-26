@@ -338,77 +338,91 @@ def _narrate_block(stmts: list[ast.stmt], budget: list[int]) -> list[str]:
     return lines
 
 
-def _narrate_stmt(stmt: ast.stmt, budget: list[int]) -> list[str]:
-    if budget[0] <= 0:
-        return ["- Further steps are in the source."]
-    if isinstance(stmt, ast.If):
-        budget[0] -= 1
-        lines = [f"- When `{_expr(stmt.test)}`:"]
-        lines.extend(f"  {line}" for line in _narrate_block(stmt.body, budget))
-        orelse = stmt.orelse
-        if len(orelse) == 1 and isinstance(orelse[0], ast.If):
-            nested = _narrate_stmt(orelse[0], budget)
-            if nested:
-                nested[0] = nested[0].replace("- When `", "- Otherwise, when `", 1)
-                lines.extend(nested)
-        elif orelse:
-            lines.append("- Otherwise:")
-            lines.extend(f"  {line}" for line in _narrate_block(orelse, budget))
+def _indent(lines: list[str]) -> list[str]:
+    return [f"  {line}" for line in lines]
+
+
+def _narrate_if(stmt: ast.If, budget: list[int]) -> list[str]:
+    budget[0] -= 1
+    lines = [f"- When `{_expr(stmt.test)}`:", *_indent(_narrate_block(stmt.body, budget))]
+    orelse = stmt.orelse
+    if len(orelse) == 1 and isinstance(orelse[0], ast.If):
+        nested = _narrate_stmt(orelse[0], budget)
+        if nested:
+            nested[0] = nested[0].replace("- When `", "- Otherwise, when `", 1)
+            lines.extend(nested)
         return lines
-    if isinstance(stmt, (ast.For, ast.AsyncFor, ast.While)):
-        budget[0] -= 1
-        if isinstance(stmt, ast.While):
-            lines = [f"- While `{_expr(stmt.test)}`:"]
-        else:
-            lines = [f"- For each `{_expr(stmt.target)}` in `{_expr(stmt.iter)}`:"]
-        lines.extend(f"  {line}" for line in _narrate_block(stmt.body, budget))
-        return lines
-    if isinstance(stmt, ast.With):
-        budget[0] -= 1
-        heads = ", ".join(
-            f"`{_expr(item.context_expr)}`"
-            + (f" as `{_expr(item.optional_vars)}`" if item.optional_vars else "")
-            for item in stmt.items
-        )
-        lines = [f"- Using {heads}:"]
-        lines.extend(f"  {line}" for line in _narrate_block(stmt.body, budget))
-        return lines
-    if isinstance(stmt, ast.Try):
-        budget[0] -= 1
-        lines = ["- Tries:"]
-        lines.extend(f"  {line}" for line in _narrate_block(stmt.body, budget))
-        for handler in stmt.handlers:
-            caught = _expr(handler.type) if handler.type else "any error"
-            lines.append(f"- On `{caught}`:")
-            lines.extend(f"  {line}" for line in _narrate_block(handler.body, budget))
-        return lines
+    if orelse:
+        lines.append("- Otherwise:")
+        lines.extend(_indent(_narrate_block(orelse, budget)))
+    return lines
+
+
+def _narrate_loop(stmt: ast.For | ast.AsyncFor | ast.While, budget: list[int]) -> list[str]:
+    budget[0] -= 1
+    if isinstance(stmt, ast.While):
+        head = f"- While `{_expr(stmt.test)}`:"
+    else:
+        head = f"- For each `{_expr(stmt.target)}` in `{_expr(stmt.iter)}`:"
+    return [head, *_indent(_narrate_block(stmt.body, budget))]
+
+
+def _narrate_with(stmt: ast.With, budget: list[int]) -> list[str]:
+    budget[0] -= 1
+    heads = ", ".join(
+        f"`{_expr(item.context_expr)}`"
+        + (f" as `{_expr(item.optional_vars)}`" if item.optional_vars else "")
+        for item in stmt.items
+    )
+    return [f"- Using {heads}:", *_indent(_narrate_block(stmt.body, budget))]
+
+
+def _narrate_try(stmt: ast.Try, budget: list[int]) -> list[str]:
+    budget[0] -= 1
+    lines = ["- Tries:", *_indent(_narrate_block(stmt.body, budget))]
+    for handler in stmt.handlers:
+        caught = _expr(handler.type) if handler.type else "any error"
+        lines.append(f"- On `{caught}`:")
+        lines.extend(_indent(_narrate_block(handler.body, budget)))
+    return lines
+
+
+def _narrate_leaf(stmt: ast.stmt, budget: list[int]) -> list[str]:
+    budget[0] -= 1
     if isinstance(stmt, ast.Return):
-        budget[0] -= 1
         if stmt.value is None:
             return ["- Returns."]
         return [f"- Returns `{_expr(stmt.value)}`."]
     if isinstance(stmt, ast.Assign) and stmt.targets:
-        budget[0] -= 1
         return [f"- Sets `{_expr(stmt.targets[0])}` to `{_expr(stmt.value)}`."]
     if isinstance(stmt, ast.AnnAssign) and stmt.value is not None:
-        budget[0] -= 1
         return [f"- Sets `{_expr(stmt.target)}` to `{_expr(stmt.value)}`."]
     if isinstance(stmt, ast.AugAssign):
-        budget[0] -= 1
         return [f"- Updates `{_expr(stmt.target)}` with `{_expr(stmt.value)}`."]
     if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call):
-        budget[0] -= 1
         return [f"- Calls `{_expr(stmt.value)}`."]
     if isinstance(stmt, ast.Continue):
-        budget[0] -= 1
         return ["- Continues to the next item."]
     if isinstance(stmt, ast.Break):
-        budget[0] -= 1
         return ["- Stops the loop."]
     if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-        budget[0] -= 1
         return [f"- Defines `{stmt.name}` inside this function."]
+    budget[0] += 1
     return []
+
+
+def _narrate_stmt(stmt: ast.stmt, budget: list[int]) -> list[str]:
+    if budget[0] <= 0:
+        return ["- Further steps are in the source."]
+    if isinstance(stmt, ast.If):
+        return _narrate_if(stmt, budget)
+    if isinstance(stmt, (ast.For, ast.AsyncFor, ast.While)):
+        return _narrate_loop(stmt, budget)
+    if isinstance(stmt, ast.With):
+        return _narrate_with(stmt, budget)
+    if isinstance(stmt, ast.Try):
+        return _narrate_try(stmt, budget)
+    return _narrate_leaf(stmt, budget)
 
 
 def _nontrivial(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:

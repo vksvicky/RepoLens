@@ -39,6 +39,7 @@ repolens which audit
 | **Audit diff** (client update) | `repolens diff-audit A.json B.json --format md --out diff.md` | Closed findings · New regressions · Debt drift (cyclicity + complexity). |
 | **Fix** (grounded patch) | `repolens fix <fingerprint> --patch` | Unified diff from `# Before`/`# After` codeExample. `--interactive --yes` applies one file + Python `ast.parse`. Refuses multi-file loops. |
 | **Blast radius** | `repolens blast-radius pkg/core.py` | Transitive consumers + % of graph + boundary violations + test density (`--json`). |
+| **What breaks** | `repolens breaks` | Files that import this change, files that usually change with it and are missing, and tests that import it. `--format json`. |
 | **View** (local UI) | `repolens view report.json --no-open` | Filterable HTML + expandable remediation + cycle SVG; optional `--serve`. |
 | **Portfolio** (batch) | `repolens portfolio --paths-file repos.txt --out portfolio-reports/` | Fast Brain+scanners per repo (Slow Brain off by default); soft-fail; `index.md`. Exit 0 all ok / 1 some failed / 2 setup. |
 | **Compliance overlays** | `[packs] overlays = ["fintech"]` (or `healthtech`) | Opt-in domain checklists + light heuristics. **Not** PCI/HIPAA certification. |
@@ -69,7 +70,7 @@ With no arguments, that opens a numbered menu. Each row is the choice, a short d
 | `6` `explain [report.md]` | HTML for that report. Each issue shows the current code beside the recommended change. No model. |
 | `7` `whole` | Security, Reliability, and Architecture on the whole tree, then HTML. Often an hour or more. This is the command written out below. |
 
-`./scripts/selfdog-review.sh full` reviews Security, Reliability, and Architecture. The model sees the git change set when one exists. `./scripts/selfdog-review.sh whole` reviews those three bands on the whole tree. The terminal prints the verdict once. The report files keep the longer readings. The script puts this checkout's `src` first on `PYTHONPATH`, so a dev install that points at another checkout still runs this tree. Set `TARGET` to review another tree and still write the report here. Add `--dry-run` to count files and stop before scanners, the model, and the HTML file. Any extra flag after the choice is passed through to the review.
+`./scripts/selfdog-review.sh full` reviews Security, Reliability, and Architecture. The model sees the git change set when one exists. That same change set fills a What breaks section: callers, files that usually change with it and are missing, and tests that import it. There is no extra selfdog flag. `whole`, and `full` when the tree has no change set, leave that section out. `./scripts/selfdog-review.sh whole` reviews those three bands on the whole tree. The terminal prints the verdict once. The report files keep the longer readings. The script puts this checkout's `src` first on `PYTHONPATH`, so a dev install that points at another checkout still runs this tree. Set `TARGET` to review another tree and still write the report here. Add `--dry-run` to count files and stop before scanners, the model, and the HTML file. Any extra flag after the choice is passed through to the review.
 
 The review already wrote Markdown and JSON. To make the full gate page for an older run, name that file. The stamp in the name is the run. Both the `.md` and the `.json` must be present.
 
@@ -430,6 +431,7 @@ Every example is this repository, run from the RepoLens folder. A command you ca
 | `repolens baseline set` / `show` | **Now.** Save or print cycle-debt in `.repolens/baseline.json`. | `repolens baseline set --path .` |
 | `repolens check --diff` | **Now.** Fail if cycle-debt grew. No scanners, no model. | `repolens check --diff --require-baseline --path .` |
 | `repolens hotspots --since 6.months` | **Now.** Files that change most in git (not function complexity). | `repolens hotspots --path . --since 6.months --format json` |
+| `repolens breaks` | **Now.** What this change reaches: callers, missing companions, and tests. No scanners and no model. | `repolens breaks --path . --format json` |
 | `repolens check architecture` | **Now, when a rules file exists.** Boundary violations + candidate cuts as text. This checkout has no rules file until you add one. | `repolens check architecture --path .` |
 
 ### Compare two runs without a model

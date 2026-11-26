@@ -205,6 +205,46 @@ def _parse_cargo_toml_name_and_path_deps(text: str) -> tuple[str | None, tuple[s
     return name, tuple(deps)
 
 
+def _cargo_member_globs(text: str) -> list[str]:
+    member_globs: list[str] = []
+    in_members = False
+    for line in text.splitlines():
+        if "members" in line and "=" in line and "[" in line:
+            member_globs.extend(re.findall(r"""['"]([^'"]+)['"]""", line))
+            continue
+        if line.strip() == "members = [":
+            in_members = True
+            continue
+        if not in_members:
+            continue
+        if line.strip().startswith("]"):
+            in_members = False
+            continue
+        match = _CARGO_MEMBER.match(line)
+        if match:
+            member_globs.append(match.group(1))
+    return member_globs
+
+
+def _cargo_members(root: Path, member_globs: list[str]) -> list[WorkspaceMember]:
+    members: list[WorkspaceMember] = []
+    for glob in member_globs:
+        for member_path in _expand_glob_members(root, glob):
+            cargo_toml = member_path / "Cargo.toml"
+            if not cargo_toml.is_file():
+                continue
+            try:
+                body = cargo_toml.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            name, deps = _parse_cargo_toml_name_and_path_deps(body)
+            rel = str(member_path.relative_to(root)).replace("\\", "/")
+            members.append(
+                WorkspaceMember(name=name or member_path.name, path=rel, depends_on=deps)
+            )
+    return members
+
+
 def _detect_cargo(root: Path) -> WorkspaceManifest | None:
     cargo = root / "Cargo.toml"
     if not cargo.is_file():
@@ -216,40 +256,9 @@ def _detect_cargo(root: Path) -> WorkspaceManifest | None:
         return None
     if "[workspace]" not in text:
         return None
-    member_globs: list[str] = []
-    in_members = False
-    for line in text.splitlines():
-        if "members" in line and "=" in line and "[" in line:
-            # members = ["a", "b"]
-            inner = re.findall(r"""['"]([^'"]+)['"]""", line)
-            member_globs.extend(inner)
-            continue
-        if line.strip() == "members = [":
-            in_members = True
-            continue
-        if in_members:
-            if line.strip().startswith("]"):
-                in_members = False
-                continue
-            m = _CARGO_MEMBER.match(line)
-            if m:
-                member_globs.append(m.group(1))
-    members: list[WorkspaceMember] = []
-    for glob in member_globs:
-        for member_path in _expand_glob_members(root, glob):
-            ct = member_path / "Cargo.toml"
-            if not ct.is_file():
-                continue
-            try:
-                body = ct.read_text(encoding="utf-8")
-            except OSError:
-                continue
-            name, deps = _parse_cargo_toml_name_and_path_deps(body)
-            if not name:
-                name = member_path.name
-            rel = str(member_path.relative_to(root)).replace("\\", "/")
-            members.append(WorkspaceMember(name=name, path=rel, depends_on=deps))
-    return WorkspaceManifest(kind="cargo", root=root, members=members)
+    return WorkspaceManifest(
+        kind="cargo", root=root, members=_cargo_members(root, _cargo_member_globs(text))
+    )
 
 
 def _detect_go_work(root: Path) -> WorkspaceManifest | None:

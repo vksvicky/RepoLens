@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -271,6 +271,8 @@ class FindingReport(BaseModel):
     supplyChain: SupplyChainBlock | None = None
     graph: GraphBlock | None = None
     changeSet: ChangeSetBlock | None = None
+    # Facts for a git change-set. Null when the review had no change-set.
+    whatBreaks: dict[str, Any] | None = None
     provenance: ProvenanceBlock | None = None
     # Phase 5.1 audit metrics (optional for backward compatibility with older reports).
     securityAuditConfidence: int | None = Field(default=None, ge=0, le=100)

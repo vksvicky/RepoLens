@@ -45,54 +45,72 @@ def expand_blast_radius(
     entries: Sequence[FileEntry],
     *,
     enabled: bool = True,
+    graph: object | None = None,
 ) -> BlastRadiusResult:
     """Return changed ∪ direct imports ∪ direct importers (Python via grimp).
 
     Non-Python changed paths are kept as-is. Failures keep the change-set and
-    set ``note`` so operators see that expansion did not run.
+    set ``note`` so operators see that expansion did not run. Pass ``graph``
+    when the caller already built one.
     """
     base = [p.replace("\\", "/") for p in changed_paths]
     if not enabled or not base:
         return BlastRadiusResult(paths=list(base))
+    result, note = _graph_for_expansion(root, graph)
+    if result is None:
+        return BlastRadiusResult(paths=list(base), note=note)
+    return _with_neighbours(root, base, entries, result)
+
+
+def _graph_for_expansion(
+    root: Path,
+    graph: object | None,
+) -> tuple[object | None, str | None]:
     try:
-        from repolens.config import load_config
-        from repolens.graph.query import direct_dependencies, direct_dependents
-        from repolens.graph.repo import analyse_repo_graph
         from repolens.graph.types import GraphStatus
     except ImportError:
-        return BlastRadiusResult(
-            paths=list(base),
-            note="blast-radius skipped: graph imports unavailable",
-        )
-
+        return None, "blast-radius skipped: graph imports unavailable"
+    if graph is not None:
+        if getattr(graph, "status", None) != GraphStatus.OK:
+            gaps = "; ".join(getattr(graph, "durability_gaps", [])[:3]) or "unavailable"
+            return None, f"blast-radius skipped: graph {gaps}"
+        return graph, None
+    try:
+        from repolens.config import load_config
+        from repolens.graph.repo import analyse_repo_graph
+    except ImportError:
+        return None, "blast-radius skipped: graph imports unavailable"
     cfg = load_config(root)
     try:
-        result = analyse_repo_graph(root, config=cfg.graph)
+        built = analyse_repo_graph(root, config=cfg.graph)
     except Exception as exc:
-        return BlastRadiusResult(
-            paths=list(base),
-            note=f"blast-radius skipped: graph failed ({exc})",
-        )
-    if result.status != GraphStatus.OK:
-        gaps = "; ".join(result.durability_gaps[:3]) or result.status.value
-        return BlastRadiusResult(
-            paths=list(base),
-            note=f"blast-radius skipped: graph {gaps}",
-        )
+        return None, f"blast-radius skipped: graph failed ({exc})"
+    if built.status != GraphStatus.OK:
+        gaps = "; ".join(built.durability_gaps[:3]) or built.status.value
+        return None, f"blast-radius skipped: graph {gaps}"
+    return built, None
 
-    by_rel = {e.relative.replace("\\", "/"): e for e in entries}
+
+def _with_neighbours(
+    root: Path,
+    base: list[str],
+    entries: Sequence[FileEntry],
+    result: object,
+) -> BlastRadiusResult:
+    from repolens.graph.query import direct_dependencies, direct_dependents
+    from repolens.module_paths import module_to_path, path_to_module
+
+    by_rel = {e.relative.replace("\\", "/") for e in entries}
     wanted: set[str] = set(base)
     for rel in list(base):
-        mod = _rel_to_module(rel)
+        mod = path_to_module(root, rel)
         if mod is None:
             continue
-        neighbours = set(direct_dependencies(result, mod)) | set(
-            direct_dependents(result, mod)
-        )
+        neighbours = set(direct_dependencies(result, mod)) | set(direct_dependents(result, mod))
         for neighbour in neighbours:
-            for cand in _module_to_candidates(neighbour):
-                if cand in by_rel:
-                    wanted.add(cand)
+            cand = module_to_path(root, neighbour)
+            if cand is not None and cand in by_rel:
+                wanted.add(cand)
     ordered: list[str] = []
     seen: set[str] = set()
     for path in list(base) + sorted(wanted):
@@ -101,9 +119,7 @@ def expand_blast_radius(
         seen.add(path)
         ordered.append(path)
     extra = len(ordered) - len(base)
-    note = None
-    if extra:
-        note = f"blast-radius added {extra} neighbour path(s)"
+    note = f"blast-radius added {extra} neighbour path(s)" if extra else None
     return BlastRadiusResult(paths=ordered, note=note)
 
 

@@ -77,6 +77,8 @@ def _stamp_finished_report(state: ReviewRun) -> None:
         state.report.graph = state.graph_block
     if state.change_set_block is not None:
         state.report.changeSet = state.change_set_block
+    if state.what_breaks is not None:
+        state.report.whatBreaks = state.what_breaks
     if state.graph_gaps:
         state.report.durabilityGaps = list(state.report.durabilityGaps) + [
             g for g in state.graph_gaps if g not in state.report.durabilityGaps

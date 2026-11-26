@@ -59,6 +59,7 @@ class ReviewRun:
     cfg: Any = None
     aborted: bool = False
     change_set_block: Any = None
+    what_breaks: Any = None
     complexity_issues: Any = None
     complexity_result: Any = None
     diff: Any = None

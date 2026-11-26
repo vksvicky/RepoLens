@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import sys
 import threading
 import time
@@ -14,6 +15,51 @@ from rich.console import Console
 
 _SECONDS_PER_MINUTE = 60
 _MINUTES_PER_HOUR = 60
+_log = logging.getLogger(__name__)
+
+
+def _status_text(status_fn: Callable[[], str | None] | None) -> str | None:
+    if status_fn is None:
+        return None
+    try:
+        return status_fn()
+    except Exception:
+        _log.debug("status probe failed", exc_info=True)
+        return None
+
+
+def _heartbeat_tick(live: bool, status, base: float) -> float:
+    if live and status is not None:
+        return min(1.0, base)
+    if live:
+        return min(5.0, base)
+    return base
+
+
+def _beat_line(
+    *,
+    progress: ReviewProgress,
+    message: str,
+    hint: str | None,
+    live: bool,
+    status,
+    status_fn: Callable[[], str | None] | None,
+    started: float,
+    base: float,
+    stop: threading.Event,
+) -> None:
+    tick = _heartbeat_tick(live, status, base)
+    while not stop.wait(tick):
+        clock = _elapsed_label(int(time.monotonic() - started))
+        current = _status_text(status_fn)
+        if live and status is not None:
+            status.update(f"{current or message} ({clock})")
+            continue
+        if live:
+            progress._print(f"[dim]… {clock} — {current or 'still working'}[/dim]")
+            continue
+        extra = current or hint or "Waiting. Ctrl+C keeps any pass that already finished."
+        progress._print(f"[dim]… {clock} — {message} — {extra}[/dim]")
 
 
 def _elapsed_label(seconds: int) -> str:
@@ -116,58 +162,28 @@ class ReviewProgress:
             self.detail(hint)
         stop = threading.Event()
         started = time.monotonic()
-        base = max(0.05, float(self.heartbeat_seconds))
         status_cm = (
             self.console.status(message, spinner="dots")
             if self.console.is_terminal
             else nullcontext()
         )
-
-        def _live_text() -> str | None:
-            if status_fn is None:
-                return None
-            try:
-                return status_fn()
-            except Exception:  # noqa: BLE001 — never break wait on status probe
-                return None
-
-        def _heartbeat(status) -> None:
-            if live and status is not None:
-                tick = min(1.0, base)
-            elif live:
-                tick = min(5.0, base)
-            else:
-                tick = base
-            while not stop.wait(tick):
-                elapsed = int(time.monotonic() - started)
-                clock = _elapsed_label(elapsed)
-                current = _live_text()
-                if live and status is not None:
-                    shown = current or message
-                    status.update(f"{shown} ({clock})")
-                    continue
-                if live:
-                    shown = current or "still working"
-                    self._print(f"[dim]… {clock} — {shown}[/dim]")
-                    continue
-                extras: list[str] = []
-                if current:
-                    extras.append(current)
-                elif hint:
-                    extras.append(hint)
-                suffix = (" — " + " | ".join(extras)) if extras else ""
-                if not extras:
-                    suffix = " — Waiting. Ctrl+C keeps any pass that already finished."
-                self._print(f"[dim]… {clock} — {message}{suffix}[/dim]")
-
-        use_heartbeat = float(self.heartbeat_seconds) > 0
         thread: threading.Thread | None = None
         try:
             with status_cm as status:
-                if use_heartbeat:
+                if float(self.heartbeat_seconds) > 0:
                     thread = threading.Thread(
-                        target=_heartbeat,
-                        args=(status,),
+                        target=_beat_line,
+                        kwargs={
+                            "progress": self,
+                            "message": message,
+                            "hint": hint,
+                            "live": live,
+                            "status": status,
+                            "status_fn": status_fn,
+                            "started": started,
+                            "base": max(0.05, float(self.heartbeat_seconds)),
+                            "stop": stop,
+                        },
                         name="repolens-heartbeat",
                         daemon=True,
                     )
@@ -177,8 +193,7 @@ class ReviewProgress:
             stop.set()
             if thread is not None:
                 thread.join(timeout=0.2)
-            elapsed = int(time.monotonic() - started)
-            self.detail(f"finished in {elapsed}s")
+            self.detail(f"finished in {int(time.monotonic() - started)}s")
 
 
 def null_progress() -> ReviewProgress:

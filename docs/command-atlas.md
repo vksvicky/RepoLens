@@ -154,6 +154,7 @@ Copy **Fingerprint** from the gate report (Occurrence also works) — [which UUI
 | `repolens diff-audit A B` | Table, `--json`, or `--format md\|html` client one-pager | `repolens diff-audit a.json b.json --format md --out diff.md` |
 | `repolens fix FP` | `--patch` / `--interactive` grounded single-file fix | `repolens fix <fingerprint> --patch` |
 | `repolens blast-radius SEED` | Transitive consumers + % graph + boundaries | `repolens blast-radius pkg/core.py --json` |
+| `repolens breaks` | Callers, missing companions, and tests for the git change-set. No scanners and no model | `repolens breaks --path . --format json` |
 | `repolens view [JSON]` | Local HTML viewer (`--serve`, `--no-open`) | `repolens view reports/gate_….json --no-open` |
 | `repolens portfolio` | Multi-repo scanners batch + `index.md` | `repolens portfolio --paths-file repos.txt --out portfolio-reports/` |
 | `repolens feedback down <fingerprint>` | Appends `.repolens-ignore` (local) | `repolens feedback down a08697ac-a881-53ca-a8a0-92d86ca3da5b --reason false_positive --path "$TARGET"` |
@@ -341,6 +342,7 @@ No LLM. `--dry-run` stays inventory-only.
 | `repolens duplicates --path . --format json` | Near-clone spans | **0** |
 | `repolens ignore add --path . --id ID` | Append `.repolens-ignore` | **0** · **2** usage |
 | `repolens hotspots --path . --since 6.months` | Git churn table (path, commits, added, deleted) | **0** · **2** bad `--since` · **3** not git |
+| `repolens breaks --path .` | Callers, missing companions, and importing tests for the change-set | **0** · **2** bad `--since` or `--format` · **3** not git |
 | `repolens journal --path .` | Post-mortem (pass/queue times, verify, resume hint) + `chars_in`/`chars_out` (not a Metis %) | **0** |
 
 `repolens check --diff` without `--format` is unchanged for existing CI scripts.

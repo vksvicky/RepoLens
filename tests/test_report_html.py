@@ -171,7 +171,7 @@ def test_export_report_html_accepts_markdown_sibling(tmp_path: Path) -> None:
     )
     assert result.exit_code == 0, result.output
     assert "Report:" not in result.output
-    assert "Gate report:" in result.output
+    assert "HTML report:" in result.output
     text = dest.read_text(encoding="utf-8")
     assert "Secret in a log line" in text
     assert "Unchecked return value" in text

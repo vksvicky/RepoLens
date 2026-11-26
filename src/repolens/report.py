@@ -33,6 +33,7 @@ from repolens.report_sections import (
     _render_verification_section,
 )
 from repolens.schema import FindingReport
+from repolens.what_breaks import what_breaks_markdown
 
 _FENCED_BLOCK_RE = re.compile(
     r"^\s*```[^\n]*\n(?P<body>.*?)\n```\s*$",
@@ -421,6 +422,7 @@ def render_markdown(
         report, mode=mode, commit_go=commit_go, push_go=push_go, when=when
     )
     lines.extend(_markdown_verdict(report))
+    lines.extend(what_breaks_markdown(report))
     lines.extend(markdown_blocks(report))
     lines.extend(_render_metrics_section(report))
     lines.extend(_markdown_finding_fields())

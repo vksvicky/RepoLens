@@ -38,6 +38,55 @@ def boundary_for_module(module: str, doc: ArchitectureDoc) -> Boundary | None:
     return None
 
 
+def _violation(
+    edge: ImportEdge,
+    *,
+    importer_boundary: str,
+    imported_boundary: str,
+    reason: str,
+) -> BoundaryViolation:
+    return BoundaryViolation(
+        importer=edge.importer,
+        imported=edge.imported,
+        from_boundary=importer_boundary,
+        to_boundary=imported_boundary,
+        edge=edge,
+        reason=reason,
+    )
+
+
+def _cross_boundary_violation(
+    edge: ImportEdge,
+    src: Boundary,
+    dst: Boundary,
+    *,
+    allowed_by_name: dict[str, set[str]],
+    forbidden_by_name: dict[str, set[str]],
+) -> BoundaryViolation | None:
+    if src.name == dst.name:
+        return None
+    forbidden = forbidden_by_name.get(src.name, set())
+    allowed = allowed_by_name.get(src.name, set())
+    if dst.name in forbidden:
+        reason = (
+            f"Boundary {src.name!r} may not import {dst.name!r} "
+            f"(forbidden_imports={sorted(forbidden)})"
+        )
+        return _violation(
+            edge,
+            importer_boundary=src.name,
+            imported_boundary=dst.name,
+            reason=reason,
+        )
+    if WILDCARD in allowed or dst.name in allowed:
+        return None
+    reason = (
+        f"Boundary {src.name!r} may not import {dst.name!r} "
+        f"(allowed_imports={sorted(allowed)})"
+    )
+    return _violation(edge, importer_boundary=src.name, imported_boundary=dst.name, reason=reason)
+
+
 def verify_boundaries(
     result: GraphResult, doc: ArchitectureDoc
 ) -> list[BoundaryViolation]:
@@ -54,52 +103,23 @@ def verify_boundaries(
             if doc.strict:
                 missing = edge.importer if src is None else edge.imported
                 violations.append(
-                    BoundaryViolation(
-                        importer=edge.importer,
-                        imported=edge.imported,
-                        from_boundary=src.name if src else "",
-                        to_boundary=dst.name if dst else "",
-                        edge=edge,
+                    _violation(
+                        edge,
+                        importer_boundary=src.name if src else "",
+                        imported_boundary=dst.name if dst else "",
                         reason=f"unmapped module {missing} under strict architecture",
                     )
                 )
             continue
-        if src.name == dst.name:
-            continue
-        forbidden = forbidden_by_name.get(src.name, set())
-        allowed = allowed_by_name.get(src.name, set())
-        if dst.name in forbidden:
-            violations.append(
-                BoundaryViolation(
-                    importer=edge.importer,
-                    imported=edge.imported,
-                    from_boundary=src.name,
-                    to_boundary=dst.name,
-                    edge=edge,
-                    reason=(
-                        f"Boundary {src.name!r} may not import {dst.name!r} "
-                        f"(forbidden_imports={sorted(forbidden)})"
-                    ),
-                )
-            )
-            continue
-        if WILDCARD in allowed:
-            continue
-        if dst.name in allowed:
-            continue
-        violations.append(
-            BoundaryViolation(
-                importer=edge.importer,
-                imported=edge.imported,
-                from_boundary=src.name,
-                to_boundary=dst.name,
-                edge=edge,
-                reason=(
-                    f"Boundary {src.name!r} may not import {dst.name!r} "
-                    f"(allowed_imports={sorted(allowed)})"
-                ),
-            )
+        found = _cross_boundary_violation(
+            edge,
+            src,
+            dst,
+            allowed_by_name=allowed_by_name,
+            forbidden_by_name=forbidden_by_name,
         )
+        if found is not None:
+            violations.append(found)
     return violations
 
 
