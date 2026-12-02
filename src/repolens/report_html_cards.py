@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from html import escape
 from pathlib import Path
 
@@ -56,6 +57,21 @@ def _current_code(root: Path | None, issue: Issue) -> str | None:
 
 def _same_text(left: str, right: str) -> bool:
     return " ".join(left.split()) == " ".join(right.split())
+
+
+def _recommended_body(issue: Issue, code: str) -> str:
+    parts: list[str] = []
+    fix = issue.recommendedFix.strip()
+    if fix:
+        parts.append(f"<p>{escape(fix)}</p>")
+    if code.strip():
+        parts.append(
+            "<p>One illustration. The project can choose another shape.</p>"
+            f"<pre>{escape(code)}</pre>"
+        )
+    if parts:
+        return "".join(parts)
+    return "<p>This issue has no recommended change.</p>"
 
 
 def _pane(kind: str, title: str, body: str) -> str:
@@ -146,7 +162,7 @@ def _explain_diagram(issue: Issue, _current: str | None, recommended: str) -> st
     steps = (
         ("What is happening", happening, "#6b2d3c"),
         ("Why it matters", why, "#8a6a00"),
-        ("What to do", change, "#1f6b45"),
+        ("One option", change, "#1f6b45"),
     )
     for heading, body, fill in steps:
         if parts:
@@ -173,14 +189,11 @@ def _compare(issue: Issue, current: str | None, recommended: str) -> str:
         return diagram + _pane("current", "Current", f"<pre>{escape(current)}</pre>{note}")
     current_body = (
         f"<pre>{escape(current)}</pre>"
+        "<p>Code under review. This is not a proposed change.</p>"
         if current
         else "<p>The current file was not in the reviewed tree.</p>"
     )
-    recommended_body = (
-        f"<pre>{escape(recommended)}</pre>"
-        if recommended
-        else "<p>This issue has no code example.</p>"
-    )
+    recommended_body = _recommended_body(issue, recommended)
     return (
         f"{diagram}<div class=\"compare\">"
         f"{_pane('current', 'Current', current_body)}"
@@ -255,6 +268,37 @@ def _splice_diagrams(body: str, report: FindingReport) -> str:
     return "".join(rebuilt)
 
 
+_H2 = re.compile(r'<h2 id="([^"]*)">')
+_OPEN_SECTIONS = ("import-graph", "graph-map")
+
+
+def _h2_parts(html: str) -> list[tuple[str | None, str]]:
+    matches = list(_H2.finditer(html))
+    if not matches:
+        return [(None, html)]
+    parts: list[tuple[str | None, str]] = []
+    if matches[0].start():
+        parts.append((None, html[: matches[0].start()]))
+    for index, match in enumerate(matches):
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(html)
+        parts.append((match.group(1), html[match.start() : end]))
+    return parts
+
+
+def _lift_sections(html: str, ids: tuple[str, ...]) -> tuple[str, str]:
+    wanted = set(ids)
+    order = {slug: index for index, slug in enumerate(ids)}
+    lifted: list[tuple[int, str]] = []
+    rest: list[str] = []
+    for slug, chunk in _h2_parts(html):
+        if slug in wanted:
+            lifted.append((order[slug], chunk))
+            continue
+        rest.append(chunk)
+    lifted.sort(key=lambda item: item[0])
+    return "".join(chunk for _index, chunk in lifted), "".join(rest)
+
+
 def _fold_developer_detail(body: str) -> str:
     marker = '<h2 id="review-notes">'
     if marker not in body:
@@ -263,9 +307,10 @@ def _fold_developer_detail(body: str) -> str:
         return body
     before, rest = body.split(marker, 1)
     detail, after = rest.split("</main>", 1)
+    lifted, remaining = _lift_sections(marker + detail, _OPEN_SECTIONS)
     folded = (
         '<details class="more"><summary>Detail for developers</summary>'
-        f"{marker}{detail}</details>"
+        f"{remaining}</details>"
     )
-    return f"{before}{folded}</main>{after}"
+    return f"{before}{lifted}{folded}</main>{after}"
 

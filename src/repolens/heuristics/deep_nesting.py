@@ -67,8 +67,9 @@ def deep_nesting_issues(
                 "hard-to-follow control flow or overly nested conditionals."
             ),
             recommendedFix=(
-                "Flatten control flow (early returns / guard clauses), extract "
-                "helpers, or reduce nesting with clearer structure."
+                "Keep it simple: deep indentation usually stacks several decisions in one place. "
+                "An early return or a helper is worth considering "
+                "when it makes one decision easier to follow."
             ),
             fixTiming="before launch",
             source="heuristic",

@@ -355,13 +355,14 @@ def _print_extra_lines(report: FindingReport) -> None:
     for reason in list(report.scoreNotes) or low_audit_brief(report):
         console.print(reason)
     cov = report.coverage
-    if cov is not None and cov.missed:
-        from repolens.coverage import explain_missed_id
-
-        console.print("Questions the review did not finish:")
-        for cid in cov.missed:
-            sentence = cov.missedNotes.get(cid) or explain_missed_id(cid, report.durabilityGaps)
-            console.print(f"- {sentence}")
+    missed = cov.missed if cov is not None else []
+    if missed:
+        noun = "question" if len(missed) == 1 else "questions"
+        verb = "was" if len(missed) == 1 else "were"
+        console.print(
+            f"{len(missed)} checklist {noun} {verb} not finished. "
+            "Each one is explained under Checklist in the report."
+        )
 
 
 def _print_summary(confidence: int, files: int, report: FindingReport, *, dry_run: bool) -> None:

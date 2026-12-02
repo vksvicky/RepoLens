@@ -80,8 +80,8 @@ def mega_issues_for_text(
                 "Large files are harder to review, test, and refactor safely."
             ),
             recommendedFix=(
-                "Split by responsibility (types, UI, IO, localization tables) "
-                "into smaller modules with clear boundaries."
+                "Single responsibility: a file this long is often more than one job. "
+                "Separating those jobs is one option, if it matches how this package is organized."
             ),
             fixTiming="before launch",
         )

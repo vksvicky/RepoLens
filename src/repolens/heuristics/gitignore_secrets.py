@@ -104,8 +104,10 @@ def find_gitignore_secret_gaps(root: Path, entries: list[FileEntry]) -> list[Iss
                 f"ignore {', '.join(missing)}. Local secret files may be committed."
             ),
             recommendedFix=(
-                "Add `.env`, `.env.*`, and other secret file patterns to `.gitignore`, "
-                "and keep real credentials in a secret manager or keychain."
+                "Secret-shaped names are safer when this repository ignores "
+                "the ones it actually uses. "
+                "The missing names are evidence, not a required list. "
+                "Real credentials belong in a secret manager or keychain."
             ),
             fixTiming="before launch",
         )

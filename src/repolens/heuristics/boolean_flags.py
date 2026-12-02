@@ -98,7 +98,10 @@ def _issue(relative: str, lineno: int, name: str) -> Issue:
             f"{relative}:{lineno} parameter {name!r} is a bool and the function "
             "branches on it. The two branches are two jobs."
         ),
-        recommendedFix=f"Split the {name!r} branch into its own function.",
+        recommendedFix=(
+            "Single responsibility: a boolean that picks a branch is two jobs in one function. "
+            f"A separate function for the {name!r} path is one option, so each job stays obvious."
+        ),
         fixTiming="if time permits",
         source="heuristic",
     )

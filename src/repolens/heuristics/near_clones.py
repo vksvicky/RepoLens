@@ -228,8 +228,9 @@ def _issue_for_block(block: CloneBlock, *, config: NearClonesConfig) -> Issue:
             f"{block.occurrences} overlapping window match(es)."
         ),
         recommendedFix=(
-            "Extract a shared helper/module for the duplicated logic, or document "
-            "why intentional duplication is acceptable."
+            "Don't repeat yourself: this block also appears nearby. "
+            "A shared helper is one option when both copies are the same rule, "
+            "and leaving them separate is reasonable when the similarity is accidental."
         ),
         fixTiming="if time permits",
         source="heuristic",

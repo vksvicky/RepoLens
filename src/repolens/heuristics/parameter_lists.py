@@ -65,7 +65,10 @@ def _parameter_issue(relative: str, lineno: int, name: str, count: int) -> Issue
         line=max(lineno, 1),
         title=f"Function {name!r} has {count} parameters",
         explanation=_parameter_explanation(relative, lineno, name, count),
-        recommendedFix=("Group related parameters into a dataclass, TypedDict, or config model."),
+        recommendedFix=(
+            "Interface segregation: a long parameter list passes several ideas in one call. "
+            "Grouping the ones that travel together is an option, when they are one concept."
+        ),
         fixTiming="if time permits",
         source="heuristic",
     )

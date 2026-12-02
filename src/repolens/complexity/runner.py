@@ -88,8 +88,9 @@ def _issue_for(func: FunctionComplexity) -> Issue | None:
         ),
         impact=impact,
         recommendedFix=(
-            "Reduce branching and nesting: extract helpers, replace deep "
-            "conditionals with early returns or table-driven logic, then re-measure."
+            "Keep it simple: the branch count is past the threshold. "
+            "Fewer nested decisions, or a helper for one of them, is worth considering, "
+            "then measuring again."
         ),
         codeExample=code,
         fixTiming=(

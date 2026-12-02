@@ -109,7 +109,7 @@ def test_full_report_html_follows_the_markdown_sections() -> None:
     assert "P2 Reliability" in html
     assert "What is happening" in card
     assert "Why it matters" in card
-    assert "What to do" in card
+    assert "One option" in card
     assert 'class="pane recommended"' in card
     assert "Change the code" in card
     assert "Detail for developers" in html
@@ -280,6 +280,81 @@ def test_explain_marks_a_quoted_copy_of_the_current_code(tmp_path: Path) -> None
     text = dest.read_text(encoding="utf-8")
     assert "quoted this current code" in text
     assert 'class="pane recommended"' not in text
+
+
+def test_graph_map_is_drawn_not_left_as_mermaid_source() -> None:
+    from repolens.report_html import render_full_report_html
+
+    report = _report()
+    report.graphMap = {
+        "status": "ok",
+        "isolatedModules": 0,
+        "notes": ["Outline kept 2 of 2 modules and 1 of 1 edges."],
+        "outline": {
+            "mermaid": 'flowchart LR\n  n0["app.left"]\n  n1["app.right"]\n  n0 --> n1\n',
+            "edges": [{"importer": "app.left", "imported": "app.right"}],
+        },
+        "packages": {
+            "source": "modules",
+            "depth": 1,
+            "groups": ["app", "lib"],
+            "edges": [{"importer": "app", "imported": "lib"}],
+        },
+        "communities": [
+            {
+                "id": 0,
+                "label": "app",
+                "members": ["app.left", "app.right"],
+                "cohesion": 0.5,
+                "neighbors": [{"id": 1, "label": "lib", "edges": 1}],
+            },
+            {
+                "id": 1,
+                "label": "lib",
+                "members": ["lib.core", "lib.util"],
+                "cohesion": 1.0,
+                "neighbors": [{"id": 0, "label": "app", "edges": 1}],
+            },
+        ],
+    }
+    page = render_full_report_html(report)
+    start = page.find('id="graph-map"')
+    section = page[start:]
+    assert start != -1
+    assert section.count("<svg") == 3
+    assert "app.left" in section
+    assert "app.right" in section
+    assert "<pre>flowchart" not in section
+    visible = page.split('<details class="more">', 1)[0]
+    folded = page.split('<details class="more">', 1)[1]
+    assert 'id="graph-map"' in visible
+    assert 'id="graph-map"' not in folded
+
+
+def test_recommended_pane_shows_the_fix_when_the_issue_has_no_code() -> None:
+    from repolens.report_html import render_full_report_html
+
+    report = _report()
+    report.issues = [
+        Issue(
+            severity=Severity.MEDIUM,
+            priority="P3",
+            category="heuristic.mega_file",
+            file="src/app.py",
+            line=4,
+            title="File is too long",
+            explanation="The file is hard to read",
+            impact="A change is easy to miss",
+            recommendedFix="Split the file into smaller modules.",
+            codeExample="",
+            source="heuristic",
+        )
+    ]
+    page = render_full_report_html(report)
+    card = page.split('class="finding', 1)[1].split("</article>", 1)[0]
+    pane = card.split('class="pane recommended"', 1)[1].split("</section>", 1)[0]
+    assert "Split the file into smaller modules." in pane
+    assert "no code example" not in pane
 
 
 def test_report_html_cannot_combine_with_evidence_pack(tmp_path: Path) -> None:

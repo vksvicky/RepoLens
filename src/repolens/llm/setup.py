@@ -37,7 +37,14 @@ Confidence: If you found issues, rate your confidence in those findings (0-100).
 If issues is empty, rate your confidence that the examined scope is free of
 in-band issues (0-100). An empty issues array with high confidence is valid
 when you thoroughly reviewed the pack and found nothing in scope.
-Critical and High issues MUST include non-empty impact and codeExample.
+recommendedFix is a recommendation, not an order. Name the design idea when one applies
+(single responsibility, DRY, KISS, or a SOLID idea) and say why this finding is that idea.
+Offer an option the project can decline. Do not open with Refactor, Split, Add, Extract, or Flatten.
+codeExample is optional. Use it only for a concrete defect,
+as one illustration, not the required patch.
+Leave it empty for file size, function length, nesting, and other design observations.
+Do not invent a new API, a file layout, or a list of names the project did not choose.
+Critical and High issues MUST include a non-empty impact.
 Be evidence-based. Prefer fewer high-confidence findings over speculation.
 """
 

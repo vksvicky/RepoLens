@@ -53,8 +53,9 @@ def large_function_issues(entry: FileEntry, text: str) -> list[Issue]:
                     "read and test; this is a span check, not cyclomatic complexity."
                 ),
                 recommendedFix=(
-                    "Extract helpers, split responsibilities, or shorten the function "
-                    "so each unit stays under the line-span threshold."
+                    "Single responsibility: a function this long is often more than one job. "
+                    "A smaller function per job is one option, "
+                    "when the split follows work the function already does."
                 ),
                 fixTiming="if time permits",
                 source="heuristic",

@@ -53,7 +53,10 @@ def _issue(relative: str, lineno: int, literal: str) -> Issue:
             f"{relative}:{lineno} uses the unnamed number {literal} more than once "
             "in the same function. 0, 1, and -1 are ignored."
         ),
-        recommendedFix=f"Name {literal} once and use that name.",
+        recommendedFix=(
+            f"A repeated {literal} is easier to change under one name, "
+            "if each use means the same thing. Naming it is a suggestion."
+        ),
         fixTiming="if time permits",
         source="heuristic",
     )
@@ -88,8 +91,8 @@ def _issue_for_file(relative: str, hits: list[tuple[int, str]]) -> Issue:
             f"({', '.join(shown)}{tail}). 0, 1, and -1 are ignored."
         ),
         recommendedFix=(
-            "Name the repeated sizes, limits, and colours in this file. "
-            "One name per number is enough."
+            "Repeated unnamed numbers are easier to change under one name each, "
+            "when the uses mean the same thing. Naming those is a suggestion."
         ),
         fixTiming="if time permits",
         source="heuristic",

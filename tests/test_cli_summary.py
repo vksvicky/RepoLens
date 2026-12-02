@@ -226,7 +226,7 @@ def test_print_summary_counts_suppressed_rows() -> None:
     assert ".repolens-ignore" in buf.getvalue()
 
 
-def test_print_summary_explains_each_missed_checklist_id() -> None:
+def test_print_summary_points_at_the_checklist_instead_of_repeating_it() -> None:
     from io import StringIO
 
     from rich.console import Console
@@ -245,9 +245,10 @@ def test_print_summary_explains_each_missed_checklist_id() -> None:
     with patch.object(export_mod, "console", fake):
         export_mod._print_summary(19, 10, report, dry_run=False)
     out = buf.getvalue()
-    assert "Questions the review did not finish:" in out
+    assert "1 checklist question was not finished" in out
+    assert "explained under Checklist in the report" in out
     assert out.index("Gate confidence in the table") < out.index(
-        "Questions the review did not finish:"
+        "checklist question was not finished"
     )
-    assert "DRY (Don't Repeat Yourself)" in out
-    assert "Re-run" in out
+    assert "DRY (Don't Repeat Yourself)" not in out
+    assert "Re-run" not in out
