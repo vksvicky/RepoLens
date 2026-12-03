@@ -7,7 +7,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from repolens.disclaimer import disclaimer_markdown_lines
-from repolens.graph.map import graph_map_markdown
 from repolens.report_blocks import markdown_blocks
 from repolens.report_brief import brief_markdown, brief_payload, review_brief
 from repolens.report_checklist import (
@@ -436,7 +435,6 @@ def render_markdown(
     lines.extend(_render_supply_chain_section(report))
     lines.extend(_render_change_set_section(report))
     lines.extend(_render_import_graph_section(report))
-    lines.extend(graph_map_markdown(report))
     lines.extend(_render_provenance_section(report))
     lines.extend(_render_verification_section(report))
     lines.extend(_render_suppressed_section(report))

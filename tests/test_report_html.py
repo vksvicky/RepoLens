@@ -282,53 +282,23 @@ def test_explain_marks_a_quoted_copy_of_the_current_code(tmp_path: Path) -> None
     assert 'class="pane recommended"' not in text
 
 
-def test_graph_map_is_drawn_not_left_as_mermaid_source() -> None:
+def test_an_old_graph_map_field_is_not_drawn() -> None:
     from repolens.report_html import render_full_report_html
 
     report = _report()
     report.graphMap = {
         "status": "ok",
-        "isolatedModules": 0,
-        "notes": ["Outline kept 2 of 2 modules and 1 of 1 edges."],
         "outline": {
             "mermaid": 'flowchart LR\n  n0["app.left"]\n  n1["app.right"]\n  n0 --> n1\n',
             "edges": [{"importer": "app.left", "imported": "app.right"}],
         },
-        "packages": {
-            "source": "modules",
-            "depth": 1,
-            "groups": ["app", "lib"],
-            "edges": [{"importer": "app", "imported": "lib"}],
-        },
-        "communities": [
-            {
-                "id": 0,
-                "label": "app",
-                "members": ["app.left", "app.right"],
-                "cohesion": 0.5,
-                "neighbors": [{"id": 1, "label": "lib", "edges": 1}],
-            },
-            {
-                "id": 1,
-                "label": "lib",
-                "members": ["lib.core", "lib.util"],
-                "cohesion": 1.0,
-                "neighbors": [{"id": 0, "label": "app", "edges": 1}],
-            },
-        ],
+        "packages": {"groups": ["app"], "edges": [{"importer": "app", "imported": "lib"}]},
+        "communities": [{"label": "app", "members": ["app.left"], "neighbors": []}],
     }
     page = render_full_report_html(report)
-    start = page.find('id="graph-map"')
-    section = page[start:]
-    assert start != -1
-    assert section.count("<svg") == 3
-    assert "app.left" in section
-    assert "app.right" in section
-    assert "<pre>flowchart" not in section
-    visible = page.split('<details class="more">', 1)[0]
-    folded = page.split('<details class="more">', 1)[1]
-    assert 'id="graph-map"' in visible
-    assert 'id="graph-map"' not in folded
+    assert 'id="graph-map"' not in page
+    assert "app.left" not in page
+    assert "<pre>flowchart" not in page
 
 
 def test_recommended_pane_shows_the_fix_when_the_issue_has_no_code() -> None:

@@ -801,11 +801,10 @@ def test_finished_report_default_has_null_graph_map() -> None:
     assert json.loads(report.model_dump_json())["graphMap"] is None
 
 
-def test_render_markdown_shows_graph_map_section_only_when_set() -> None:
+def test_render_markdown_omits_the_repo_map_even_when_the_field_is_set() -> None:
     from repolens.report import render_markdown
 
     report = FindingReport(confidence=80, summary=Summary())
-    assert "## Graph map" not in render_markdown(report, mode="full", commit_go="go", push_go="go")
     attach_graph_map(
         report,
         GraphResult(
@@ -815,10 +814,14 @@ def test_render_markdown_shows_graph_map_section_only_when_set() -> None:
             module_count=2,
         ),
     )
-    assert "## Graph map" in render_markdown(report, mode="full", commit_go="go", push_go="go")
+    text = render_markdown(report, mode="full", commit_go="go", push_go="go")
+    assert report.graphMap is not None
+    assert "## Graph map" not in text
 
 
-def test_stamp_finished_report_attaches_map_without_rebuilding_graph() -> None:
+def test_stamp_finished_report_stores_a_cycle_cut_instead_of_the_repo_map() -> None:
     from repolens.pipeline import run_finish
 
-    assert "attach_graph_map" in inspect.getsource(run_finish._stamp_finished_report)
+    source = inspect.getsource(run_finish._stamp_finished_report)
+    assert "attach_graph_map" not in source
+    assert "review_cycle_cut" in source

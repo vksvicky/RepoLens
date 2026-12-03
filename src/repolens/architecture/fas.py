@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from repolens.graph.cycles import cyclicity, strongly_connected_components
-from repolens.graph.types import CycleGroup, GraphResult, ImportEdge
+from repolens.graph.types import CycleGroup, GraphResult, GraphStatus, ImportEdge
 
 
 @dataclass(frozen=True)
@@ -70,6 +70,31 @@ def violation_subgraph_edges(
 
 _MIN_SCC_SIZE = 2
 _EXTRA_FAS_STARTS = 2
+_CYCLE_CUT_MAX_MODULES = 10
+
+
+def review_cycle_cut(
+    result: GraphResult | None,
+    argv: Sequence[str],
+) -> dict[str, object] | None:
+    """The first candidate cut when ``--full`` names one to ten modules."""
+    if result is None or "--full" not in argv:
+        return None
+    if result.status not in {GraphStatus.OK, GraphStatus.PARTIAL}:
+        return None
+    candidates = candidate_feedback_arc_sets(result, max_candidates=1)
+    if not candidates or not candidates[0].edges:
+        return None
+    cut = candidates[0]
+    named = {module for edge in cut.edges for module in (edge.importer, edge.imported)}
+    if not named or len(named) > _CYCLE_CUT_MAX_MODULES:
+        return None
+    return {
+        "label": cut.label,
+        "edges": [
+            {"importer": edge.importer, "imported": edge.imported} for edge in cut.edges
+        ],
+    }
 
 
 def candidate_feedback_arc_sets(

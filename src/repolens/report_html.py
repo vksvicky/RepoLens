@@ -6,7 +6,7 @@ import re
 from html import escape
 from pathlib import Path
 
-from repolens.graph.map_svg import graph_svg
+from repolens.graph.change_svg import change_figures, cycle_figure
 from repolens.report import render_markdown
 from repolens.report_html_cards import (
     _fold_developer_detail,
@@ -315,9 +315,9 @@ article.explain { border: 1px solid #ccc; border-radius: 8px; padding: 0.4rem 1.
 details.more, article.finding details { margin: 1rem 0; }
 details summary { font-weight: 700; cursor: pointer; }
 figure.flow { margin: 1rem 0 1.25rem; }
-figure.graph-map { margin: 1rem 0 1.25rem; overflow-x: auto; }
-figure.graph-map figcaption { font-weight: 700; margin-bottom: 0.35rem; }
-figure.graph-map svg { display: block; max-width: none; height: auto; }
+figure.change-impact, figure.cycle-cut { margin: 1rem 0 1.25rem; overflow-x: auto; }
+figure.cycle-cut figcaption { font-weight: 700; margin-bottom: 0.35rem; }
+figure.change-impact svg, figure.cycle-cut svg { display: block; max-width: none; height: auto; }
 figure.flow svg { width: 100%; height: auto; max-width: 46rem; display: block; }
 figure.flow text { font-family: system-ui, sans-serif; }
 .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
@@ -340,100 +340,40 @@ __BODY__
 """
 
 
-_NODE_LINE = re.compile(r'^\s*n\d+\["(.*)"\]\s*$')
+def _draw_change_impact(body: str, report: FindingReport) -> str:
+    block = report.whatBreaks
+    if not isinstance(block, dict):
+        return body
+    figures = change_figures(block, report.issues)
+    if not figures:
+        return body
+    start = body.find('id="what-breaks"')
+    callers = body.find('id="callers"', start if start >= 0 else 0)
+    if start < 0 or callers < 0:
+        return body
+    heading = body.rfind("<h3", start, callers)
+    if heading < 0:
+        return body
+    return body[:heading] + figures + body[heading:]
 
 
-def _outline_nodes(outline: dict) -> list[str]:
-    names: list[str] = []
-    seen: set[str] = set()
-    for line in str(outline.get("mermaid") or "").splitlines():
-        match = _NODE_LINE.match(line)
-        label = match.group(1) if match else None
-        if label and label not in seen:
-            seen.add(label)
-            names.append(label)
-    for edge in outline.get("edges") or []:
-        for key in ("importer", "imported"):
-            label = edge.get(key)
-            if label and label not in seen:
-                seen.add(label)
-                names.append(str(label))
-    return names
-
-
-def _edge_pairs(edges: list[dict]) -> list[tuple[str, str]]:
-    return [(str(edge["importer"]), str(edge["imported"])) for edge in edges]
-
-
-def _outline_picture(data: dict) -> str:
-    outline = data.get("outline") or {}
-    return graph_svg(
-        _outline_nodes(outline),
-        _edge_pairs(outline.get("edges") or []),
-        title="Dependency outline",
+def _draw_cycle(body: str, report: FindingReport) -> str:
+    cut = report.cycleCut
+    if not isinstance(cut, dict) or not cut.get("edges"):
+        return body
+    figure = cycle_figure(cut)
+    sentence = (
+        "<p>One candidate cut. The architecture still chooses which edge to break.</p>"
     )
-
-
-def _package_picture(data: dict) -> str:
-    packages = data.get("packages") or {}
-    return graph_svg(
-        [str(name) for name in packages.get("groups") or []],
-        _edge_pairs(packages.get("edges") or []),
-        title="Package rollup",
-    )
-
-
-def _community_picture(data: dict) -> str:
-    communities = data.get("communities") or []
-    labels = [str(row.get("label") or "") for row in communities if row.get("label")]
-    seen: set[tuple[str, str]] = set()
-    edges: list[tuple[str, str]] = []
-    for row in communities:
-        src = str(row.get("label") or "")
-        for neighbor in row.get("neighbors") or []:
-            dst = str(neighbor.get("label") or "")
-            pair = (src, dst)
-            back = (dst, src)
-            if not src or not dst or src == dst or pair in seen or back in seen:
-                continue
-            seen.add(pair)
-            edges.append(pair)
-    return graph_svg(labels, edges, title="Communities")
-
-
-def _replace_outline_source(body: str, picture: str) -> str:
-    start = body.find('id="graph-map"')
-    if start < 0 or not picture:
-        return body
-    pre = body.find("<pre>flowchart", start)
-    if pre < 0:
-        return body
-    end = body.find("</pre>", pre)
-    if end < 0:
-        return body
-    return body[:pre] + picture + body[end + len("</pre>") :]
-
-
-def _insert_after_heading(body: str, slug: str, picture: str) -> str:
-    if not picture:
-        return body
-    start = body.find(f'id="{slug}">')
+    if sentence in body:
+        return body.replace(sentence, figure, 1)
+    start = body.find('id="import-graph"')
     if start < 0:
-        return body
-    end = body.find("</h3>", start)
-    if end < 0:
-        return body
-    at = end + len("</h3>")
-    return body[:at] + picture + body[at:]
-
-
-def _draw_graph_map(body: str, report: FindingReport) -> str:
-    data = getattr(report, "graphMap", None)
-    if not isinstance(data, dict):
-        return body
-    drawn = _replace_outline_source(body, _outline_picture(data))
-    drawn = _insert_after_heading(drawn, "package-edges", _package_picture(data))
-    return _insert_after_heading(drawn, "communities", _community_picture(data))
+        return body + figure
+    nxt = body.find("<h2 ", start + 1)
+    if nxt < 0:
+        return body + figure
+    return body[:nxt] + figure + body[nxt:]
 
 
 def render_full_report_html(
@@ -444,7 +384,7 @@ def render_full_report_html(
 ) -> str:
     """One HTML document for the full gate report. The style is embedded."""
     source = _source_markdown(report, markdown)
-    body = _draw_graph_map(_markdown_to_html(source), report)
+    body = _draw_cycle(_draw_change_impact(_markdown_to_html(source), report), report)
     if "<main>" in body:
         body = body.replace("<main>", f"<main>{_TAG_SECTION}", 1)
         body = body.replace(

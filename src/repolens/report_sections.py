@@ -186,6 +186,14 @@ def _render_import_graph_section(report: FindingReport) -> list[str]:
         "layering signal, not an architecture certification._",
         "",
     ]
+    cut = report.cycleCut
+    if isinstance(cut, dict) and cut.get("edges"):
+        lines.extend(
+            [
+                "One candidate cut. The architecture still chooses which edge to break.",
+                "",
+            ]
+        )
     return lines
 
 

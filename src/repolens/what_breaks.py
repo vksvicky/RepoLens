@@ -50,6 +50,8 @@ class WhatBreaks:
     missing_companions: list[dict[str, str | int]] = field(default_factory=list)
     tests: list[dict[str, str]] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    callers_without_tests: list[str] = field(default_factory=list)
+    diagram_focus: str | None = None
 
     def as_dict(self) -> dict[str, object]:
         return {
@@ -58,6 +60,8 @@ class WhatBreaks:
             "missingCompanions": self.missing_companions,
             "tests": self.tests,
             "notes": self.notes,
+            "callersWithoutTests": self.callers_without_tests,
+            "diagramFocus": self.diagram_focus,
         }
 
 
@@ -88,7 +92,10 @@ def what_breaks(
     if not is_safe_since(since):
         raise GitChurnError(f"unsafe since: {since!r}")
     result = WhatBreaks(change_set=list(changed))
-    _fill_callers(result, root, graph)
+    caller_rows = _collect_callers(result, root, graph)
+    result.callers, omitted = _cap(caller_rows, _CALLER_CAP, "callers")
+    if omitted:
+        result.notes.append(omitted)
     _fill_companions(
         result,
         root,
@@ -96,7 +103,14 @@ def what_breaks(
         commits=commits,
         history_required=history_required,
     )
-    _fill_tests(result, root)
+    test_rows = _collect_tests(result, root)
+    result.tests, test_note = _cap(test_rows, _TEST_CAP, "tests")
+    if test_note:
+        result.notes.append(test_note)
+    elif not test_rows:
+        result.notes.append(NO_TEST_NOTE)
+    result.callers_without_tests = _callers_without_tests(caller_rows, test_rows)
+    result.diagram_focus = _diagram_focus(caller_rows, result.callers_without_tests)
     return result
 
 
@@ -129,6 +143,9 @@ def format_what_breaks(result: WhatBreaks, *, as_json: bool) -> str:
 
 def brief_lines(result: WhatBreaks) -> list[str]:
     lines = ["What breaks"]
+    if result.callers_without_tests:
+        lines.append("Changed with callers, no importing tests")
+        lines.extend(f"  {path}" for path in result.callers_without_tests)
     lines.extend(_preview("Callers", result.callers))
     lines.extend(_preview("Missing companions", result.missing_companions))
     lines.extend(_preview("Tests", result.tests))
@@ -146,10 +163,17 @@ def what_breaks_markdown(report: object) -> list[str]:
         (
             "A caller imports a file in this change. "
             "A missing companion usually lands in the same commits and is not in this diff. "
-            "A test imports a file in this change."
+            "A test imports a file in this change. "
+            "A row in the first group has at least one importer "
+            "and no test module that imports it."
         ),
         "",
     ]
+    callout = [str(path) for path in block.get("callersWithoutTests") or []]
+    if callout:
+        lines.extend(["### Changed with callers, no importing tests", ""])
+        lines.extend(f"- `{path}`" for path in callout)
+        lines.append("")
     lines.extend(_markdown_group("Callers", block.get("callers") or []))
     lines.extend(_markdown_group("Missing companions", block.get("missingCompanions") or []))
     lines.extend(_markdown_group("Tests", block.get("tests") or []))
@@ -160,14 +184,16 @@ def what_breaks_markdown(report: object) -> list[str]:
     return lines
 
 
-def _fill_callers(result: WhatBreaks, root: Path, graph: GraphResult | None) -> None:
+def _collect_callers(
+    result: WhatBreaks, root: Path, graph: GraphResult | None
+) -> list[dict[str, str]]:
     python = [path for path in result.change_set if path.endswith(".py")]
     if not python:
         result.notes.append(NO_PYTHON_NOTE)
-        return
+        return []
     if graph is None or graph.status != GraphStatus.OK:
         result.notes.append(GRAPH_SKIP_NOTE)
-        return
+        return []
     rows: list[dict[str, str]] = []
     seen: set[tuple[str, str]] = set()
     for changed in python:
@@ -184,9 +210,26 @@ def _fill_callers(result: WhatBreaks, root: Path, graph: GraphResult | None) -> 
             seen.add(pair)
             rows.append({"path": caller, "changed": changed})
     rows.sort(key=lambda row: (row["changed"], row["path"]))
-    result.callers, omitted = _cap(rows, _CALLER_CAP, "callers")
-    if omitted:
-        result.notes.append(omitted)
+    return rows
+
+
+def _callers_without_tests(
+    callers: Sequence[dict[str, str]],
+    tests: Sequence[dict[str, str]],
+) -> list[str]:
+    tested = {row["changed"] for row in tests}
+    return sorted({row["changed"] for row in callers if row["changed"] not in tested})
+
+
+def _diagram_focus(callers: Sequence[dict[str, str]], callout: Sequence[str]) -> str | None:
+    if callout:
+        return None
+    counts: dict[str, int] = defaultdict(int)
+    for row in callers:
+        counts[row["changed"]] += 1
+    if not counts:
+        return None
+    return min(counts, key=lambda path: (-counts[path], path))
 
 
 def _reraise_history(exc: GitChurnError, _result: WhatBreaks) -> None:
@@ -251,7 +294,7 @@ def _rank_companions(
     return rows
 
 
-def _fill_tests(result: WhatBreaks, root: Path) -> None:
+def _collect_tests(result: WhatBreaks, root: Path) -> list[dict[str, str]]:
     changed_modules = {
         module: path
         for path in result.change_set
@@ -269,11 +312,7 @@ def _fill_tests(result: WhatBreaks, root: Path) -> None:
                 seen.add(pair)
                 rows.append({"path": relative, "changed": changed, "via": "import"})
     rows.sort(key=lambda row: (row["path"], row["changed"]))
-    result.tests, omitted = _cap(rows, _TEST_CAP, "tests")
-    if omitted:
-        result.notes.append(omitted)
-    elif not rows:
-        result.notes.append(NO_TEST_NOTE)
+    return rows
 
 
 def _names_in_test(root: Path, relative: str, notes: list[str]) -> set[str] | None:

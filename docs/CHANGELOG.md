@@ -9,7 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `repolens breaks` lists the files that import a git change, the files that usually change with it and are missing from the diff, and the test files that import it. A review with a git change-set writes the same facts in the terminal and in the Markdown, JSON, and HTML reports. The lists are facts. They do not change the severity counts or exit code 1.
-- `repolens graph map` prints a dependency outline, a package rollup, and communities from the import graph. A review with an ok or partial graph writes the same facts as `graphMap` and a Graph map section. The HTML report draws those three as pictures. The facts do not change severity counts or exit code 1.
+- `repolens graph map` prints a dependency outline, a package rollup, and communities from the import graph. A review does not write that map. The command does not change severity counts or exit code 1.
+- A review with a git change-set names changed Python files that have callers and no importing test, and the HTML page draws one strip per file: callers and tests point at the change, and a missing companion is a dashed link the other way. A `--full` review stores a cycle cut of at most ten modules, and the HTML page draws that cut. The pictures are facts. They do not change severity counts or exit code 1.
 - A structural finding recommends a design idea, such as single responsibility or keeping it simple, and leaves the shape of the change to the project. A code block on a design finding is an illustration, and the code under review is labeled as such. A missing gitignore name stays evidence, not a required pattern list.
 - The terminal summary names how many checklist questions were not finished and points at the Checklist section. It does not print each question again.
 

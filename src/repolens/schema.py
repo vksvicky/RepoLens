@@ -272,6 +272,8 @@ class FindingReport(BaseModel):
     graph: GraphBlock | None = None
     # Import-graph facts (outline, package rollup, communities). Not a finding.
     graphMap: dict[str, Any] | None = None
+    # Candidate cycle cut for a --full review. Null otherwise. Not a finding.
+    cycleCut: dict[str, Any] | None = None
     changeSet: ChangeSetBlock | None = None
     # Facts for a git change-set. Null when the review had no change-set.
     whatBreaks: dict[str, Any] | None = None
