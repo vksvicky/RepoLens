@@ -8,7 +8,6 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from repolens.report import (
-    GATE_ADEQUACY_ONE_LINER,
     format_duration,
     format_two_lane_headline,
     is_coverage_transport_gap,
@@ -148,7 +147,8 @@ def test_write_markdown_report_includes_sections(tmp_path: Path) -> None:
     assert "## Finding fields" in text
     assert "Fingerprint" in text
     assert "Occurrence" in text
-    assert "Gate confidence:** 70%" in text or "**Gate confidence:** 70%" in text
+    assert "**Deterministic gate:** failed (1/1 scanners, 1 critical or high item)." in text
+    assert "**Checklist coverage:** 70%." in text
     assert "Hardcoded API key" in text
     assert "key = os.environ" in text
     assert "## Durability gaps" in text
@@ -198,12 +198,13 @@ def test_render_markdown_includes_gate_adequacy_note() -> None:
     md = render_markdown(
         report, mode="review", commit_go="go", push_go="no-go"
     )
-    assert "[!NOTE]" in md
-    assert "review-package adequacy" in md
-    assert GATE_ADEQUACY_ONE_LINER.split("(")[0].strip() in md or (
-        "not a" in md.lower() and "% secure" in md
-    )
-    assert '"% secure"' in md or "% secure" in md
+    assert "**Deterministic gate:** failed (1 critical or high item)." in md
+    assert "**Checklist coverage:** 75%." in md
+    assert "how much of the review checklist was answered" in md
+    assert "not a decision to commit or push" in md
+    assert "Commit go/no-go" not in md
+    assert "Push go/no-go" not in md
+    assert "docs/faq.md" not in md.split("## Gate verdict", 1)[0]
 
 
 def test_metrics_includes_fast_brain_without_band_audits(tmp_path: Path) -> None:
@@ -248,7 +249,8 @@ def test_metrics_and_coverage_explain_formulas(tmp_path: Path) -> None:
     assert "[Checklist](#checklist)" in text
     assert "Reliability audit 55%" in text
     assert "Medium and Low findings do not change" in text
-    assert "**Release gate:** Failed." in text
+    assert "**Deterministic gate:** failed" in text
+    assert "- **Release gate:**" not in text
     assert "| Release gate | Failed |" not in text
     assert "1 high, 2 medium, 3 low" in text
     assert "| Confirmed items |" not in text

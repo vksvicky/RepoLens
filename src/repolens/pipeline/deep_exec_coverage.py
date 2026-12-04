@@ -182,17 +182,24 @@ def _stamp_coverage_and_themes(job: DeepJob) -> FindingReport:
     coverage = job.coverage
     pass_confidences = job.pass_confidences
     scanner_runs = job.scanner_runs
-    mode = job.mode
-    full_audit = job.full_audit
     prog = job.prog
     unique_ids = job.unique_ids
     degraded_passes = job.degraded_passes
-    from repolens.coverage import explain_missed_id, reopen_hollow_bands
+    from repolens.coverage import (
+        answer_measured_checklist,
+        drop_closed_checklist_gaps,
+        explain_missed_id,
+        reopen_hollow_bands,
+    )
     from repolens.metrics import low_audit_explanations
     from repolens.schema import CoverageBlock
-    from repolens.themes import build_theme_breakdown
 
     coverage = reopen_hollow_bands(coverage, report.durabilityGaps)
+    answer_measured_checklist(
+        coverage,
+        scanner_runs or [],
+        scores_present=report.scores is not None,
+    )
     report = _apply_coverage_metrics(
         report,
         coverage,
@@ -207,12 +214,11 @@ def _stamp_coverage_and_themes(job: DeepJob) -> FindingReport:
         missedNotes={
             cid: explain_missed_id(cid, report.durabilityGaps) for cid in coverage.missed
         },
+        coveredNotes=dict(coverage.covered_notes),
     )
-    report.themes = build_theme_breakdown(
-        coverage,
-        report.issues,
-        mode=mode,
-        full_audit=full_audit,
+    report.durabilityGaps = drop_closed_checklist_gaps(
+        list(report.durabilityGaps),
+        missed=set(coverage.missed),
     )
     report.scoreNotes = low_audit_explanations(report)
     _phase_coverage_metrics(prog, report, coverage, unique_ids)

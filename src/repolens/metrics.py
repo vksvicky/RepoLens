@@ -9,9 +9,8 @@ Formulas (Phase 5.1; tune via config later if needed):
   (security: ``sec.*`` or a scanner category; reliability: ``rel.*``;
   architecture: ``arch.*`` or ``heuristic.*``). Priority alone does not
   choose the band. Model prose is excluded.
-- ``gate_confidence`` = min(**ran** pass confidences + **scored** band confidences)
-  − global missed penalty (−4/id, cap −40)
-  − global invalid-N/A penalty (−3/id, cap −30)
+- ``gate_confidence`` = min(**ran** pass confidences + **scored** band confidences).
+  A missed checklist id lowers its own band once. It is not subtracted again.
 
 Passes that did not run (e.g. sentinel = P1 only) contribute **neither** a 0%
 band score nor a floor for the gate. Unscored bands are ``None`` (N/A), not 0%.
@@ -258,13 +257,7 @@ def compute_audit_metrics(
         if v is not None
     ]
     floor = min(present) if present else 0
-    gate = _gate_from_scored_bands(
-        floor=floor,
-        coverage=coverage,
-        security=security,
-        reliability=reliability,
-        architecture=architecture,
-    )
+    gate = _clamp(floor)
     return AuditMetrics(
         gate_confidence=gate,
         security_audit_confidence=security,
@@ -312,32 +305,6 @@ def _score_band_audits(
             finding_penalty=severity_finding_penalty(issue_list, band="architecture"),
         )
     return security, reliability, architecture, p1, p2, p3
-
-
-def _gate_from_scored_bands(
-    *,
-    floor: int,
-    coverage: CoverageResult,
-    security: int | None,
-    reliability: int | None,
-    architecture: int | None,
-) -> int:
-    scored_prefixes: list[str] = []
-    if security is not None:
-        scored_prefixes.append("sec.")
-    if reliability is not None:
-        scored_prefixes.append("rel.")
-    if architecture is not None:
-        scored_prefixes.append("arch.")
-
-    def _in_scope(cid: str) -> bool:
-        return any(cid.startswith(p) for p in scored_prefixes)
-
-    scoped_missed = [m for m in coverage.missed if _in_scope(m)]
-    scoped_invalid = [i for i in coverage.invalid_na if _in_scope(i)]
-    global_missed = min(_MISSED_CAP, _MISSED_PENALTY * len(scoped_missed))
-    global_invalid = min(_INVALID_NA_CAP, _INVALID_NA_PENALTY * len(scoped_invalid))
-    return _clamp(floor - global_missed - global_invalid)
 
 
 _EXPLAIN_EXPORTS = frozenset(

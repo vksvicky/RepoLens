@@ -5,20 +5,19 @@ from __future__ import annotations
 from pathlib import Path
 
 from repolens.coverage import coverage_ids_for_pass, evaluate_coverage, load_coverage_matrix
-from repolens.report import write_markdown_report
+from repolens.report import write_json_report, write_markdown_report
+from repolens.report_html import render_full_report_html
 from repolens.schema import (
     CoverageBlock,
     FindingReport,
     Issue,
     Severity,
     Summary,
-    ThemeEntry,
 )
 from repolens.themes import (
     CORE_THEME_IDS,
     EXTENDED_THEME_IDS,
     HEURISTIC_TO_THEME,
-    build_theme_breakdown,
     canonicalize_coverage_id,
     theme_id_for_category,
 )
@@ -103,65 +102,8 @@ def test_evaluate_coverage_aliases_and_heuristic_categories() -> None:
     assert "sec.repo_hygiene_secrets" in result2.na
 
 
-def test_build_theme_breakdown_core_only_without_full_audit() -> None:
-    issues = [
-        Issue(
-            severity=Severity.MEDIUM,
-            priority="P2",
-            category="heuristic.mega_file",
-            file="Big.swift",
-            line=1,
-            title="Mega-file",
-            explanation="too big",
-            impact="",
-            recommendedFix="split",
-            codeExample="",
-        )
-    ]
-    coverage = evaluate_coverage(
-        list(CORE_THEME_IDS) + list(EXTENDED_THEME_IDS),
-        issues,
-        ["coverage:arch.database: N/A — no persistence layer"],
-    )
-    themes = build_theme_breakdown(
-        coverage,
-        issues,
-        mode="review",
-        full_audit=False,
-    )
-    packs = {t.pack for t in themes}
-    assert packs == {"core"}
-    mega = next(t for t in themes if t.id == "arch.structure_size")
-    assert mega.status == "covered"
-    assert mega.findingCount >= 1
-
-
-def test_build_theme_breakdown_extended_on_full_audit() -> None:
-    coverage = evaluate_coverage(
-        list(CORE_THEME_IDS) + list(EXTENDED_THEME_IDS),
-        [],
-        ["coverage:arch.database: N/A — no persistence layer"],
-    )
-    themes = build_theme_breakdown(
-        coverage, [], mode="review", full_audit=True
-    )
-    assert any(t.pack == "extended" for t in themes)
-    db = next(t for t in themes if t.id == "arch.database")
-    assert db.status == "na"
-    assert "persistence" in (db.notes or "").lower() or db.notes
-
-
-def test_build_theme_breakdown_sentinel_core_p1_only() -> None:
-    coverage = evaluate_coverage(list(CORE_THEME_IDS), [], [])
-    themes = build_theme_breakdown(
-        coverage, [], mode="sentinel", full_audit=False
-    )
-    assert themes
-    assert all(t.pack == "core" for t in themes)
-    assert all(t.id.startswith("sec.") for t in themes)
-
-
-def test_markdown_theme_breakdown_sections(tmp_path: Path) -> None:
+def test_report_does_not_carry_a_theme_list(tmp_path: Path) -> None:
+    """Checklist is the only coverage list. JSON, Markdown, and HTML share it."""
     report = FindingReport(
         confidence=60,
         summary=Summary(),
@@ -171,38 +113,17 @@ def test_markdown_theme_breakdown_sections(tmp_path: Path) -> None:
             na={"arch.database": "no persistence layer"},
             missed=["sec.injection"],
         ),
-        themes=[
-            ThemeEntry(
-                id="arch.structure_size",
-                pack="core",
-                title="Structure & size",
-                status="covered",
-                findingCount=0,
-            ),
-            ThemeEntry(
-                id="sec.injection",
-                pack="core",
-                title="Injection & unsafe code",
-                status="missed",
-                findingCount=0,
-            ),
-            ThemeEntry(
-                id="arch.database",
-                pack="extended",
-                title="Database & data integrity",
-                status="na",
-                findingCount=0,
-                notes="no persistence layer",
-            ),
-        ],
     )
-    path = write_markdown_report(report, tmp_path, mode="review")
-    text = path.read_text(encoding="utf-8")
-    assert "## Theme breakdown" in text
-    assert "### Core" in text
-    assert "### Extended" in text
-    assert "Structure & size" in text
-    assert "Database & data integrity" in text
+    text = write_markdown_report(report, tmp_path, mode="review").read_text(encoding="utf-8")
+    page = render_full_report_html(report)
+    payload = write_json_report(report, tmp_path / "report.json").read_text(encoding="utf-8")
+    assert "## Theme breakdown" not in text
+    assert "## Theme breakdown" not in page
+    assert "— 3 findings" not in text
+    assert "no persistence layer" in text
+    assert "sec.injection" in text
+    assert '"themes"' not in payload
+    assert "arch.structure_size" in payload
 
 
 def test_coverage_ids_for_pass_includes_new_core_themes() -> None:

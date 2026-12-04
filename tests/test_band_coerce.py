@@ -93,6 +93,16 @@ def test_security_prefix_p1_stays() -> None:
     assert out[0].priority == "P1"
 
 
+def test_sec_category_filed_below_p1_is_lifted() -> None:
+    out = coerce_issue_bands(
+        [
+            _issue(priority="P3", category="sec.input_validation"),
+            _issue(priority="P2", category="sec.repo_hygiene_secrets"),
+        ]
+    )
+    assert [issue.priority for issue in out] == ["P1", "P1"]
+
+
 def test_sec_prefix_p1_stays() -> None:
     out = coerce_issue_bands(
         [_issue(priority="P1", category="sec.injection", severity=Severity.HIGH)]

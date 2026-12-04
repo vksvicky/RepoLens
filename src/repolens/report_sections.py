@@ -33,9 +33,6 @@ def _render_quality_scorecard_section(report: FindingReport) -> list[str]:
         "| Mega-files | KISS / SRP proxy |",
         "| Deep nesting | KISS |",
         "",
-        "_Import-cycle cyclicity (DIP / layering) is reported under **Import graph**, "
-        "not this scorecard._",
-        "",
     ]
     for note in q.notes:
         lines.append(f"_{note}._")
@@ -89,6 +86,14 @@ def _render_complexity_section(report: FindingReport) -> list[str]:
     return lines
 
 
+def _changed_without_tests(report: FindingReport) -> int | None:
+    block = report.whatBreaks
+    if not isinstance(block, dict) or "callersWithoutTests" not in block:
+        return None
+    callout = block.get("callersWithoutTests") or []
+    return len(callout)
+
+
 def _render_testing_inventory_section(report: FindingReport) -> list[str]:
     block = report.testing
     if block is None:
@@ -102,11 +107,28 @@ def _render_testing_inventory_section(report: FindingReport) -> list[str]:
         f"| Test cases | {block.testCaseCount} |",
         f"| Production functions | {block.productionFunctionCount} |",
         f"| Ratio (tests/production function) | {block.testsPerProductionFunction} |",
-        "",
-        "_Counts test **functions/cases** (Python `ast`), not file-only ratios. "
-        "Line coverage is imported separately (v1); scenario adequacy ≠ coverage %._",
-        "",
     ]
+    if block.lineCoveragePercent is not None:
+        lines.append(f"| Line coverage | {block.lineCoveragePercent}% |")
+    gap = _changed_without_tests(report)
+    if gap is not None:
+        lines.append(f"| Changed with callers, no importing test | {gap} |")
+    lines.extend(
+        [
+            "",
+            "_Counts test **functions/cases** (Python `ast`), not file-only ratios. "
+            "Line coverage is read from a coverage report already in the tree. "
+            "This review does not measure it._",
+            "",
+        ]
+    )
+    if gap:
+        lines.extend(
+            [
+                "Those changed files are listed under What breaks.",
+                "",
+            ]
+        )
     for note in block.notes:
         lines.append(f"_{note}._")
         lines.append("")
@@ -138,6 +160,21 @@ def _render_supply_chain_section(report: FindingReport) -> list[str]:
     return lines
 
 
+def _change_set_count_lines(block: object) -> list[str]:
+    """Git paths are the diff. The model pack may also name neighbours."""
+    path_count = getattr(block, "pathCount", 0)
+    git_count = getattr(block, "gitPathCount", None)
+    if git_count is not None and git_count != path_count:
+        return [
+            f"- **Git paths:** {git_count}",
+            (
+                f"- **Model pack paths:** {path_count} "
+                "(git paths plus files that import them or that they import)"
+            ),
+        ]
+    return [f"- **Git paths:** {path_count}"]
+
+
 def _render_change_set_section(report: FindingReport) -> list[str]:
     """#16: Slow Brain git change-set scope."""
     block = getattr(report, "changeSet", None)
@@ -151,7 +188,7 @@ def _render_change_set_section(report: FindingReport) -> list[str]:
             if block.base
             else "- **Base:** _(worktree / auto — no merge-base resolved)_"
         ),
-        f"- **Git paths:** {block.pathCount}",
+        *_change_set_count_lines(block),
         f"- **Note:** {block.note}",
         "",
     ]
@@ -166,24 +203,45 @@ def _render_change_set_section(report: FindingReport) -> list[str]:
     return lines
 
 
+def _import_graph_intro(block: object) -> str:
+    groups = int(getattr(block, "cycleCount", 0))
+    modules = int(getattr(block, "moduleCount", 0))
+    packages = int(getattr(block, "packageCount", 0))
+    package_word = "package" if packages == 1 else "packages"
+    census = f"{modules} modules in {packages} {package_word}"
+    if groups <= 0:
+        return (
+            f"This tree has no cycle groups. {census}. "
+            "Cyclicity is how tangled a cycle group is, and zero is not a "
+            "certification of the architecture."
+        )
+    noun = "cycle group" if groups == 1 else "cycle groups"
+    return (
+        f"This tree has {groups} {noun}. {census}. "
+        "A cycle group is modules that import each other. "
+        "Cyclicity is how tangled those groups are. "
+        "This count is not a certification of the architecture."
+    )
+
+
 def _render_import_graph_section(report: FindingReport) -> list[str]:
-    """G1: deterministic Python import graph metrics (grimp)."""
+    """The five-row import census. A cycle cut, when stored, follows the table."""
     block = report.graph
     if block is None:
         return []
+    groups = block.cycleCount
     lines: list[str] = [
-        "## Import graph",
+        "## Module dependencies",
+        "",
+        _import_graph_intro(block),
         "",
         "| Metric | Value |",
         "|--------|------:|",
         f"| Status | {block.status} |",
         f"| Packages | {block.packageCount} |",
         f"| Modules | {block.moduleCount} |",
-        f"| Cycle groups | {block.cycleCount} |",
+        f"| Cycle groups | {groups} |",
         f"| Cyclicity | {block.cyclicity} |",
-        "",
-        "_Deterministic Python import cycles (grimp) — DIP / module-boundary "
-        "layering signal, not an architecture certification._",
         "",
     ]
     cut = report.cycleCut
@@ -223,8 +281,12 @@ def _provenance_identity_lines(prov) -> list[str]:
         lines.append(f"- **Branch**: `{prov.gitBranch}`")
     if prov.gitSha:
         lines.append(f"- **Commit**: `{prov.gitSha}`")
-    if prov.dirtyTree is not None:
-        lines.append(f"- **Dirty tree**: {'yes' if prov.dirtyTree else 'no'}")
+    if prov.dirtyTree is True:
+        lines.append(
+            "- **Dirty tree**: yes (uncommitted changes; not a clean tagged commit)"
+        )
+    elif prov.dirtyTree is False:
+        lines.append("- **Dirty tree**: no")
     if prov.provider or prov.model:
         lines.append(f"- **Model**: `{prov.provider or 'n/a'}` / `{prov.model or 'n/a'}`")
     if prov.scannerTools:
@@ -345,9 +407,10 @@ def _render_suppressed_section(report: FindingReport) -> list[str]:
 
 
 def _diff_suffix(issue: Issue) -> str:
-    if issue.introducedInDiff is True:
+    status = issue.diffStatus
+    if status == "new" or issue.introducedInDiff is True:
         return " — New / touched in this diff"
-    if issue.introducedInDiff is False:
+    if status == "baseline" or issue.introducedInDiff is False:
         return " — Pre-existing baseline"
     return ""
 

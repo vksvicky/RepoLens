@@ -79,6 +79,18 @@ def test_missed_penalty_capped_at_40() -> None:
     assert conf == 60
 
 
+def test_gate_does_not_subtract_a_missed_id_twice() -> None:
+    """Eleven architecture misses lower that band once. They do not zero the gate."""
+    missed = [f"arch.item{index}" for index in range(11)]
+    metrics = compute_audit_metrics(
+        pass_confidences={"p1": 93, "p2": 95, "p3": 90},
+        coverage=CoverageResult(covered=["sec.injection"], missed=missed, na={}),
+        scanner_runs=[],
+    )
+    assert metrics.architecture_audit_confidence == 50
+    assert metrics.gate_confidence == 50
+
+
 def test_gate_confidence_at_most_lowest_band() -> None:
     coverage = CoverageResult(
         covered=["arch.testing", "rel.error_handling"],

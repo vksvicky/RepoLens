@@ -139,7 +139,6 @@ def merge_reused_report(
         scores=prior.scores,
         scannerRuns=list(scanner_runs),
         coverage=prior.coverage,
-        themes=prior.themes,
         securityAuditConfidence=prior.securityAuditConfidence,
         architectureAuditConfidence=prior.architectureAuditConfidence,
         reliabilityAuditConfidence=prior.reliabilityAuditConfidence,

@@ -27,11 +27,18 @@ def _is_security_category(category: str) -> bool:
 
 
 def coerce_issue_bands(issues: list[Issue]) -> list[Issue]:
-    """Return issues with non-security / heuristic P1 priorities coerced to P2."""
+    """Return issues with priority aligned to the category.
+
+    A ``sec.*`` finding is P1. A ``heuristic.*`` finding is at most P2.
+    Any other P1 that is not a security category is P2. Severity is unchanged.
+    """
     out: list[Issue] = []
     for issue in issues:
         priority = issue.priority
         category = issue.category
+        if category.strip().lower().startswith("sec.") and priority != "P1":
+            out.append(issue.model_copy(update={"priority": "P1"}))
+            continue
         if category.startswith("heuristic.") and priority == "P1":
             out.append(issue.model_copy(update={"priority": "P2"}))
             continue

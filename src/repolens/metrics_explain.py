@@ -153,7 +153,7 @@ def _gate_sentence(report: FindingReport, bands: list[tuple[str, str, int]]) -> 
         return (
             f"Gate {report.confidence}%: {label.lower()} is the lowest band at "
             f"{lowest}%, and checklist ids that were not counted lower it further. "
-            "See Coverage."
+            "See Checklist."
         )
     if report.confidence == lowest:
         return f"Gate {report.confidence}% matches the lowest band, {label.lower()}."

@@ -16,6 +16,9 @@ from repolens.coverage import evaluate_coverage, is_lazy_na_reason
         "could be improved",
         "partially addressed",
         "Partially addressed — needs more work",
+        "The code does not include comprehensive error handling and recovery mechanisms",
+        "The project is not designed for concurrent execution",
+        "The project lacks comprehensive testing",
     ],
 )
 def test_is_lazy_na_reason_detects_lazy_patterns(reason: str) -> None:

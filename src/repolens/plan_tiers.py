@@ -23,9 +23,9 @@ def is_structural(issue: Issue) -> bool:
     return issue.category in _STRUCTURAL_CATEGORIES
 
 
-def _issue_line(issue: Issue) -> str:
+def _issue_line(index: int, issue: Issue) -> str:
     return (
-        f"1. **{issue.title}** (`{issue.file}:{issue.line}`) — "
+        f"{index}. **{issue.title}** (`{issue.file}:{issue.line}`) — "
         f"{issue.recommendedFix}"
     )
 
@@ -41,20 +41,21 @@ def render_plan_tiers(
     if quick:
         lines.append("Quick wins:")
         lines.append("")
-        lines.extend(_issue_line(issue) for issue in quick)
-        lines.append("")
-    if structural or hotspots:
-        lines.append("Structural:")
+        lines.extend(_issue_line(index, issue) for index, issue in enumerate(quick, start=1))
         lines.append("")
     if structural:
-        lines.extend(_issue_line(issue) for issue in structural)
+        lines.append("Structural:")
+        lines.append("")
+        lines.extend(
+            _issue_line(index, issue) for index, issue in enumerate(structural, start=1)
+        )
         lines.append("")
     if hotspots:
         lines.append("Complexity to simplify:")
         lines.append("")
-        for row in hotspots:
+        for index, row in enumerate(hotspots, start=1):
             lines.append(
-                f"1. `{row.function}` (`{row.file}:{row.line}`) — "
+                f"{index}. `{row.function}` (`{row.file}:{row.line}`) — "
                 f"cyclomatic {row.cyclomatic}, cognitive {row.cognitive}. "
                 "Extract helpers or replace deep conditionals with early returns, "
                 "then re-measure."

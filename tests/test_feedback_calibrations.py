@@ -213,3 +213,56 @@ def test_scanner_never_pattern_demoted(tmp_path: Path) -> None:
         DeepConfig(),
     )
     assert out[0].severity == Severity.HIGH
+
+
+def test_maintainer_exclusions_use_the_newest_notes_and_skip_blanks(tmp_path: Path) -> None:
+    from repolens.feedback_store import maintainer_exclusions
+
+    record_feedback(RecordFeedback(
+        root=tmp_path,
+        stable_id="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        reason="false_positive",
+        file="src/repolens/heuristics/transport_tls.py",
+        title="Insecure http",
+        note="The http:// literals are detector patterns, not a client.",
+    ))
+    record_feedback(RecordFeedback(
+        root=tmp_path,
+        stable_id="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        reason="false_positive",
+        file="src/other.py",
+        title="Ignored",
+        note="",
+    ))
+    record_feedback(RecordFeedback(
+        root=tmp_path,
+        stable_id="cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        reason="accepted_risk",
+        file="src/keep.py",
+        title="Known gap",
+        note="The owner accepted this gap.",
+    ))
+    text = maintainer_exclusions(tmp_path)
+    assert "src/keep.py" in text.split("transport_tls.py")[0]
+    assert "detector patterns" in text
+    assert "src/other.py" not in text
+
+
+def test_maintainer_exclusions_stay_inside_the_cap(tmp_path: Path) -> None:
+    from repolens.feedback_store import maintainer_exclusions
+
+    note = "because " + ("word " * 40)
+    for index in range(20):
+        record_feedback(RecordFeedback(
+            root=tmp_path,
+            stable_id=f"{index:08x}-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            reason="wont_fix",
+            file=f"src/file_{index}.py",
+            title="Noise",
+            note=note,
+        ))
+    text = maintainer_exclusions(tmp_path)
+    assert len(text) <= 1500
+    assert text.count("\n- ") <= 12
+    assert "src/file_19.py" in text
+    assert "src/file_0.py" not in text

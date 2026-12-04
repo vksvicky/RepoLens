@@ -1,4 +1,4 @@
-"""Checklist, plan-to-fix, and theme breakdown Markdown sections."""
+"""Checklist and plan-to-fix Markdown sections."""
 
 from __future__ import annotations
 
@@ -10,21 +10,19 @@ from repolens.coverage import (
     explain_missed_id,
     parse_coverage_notes,
 )
-from repolens.schema import FindingReport, Issue, ThemeEntry
-
-_STATUS_LABEL = {
-    "covered": "Answered",
-    "na": "Does not apply",
-    "missed": "Not answered",
-}
+from repolens.schema import FindingReport, Issue
 
 
 def _render_durability_gaps_section(report: FindingReport) -> list[str]:
     """Render actionable durability gaps as checkboxes; omit coverage transport notes."""
+    from repolens.coverage import drop_closed_checklist_gaps
     from repolens.report import is_coverage_transport_gap
-    real_gaps = [
-        g for g in report.durabilityGaps if not is_coverage_transport_gap(g)
-    ]
+
+    missed = set(report.coverage.missed) if report.coverage is not None else set()
+    gaps = report.durabilityGaps
+    if report.coverage is not None:
+        gaps = drop_closed_checklist_gaps(list(gaps), missed=missed)
+    real_gaps = [g for g in gaps if not is_coverage_transport_gap(g)]
     lines: list[str] = [
         "## Durability gaps",
         "",
@@ -90,8 +88,14 @@ def _render_coverage_section(report: FindingReport) -> list[str]:
     if covered:
         lines.append("### Answered")
         lines.append("")
+        notes = dict(cov.coveredNotes) if cov is not None else {}
         for cid in covered:
-            lines.append(f"- {explain_answered(cid, report.issues)}")
+            if cid in notes:
+                title = checklist_title(cid)
+                label = cid if title == cid else f"{title} ({cid})"
+                lines.append(f"- {label}. {notes[cid]}")
+            else:
+                lines.append(f"- {explain_answered(cid, report.issues)}")
         lines.append("")
     if na:
         floored = any(
@@ -173,41 +177,3 @@ def plan_to_fix_lines(report: FindingReport) -> list[str]:
             if row.cyclomatic > CYCLO_MEDIUM_MAX or row.cognitive > COGNITIVE_MEDIUM_MAX
         ]
     return render_plan_tiers(immediate, hot)
-
-
-def _checklist_status(theme: ThemeEntry) -> str:
-    return _STATUS_LABEL.get(theme.status, theme.status)
-
-
-def _render_theme_breakdown(report: FindingReport) -> list[str]:
-    """Render Core / Extended theme table when themes are present (Phase 5.2)."""
-    themes = report.themes
-    if not themes:
-        return []
-
-    core = [t for t in themes if t.pack == "core"]
-    extended = [t for t in themes if t.pack == "extended"]
-    lines: list[str] = ["## Theme breakdown", ""]
-
-    def _table(rows: list) -> list[str]:
-        out = [
-            "| Theme | Coverage | Findings | Notes |",
-            "|-------|----------|----------|-------|",
-        ]
-        for t in rows:
-            notes = (t.notes or "").replace("|", "\\|")
-            out.append(
-                f"| {t.title} | {_checklist_status(t)} | {t.findingCount} | {notes} |"
-            )
-        out.append("")
-        return out
-
-    if core:
-        lines.append("### Core")
-        lines.append("")
-        lines.extend(_table(core))
-    if extended:
-        lines.append("### Extended")
-        lines.append("")
-        lines.extend(_table(extended))
-    return lines

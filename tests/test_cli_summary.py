@@ -107,13 +107,13 @@ def test_print_summary_names_model_notes_outside_the_gate_counts() -> None:
     text = buf.getvalue()
     sentence = "Has issues. Read the notes before calling this code good."
     assert text.count(sentence) == 1
-    assert "Yes. 1 issue." in text
+    assert "Gate passed — 0 blockers (0 confirmed items, 1 AI review note)." in text
     assert "For leadership" not in text
     assert "For architects" not in text
     assert "For developers" not in text
     assert "What to fix" not in text
     assert "Scanner gate" not in text
-    assert "Release gate did not fail." in text
+    assert "Release gate passed." in text
     assert "Review completeness 95%." in text
     assert "Issues identified" not in text
     assert "Function is overly complex" not in text
@@ -125,6 +125,33 @@ def test_print_summary_names_model_notes_outside_the_gate_counts() -> None:
     assert "Read the notes before the release decision" in text
     assert "Gate high" not in text
     assert "2 high" not in text
+
+
+def test_terminal_review_completeness_uses_the_checklist_fraction() -> None:
+    from io import StringIO
+
+    from rich.console import Console
+
+    from repolens.cli import export as export_mod
+    from repolens.schema import CoverageBlock, FindingReport, Summary
+
+    report = FindingReport(
+        confidence=49,
+        summary=Summary(),
+        coverage=CoverageBlock(
+            covered=[f"sec.item{index}" for index in range(30)],
+            na={f"rel.item{index}": "out of scope" for index in range(10)},
+            missed=[f"arch.item{index}" for index in range(12)],
+        ),
+    )
+    buf = StringIO()
+    fake = Console(file=buf, force_terminal=False, width=160)
+    with patch.object(export_mod, "console", fake):
+        export_mod._print_summary(49, 10, report, dry_run=False)
+    text = buf.getvalue()
+    assert "Review completeness 40/52 (77%)." in text
+    assert "Review completeness 49%." not in text
+    assert "Gate confidence" in text
 
 
 def _listed_note(index: int, *, severity: str = "LOW", source: str = "llm") -> object:
@@ -167,9 +194,9 @@ def test_print_summary_lists_fewer_than_ten_issues_and_counts_from_ten() -> None
         issues=[_listed_note(i) for i in range(9)],
     )
     listed_text = _summary_text(listed)
-    assert "Yes. 9 issues." in listed_text
+    assert "Gate passed — 0 blockers (0 confirmed items, 9 AI review notes)." in listed_text
     assert "Issues identified" not in listed_text
-    assert "Same issues: 9 Low" in listed_text
+    assert "Review notes: 9 Low." in listed_text
     assert "Listed note 0" not in listed_text
     assert "Listed note 8" not in listed_text
     assert "Each issue is listed in the report." not in listed_text
@@ -183,11 +210,12 @@ def test_print_summary_lists_fewer_than_ten_issues_and_counts_from_ten() -> None
         ],
     )
     counted_text = _summary_text(counted)
-    assert "Yes. 10 issues." in counted_text
+    ten = "Gate passed — 0 blockers (1 confirmed item, 9 AI review notes)."
+    assert ten in counted_text
     assert "1 confirmed item, 9 review notes." in counted_text
     assert counted_text.count("1 confirmed item, 9 review notes.") == 1
-    assert "Same issues: 1 Medium · 9 Low" in counted_text
-    assert counted_text.count("Yes. 10 issues.") == 1
+    assert "Confirmed: 1 Medium. Review notes: 9 Low." in counted_text
+    assert counted_text.count(ten) == 1
     assert "Each issue is listed in the report." not in counted_text
     assert "Listed note 0" not in counted_text
     assert "Listed note 9" not in counted_text

@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import ast
+import json
+import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -12,6 +14,14 @@ from repolens.inventory import FileEntry
 from repolens.schema import TestingInventoryBlock
 
 _TEST_DIR_MARKERS = ("/tests/", "/test/")
+_COVERAGE_CANDIDATES = (
+    "coverage/coverage.xml",
+    "coverage.xml",
+    "coverage/coverage.json",
+    "coverage.json",
+    "coverage/lcov.info",
+    "lcov.info",
+)
 
 
 def _is_python(entry: FileEntry) -> bool:
@@ -93,6 +103,82 @@ class TestingInventoryResult:
     )
 
 
+def line_coverage_percent(root: Path) -> float | None:
+    """Read a line-coverage percent from a report the project already wrote."""
+    for relative in _COVERAGE_CANDIDATES:
+        path = root / relative
+        if not path.is_file():
+            continue
+        percent = _percent_in_file(path)
+        if percent is not None:
+            return percent
+    return None
+
+
+def _clamp_percent(value: float) -> float | None:
+    if value < 0 or value > 100:
+        return None
+    return round(value, 1)
+
+
+def _percent_in_file(path: Path) -> float | None:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return None
+    if path.suffix == ".xml":
+        return _percent_from_xml(text)
+    if path.suffix == ".json":
+        return _percent_from_json(text)
+    return _percent_from_lcov(text)
+
+
+def _percent_from_xml(text: str) -> float | None:
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError:
+        return None
+    raw = root.attrib.get("line-rate")
+    if raw is None:
+        return None
+    try:
+        rate = float(raw)
+    except ValueError:
+        return None
+    if rate <= 1:
+        rate *= 100
+    return _clamp_percent(rate)
+
+
+def _percent_from_json(text: str) -> float | None:
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        return None
+    totals = data.get("totals") if isinstance(data, dict) else None
+    if not isinstance(totals, dict) or totals.get("percent_covered") is None:
+        return None
+    try:
+        return _clamp_percent(float(totals["percent_covered"]))
+    except (TypeError, ValueError):
+        return None
+
+
+def _percent_from_lcov(text: str) -> float | None:
+    found = lines = 0
+    for line in text.splitlines():
+        try:
+            if line.startswith("LH:"):
+                found += int(line[3:])
+            elif line.startswith("LF:"):
+                lines += int(line[3:])
+        except ValueError:
+            return None
+    if lines <= 0:
+        return None
+    return _clamp_percent(100.0 * found / lines)
+
+
 def run_testing_inventory(
     root: Path,
     entries: Sequence[FileEntry],
@@ -129,6 +215,7 @@ def run_testing_inventory(
         testCaseCount=test_cases,
         productionFunctionCount=prod_funcs,
         testsPerProductionFunction=ratio,
+        lineCoveragePercent=line_coverage_percent(root),
         notes=notes,
     )
     return TestingInventoryResult(block=block)

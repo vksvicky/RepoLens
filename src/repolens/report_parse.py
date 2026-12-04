@@ -14,7 +14,9 @@ _COUNTS_RE = re.compile(
     r"Medium\s+(\d+)\s*·\s*Low\s+(\d+)",
     re.IGNORECASE,
 )
-_CONF_RE = re.compile(r"\*\*Gate confidence:\*\*\s*(\d+)%")
+_CONF_RE = re.compile(
+    r"\*\*(?:Gate confidence|Checklist coverage):\*\*\s*(\d+)%"
+)
 _ISSUE_HEAD_RE = re.compile(r"^### \[(CRITICAL|HIGH|MEDIUM|LOW)\] (.+)$", re.MULTILINE)
 _FIELD_RE = re.compile(
     r"^- \*\*(Priority|File|Line|Category|Explanation|Impact|"

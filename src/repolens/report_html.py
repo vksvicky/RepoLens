@@ -8,6 +8,7 @@ from pathlib import Path
 
 from repolens.graph.change_svg import change_figures, cycle_figure
 from repolens.report import render_markdown
+from repolens.report_charts import complexity_figure, coverage_figure
 from repolens.report_html_cards import (
     _fold_developer_detail,
     _splice_diagrams,
@@ -315,6 +316,11 @@ article.explain { border: 1px solid #ccc; border-radius: 8px; padding: 0.4rem 1.
 details.more, article.finding details { margin: 1rem 0; }
 details summary { font-weight: 700; cursor: pointer; }
 figure.flow { margin: 1rem 0 1.25rem; }
+figure.chart { margin: 0.4rem 0 0.8rem; }
+figure.chart svg { width: 100%; max-width: 40rem; height: auto; display: block; }
+figure.chart.complexity-bars { overflow-x: auto; }
+figure.chart.complexity-bars svg { max-width: 100%; }
+figure.chart figcaption { margin: 0 0 0.3rem; }
 figure.change-impact, figure.cycle-cut { margin: 1rem 0 1.25rem; overflow-x: auto; }
 figure.cycle-cut figcaption { font-weight: 700; margin-bottom: 0.35rem; }
 figure.change-impact svg, figure.cycle-cut svg { display: block; max-width: none; height: auto; }
@@ -338,6 +344,25 @@ pre { white-space: pre-wrap; background: color-mix(in srgb, Canvas 92%, CanvasTe
 __BODY__
 </body></html>
 """
+
+
+def _draw_charts(body: str, report: FindingReport) -> str:
+    coverage = coverage_figure(report)
+    if coverage and "Checklist coverage" in body:
+        start = body.find("Checklist coverage")
+        end = body.find("</p>", start)
+        if end >= 0:
+            end += len("</p>")
+            body = body[:end] + coverage + body[end:]
+    complexity = complexity_figure(report)
+    marker = 'id="top-complexity-hotspots"'
+    start = body.find(marker)
+    if complexity and start >= 0:
+        end = body.find("</h3>", start)
+        if end >= 0:
+            end += len("</h3>")
+            body = body[:end] + complexity + body[end:]
+    return body
 
 
 def _draw_change_impact(body: str, report: FindingReport) -> str:
@@ -367,7 +392,7 @@ def _draw_cycle(body: str, report: FindingReport) -> str:
     )
     if sentence in body:
         return body.replace(sentence, figure, 1)
-    start = body.find('id="import-graph"')
+    start = body.find('id="module-dependencies"')
     if start < 0:
         return body + figure
     nxt = body.find("<h2 ", start + 1)
@@ -384,7 +409,10 @@ def render_full_report_html(
 ) -> str:
     """One HTML document for the full gate report. The style is embedded."""
     source = _source_markdown(report, markdown)
-    body = _draw_cycle(_draw_change_impact(_markdown_to_html(source), report), report)
+    body = _draw_charts(
+        _draw_cycle(_draw_change_impact(_markdown_to_html(source), report), report),
+        report,
+    )
     if "<main>" in body:
         body = body.replace("<main>", f"<main>{_TAG_SECTION}", 1)
         body = body.replace(

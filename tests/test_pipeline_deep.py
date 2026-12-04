@@ -297,7 +297,7 @@ def test_deep_metrics_penalize_lazy_na_and_render_glossary(tmp_path: Path) -> No
     )
     assert "## Metrics" in md
     assert "Security audit confidence" in md
-    assert "% secure" in md
+    assert "**Gate** is the lowest band." in md
 
 
 def test_degraded_pass_still_merges(tmp_path: Path) -> None:

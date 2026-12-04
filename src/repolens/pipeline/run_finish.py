@@ -125,11 +125,37 @@ def _stamp_finished_report(state: ReviewRun) -> None:
     )
 
 
+def _align_finished_issues(state: ReviewRun) -> None:
+    """Drop repeated notes, then put security categories in P1."""
+    from repolens.bands import coerce_issue_bands
+    from repolens.issue_hygiene import (
+        drop_llm_echoes,
+        drop_phantom_files,
+        drop_testing_denials,
+        drop_unmeasured_mega_claims,
+    )
+
+    count = 0
+    block = getattr(state.testing_result, "block", None)
+    if block is not None:
+        count = block.testCaseCount
+    quality = state.report.quality
+    mega = quality.megaFileCount if quality is not None else None
+    issues = drop_phantom_files(state.report.issues, root=state.root)
+    issues = drop_testing_denials(issues, test_case_count=count)
+    issues = drop_unmeasured_mega_claims(issues, mega_file_count=mega)
+    state.report.issues = coerce_issue_bands(drop_llm_echoes(issues))
+    state.report.summary = state.report.recount_summary()
+
+
 def _write_finished_report(state: ReviewRun) -> ReviewResult:
     from repolens.changeset import tag_findings_for_changeset
 
     if state.git_diff_requested:
-        paths = list(state.git_changed_paths or [])
+        paths = state.git_diff_paths
+        if paths is None:
+            paths = state.git_changed_paths or []
+        paths = list(paths)
         tag_findings_for_changeset(state.report.issues, paths)
         tag_findings_for_changeset(
             [row.issue for row in state.report.suppressedIssues],
@@ -137,6 +163,7 @@ def _write_finished_report(state: ReviewRun) -> ReviewResult:
         )
     _attach_complexity(state.report, state.complexity_result)
     _attach_testing(state.report, state.testing_result)
+    _align_finished_issues(state)
     _build_finished_provenance(state)
     _apply_verify_and_consistency(state)
     return _persist_finished_artifacts(state)

@@ -321,6 +321,18 @@ def _add_run_rows(table: Table, report: FindingReport) -> None:
             table.add_row("Scanner time", times.removeprefix("Scanners: "))
 
 
+def _review_completeness_line(report: FindingReport, confidence: int) -> str:
+    from repolens.report import checklist_completeness
+
+    completeness = checklist_completeness(report)
+    coverage = report.coverage
+    if completeness is None or coverage is None:
+        return f"Review completeness {confidence}%."
+    done = len(coverage.covered) + len(coverage.na)
+    total = done + len(coverage.missed)
+    return f"Review completeness {done}/{total} ({completeness}%)."
+
+
 def _print_close(report: FindingReport, confidence: int) -> None:
     from repolens.report import GATE_CONFIDENCE_TABLE_NOTE, format_duration
     from repolens.report_brief import review_brief
@@ -330,7 +342,7 @@ def _print_close(report: FindingReport, confidence: int) -> None:
     clock = f" {duration}." if duration else ""
     console.print(
         f"Release gate {brief.release_gate.lower()}.{clock} "
-        f"Review completeness {confidence}%."
+        f"{_review_completeness_line(report, confidence)}"
     )
     console.print(GATE_CONFIDENCE_TABLE_NOTE)
     console.print("Review incomplete.") if report.auditIncomplete else None

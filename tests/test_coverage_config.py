@@ -8,7 +8,6 @@ import pytest
 
 from repolens.config import CoverageConfig, load_config
 from repolens.coverage import evaluate_coverage
-from repolens.themes import build_theme_breakdown
 
 
 def test_load_coverage_seeds_from_project_toml(tmp_path: Path, monkeypatch) -> None:
@@ -53,7 +52,7 @@ def test_coverage_seed_non_string_raises() -> None:
 
 
 def test_deep_evaluate_path_uses_loaded_seeds() -> None:
-    """Same wiring as deep_exec: cfg.coverage → evaluate_coverage → theme notes."""
+    """Same wiring as deep_exec: cfg.coverage → evaluate_coverage."""
     cfg = type(
         "Cfg",
         (),
@@ -72,7 +71,5 @@ def test_deep_evaluate_path_uses_loaded_seeds() -> None:
         seeded_na=cfg.coverage.na,
         seeded_covered=cfg.coverage.covered,
     )
-    themes = build_theme_breakdown(coverage, [], mode="review", full_audit=False)
-    by_id = {t.id: t for t in themes}
-    assert by_id["sec.injection"].notes.startswith("Audited:")
-    assert "cli tool" in by_id["sec.xss_csrf"].notes.lower()
+    assert coverage.covered_notes["sec.injection"].startswith("Audited:")
+    assert "cli tool" in coverage.na["sec.xss_csrf"].lower()

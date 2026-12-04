@@ -12,7 +12,6 @@ from repolens.report_brief import brief_markdown, brief_payload, review_brief
 from repolens.report_checklist import (
     _render_coverage_section,
     _render_durability_gaps_section,
-    _render_theme_breakdown,
     plan_to_fix_lines,
 )
 from repolens.report_metrics import (
@@ -48,8 +47,9 @@ _COVERAGE_TRANSPORT_GAP_RE = re.compile(
 )
 
 GATE_ADEQUACY_ONE_LINER = (
-    "Gate confidence reflects review-package adequacy "
-    '(checklist coverage + open severity penalties), not a "% secure" score.'
+    "This is how much of the review checklist was answered, "
+    "after a penalty for open severity. "
+    "It is not a safety score and it is not a decision to commit or push."
 )
 
 GATE_CONFIDENCE_TABLE_NOTE = (
@@ -156,6 +156,11 @@ def write_json_report(
 ) -> Path:
     import json
 
+    from repolens.changeset import sync_diff_status
+
+    sync_diff_status(report.issues)
+    sync_diff_status(row.issue for row in report.suppressedIssues)
+    report.summary = report.recount_summary()
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"{report_basename(mode, when)}.json"
     payload = json.loads(report.model_dump_json())
@@ -190,6 +195,55 @@ def _reviewed_target_lines(report: FindingReport) -> list[str]:
     return lines
 
 
+def _deterministic_gate_line(report: FindingReport) -> str:
+    blockers = report.summary.critical + report.summary.high
+    state = "passed" if blockers == 0 else "failed"
+    noun = "critical or high item" if blockers == 1 else "critical or high items"
+    runs = list(report.scannerRuns or [])
+    if runs:
+        ran = sum(1 for run in runs if run.status == "ran")
+        scope = f"{ran}/{len(runs)} scanners, {blockers} {noun}"
+    else:
+        scope = f"{blockers} {noun}"
+    return f"**Deterministic gate:** {state} ({scope})."
+
+
+def checklist_completeness(report: FindingReport) -> int | None:
+    """Share of checklist items answered or out of scope, as a percent."""
+    coverage = report.coverage
+    if coverage is None:
+        return None
+    answered = len(coverage.covered)
+    skipped = len(coverage.na)
+    missed = len(coverage.missed)
+    total = answered + skipped + missed
+    if total == 0:
+        return None
+    return round(100 * (answered + skipped) / total)
+
+
+def _checklist_coverage_line(report: FindingReport) -> str:
+    detail = ""
+    coverage = report.coverage
+    completeness = checklist_completeness(report)
+    if coverage is not None and completeness is not None:
+        answered = len(coverage.covered)
+        skipped = len(coverage.na)
+        missed = len(coverage.missed)
+        total = answered + skipped + missed
+        done = answered + skipped
+        detail = f" {done}/{total} answered or out of scope ({missed} not answered)."
+        percent = completeness
+        meaning = (
+            "This is the share of checklist items answered or out of scope. "
+            "It is not a safety score and it is not a decision to commit or push."
+        )
+    else:
+        percent = report.confidence
+        meaning = GATE_ADEQUACY_ONE_LINER
+    return f"**Checklist coverage:** {percent}%.{detail} {meaning}"
+
+
 def _markdown_heading(
     report: FindingReport,
     *,
@@ -211,18 +265,9 @@ def _markdown_heading(
     duration = format_duration(report.durationSeconds)
     if duration is not None:
         lines.append(f"**Duration:** {duration}")
-    lines.extend(
-        [
-            f"**Gate confidence:** {report.confidence}%",
-            f"**Commit go/no-go:** {commit_go}",
-            f"**Push go/no-go:** {push_go}",
-            "",
-            "> [!NOTE]",
-            "> **Audit confidence & gate interpretation**",
-            f"> {GATE_ADEQUACY_ONE_LINER} "
-            "See RepoLens `docs/faq.md` → *What do report metrics mean?*",
-        ]
-    )
+    lines.append(_deterministic_gate_line(report))
+    lines.append(_checklist_coverage_line(report))
+    del commit_go, push_go
     headline = format_two_lane_headline(report)
     if headline:
         lines.extend(["", f"**Two-Lane:** {headline}", ""])
@@ -252,11 +297,6 @@ def _markdown_verdict(report: FindingReport) -> list[str]:
         "## Gate verdict",
         "",
         *brief_markdown(report),
-        (
-            "- **Release gate:** "
-            f"{review_brief(report).release_gate}. "
-            f"{review_brief(report).release_gate_detail}"
-        ),
     ]
     collapsed = format_collapsed_duplicates(report)
     if collapsed is not None:
@@ -347,17 +387,9 @@ def _markdown_priority_bands(report: FindingReport) -> list[str]:
 
 
 def _markdown_model_notes(report: FindingReport) -> list[str]:
-    """Model writing stays visible and does not change the four counts."""
-    notes = [issue for issue in report.issues if issue.source == "llm"]
-    if not notes:
-        return []
-    return [
-        "## Review notes",
-        "",
-        "Each review note is written once, in Security, Reliability, or Architecture above. "
-        "A review note stays a note until a person checks it.",
-        "",
-    ]
+    """Notes are already written inside the priority bands. No second section."""
+    del report
+    return []
 
 
 def _markdown_scanners(report: FindingReport) -> list[str]:
@@ -441,7 +473,6 @@ def render_markdown(
     lines.extend(_markdown_plan(report))
     lines.extend(_render_durability_gaps_section(report))
     lines.extend(_render_coverage_section(report))
-    lines.extend(_render_theme_breakdown(report))
     lines.extend(_markdown_scores(report))
     lines.extend(_render_audit_ledger(report))
     lines.extend(disclaimer_markdown_lines())

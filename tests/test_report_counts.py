@@ -123,8 +123,7 @@ def test_model_note_is_visible_and_not_counted() -> None:
     p2 = md.split("## P2 —", 1)[1].split("## P3 —", 1)[0]
     assert "def smaller():" in p2
     assert "_No findings in this band._" not in p2
-    assert "## Review notes" in md
-    assert "A review note stays a note until a person checks it." in md
+    assert "## Review notes" not in md
     assert "**Kind:** Review note" in md
     assert "**Kind:** Confirmed" in md
     assert "**Impact:** harder to change" in md
@@ -134,15 +133,16 @@ def test_model_note_is_visible_and_not_counted() -> None:
     assert "| P2 Reliability | 1 | 1 | Fix the confirmed items and read the notes |" in md
     assert "confirmed item ·" not in md
     assert "### Issues identified" not in md
-    assert "### For leadership" not in md
-    assert "### For product" not in md
-    assert "### For architects" not in md
-    assert "### For developers" not in md
-    assert "Same issues by seriousness: 1 High · 1 Medium" in md
-    assert md.count("Same issues by seriousness") == 1
+    assert "### For leadership" in md
+    assert "### For product" in md
+    assert "### For architects" in md
+    assert "### For developers" in md
+    assert "Confirmed: 1 Medium. Review notes: 1 High." in md
+    assert md.count("Confirmed: 1 Medium.") == 1
     assert "Function is overly complex" not in md.split("## P2 —", 1)[0]
-    assert "Yes. 2 issues." in md
-    assert md.index("Yes. 2 issues.") < md.index("### For everyone")
+    verdict = "Gate passed — 0 blockers (1 confirmed item, 1 AI review note)."
+    assert verdict in md
+    assert md.index(verdict) < md.index("### For everyone")
     assert md.index("### For everyone") < md.index("## P2 —")
     from repolens.report_brief import brief_payload
 
@@ -180,9 +180,9 @@ def test_fewer_than_ten_issues_are_named_and_ten_are_counted() -> None:
         push_go="n/a",
     )
     named_opening = named.split("## P2 —", 1)[0]
-    assert "Yes. 9 issues." in named_opening
+    assert "Gate passed — 0 blockers (0 confirmed items, 9 AI review notes)." in named_opening
     assert "| P2 Reliability | 0 | 9 |" in named_opening
-    assert "Same issues by seriousness: 9 Low" in named_opening
+    assert "Review notes: 9 Low." in named_opening
     assert "Listed note 0" not in named_opening
     assert "Listed note 0" in named.split("## P2 —", 1)[1]
 
@@ -190,10 +190,60 @@ def test_fewer_than_ten_issues_are_named_and_ten_are_counted() -> None:
     counted = render_markdown(counted_report, mode="review", commit_go="n/a", push_go="n/a")
     opening = counted.split("## P2 —", 1)[0]
     band = counted.split("## P2 —", 1)[1]
-    assert "Yes. 10 issues." in opening
+    counted_verdict = "Gate passed — 0 blockers (0 confirmed items, 10 AI review notes)."
+    assert counted_verdict in opening
     assert "| P2 Reliability | 0 | 10 |" in opening
-    assert "Same issues by seriousness: 10 Low" in opening
-    assert opening.count("Same issues by seriousness") == 1
-    assert opening.count("Yes. 10 issues.") == 1
+    assert "Review notes: 10 Low." in opening
+    assert opening.count("Review notes: 10 Low.") == 1
+    assert opening.count(counted_verdict) == 1
     assert "Listed note 0" not in opening
     assert "Listed note 0" in band
+
+
+def _between(markdown: str, start: str, end: str) -> str:
+    return markdown.split(start, 1)[1].split(end, 1)[0].strip()
+
+
+def _paragraph(markdown: str, heading: str) -> str:
+    body = markdown.split(heading, 1)[1].lstrip("\n")
+    return body.split("\n\n", 1)[0].strip()
+
+
+def test_opening_states_the_clear_gate_once() -> None:
+    """The clear-gate sentence stays in the leadership reading and nowhere else."""
+    confirmed = Issue(
+        severity=Severity.MEDIUM,
+        priority="P2",
+        category="rel.edge_cases",
+        file="src/app.py",
+        line=4,
+        title="Retry drops the error",
+        explanation="The retry path returns without the error.",
+        recommendedFix="Return the error.",
+        source="scanner",
+    )
+    note = Issue(
+        severity=Severity.LOW,
+        priority="P3",
+        category="arch.kiss",
+        file="src/app.py",
+        line=20,
+        title="Function is hard to follow",
+        explanation="The model asked a person to read this.",
+        recommendedFix="Split the function.",
+        source="llm",
+    )
+    report = FindingReport(confidence=77, summary=Summary(), issues=[confirmed, note])
+    report.summary = report.recount_summary()
+    markdown = render_markdown(report, mode="review", commit_go="n/a", push_go="n/a")
+
+    clear = "Scanners and Fast Brain confirmed no critical or high item."
+    assert markdown.count(clear) == 1
+    assert clear in _between(markdown, "### For leadership", "### For product")
+    assert "- **Release gate:**" not in markdown
+    architects = _paragraph(markdown, "### For architects")
+    developers = _paragraph(markdown, "### For developers")
+    assert architects.count(".") == 1
+    assert "P1, P2, and P3" in architects
+    assert developers.count(".") == 1
+    assert "file" in developers and "review note" in developers

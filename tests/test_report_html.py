@@ -8,7 +8,15 @@ from typer.testing import CliRunner
 
 from repolens.cli import app
 from repolens.executive_summary import render_executive_summary_html
-from repolens.schema import FindingReport, Issue, Severity, Summary
+from repolens.schema import (
+    ChangeSetBlock,
+    FindingReport,
+    GraphBlock,
+    Issue,
+    ProvenanceBlock,
+    Severity,
+    Summary,
+)
 
 runner = CliRunner()
 
@@ -325,6 +333,26 @@ def test_recommended_pane_shows_the_fix_when_the_issue_has_no_code() -> None:
     pane = card.split('class="pane recommended"', 1)[1].split("</section>", 1)[0]
     assert "Split the file into smaller modules." in pane
     assert "no code example" not in pane
+
+
+def test_html_module_dependencies_follow_the_markdown_order() -> None:
+    from repolens.report import render_markdown
+    from repolens.report_html import render_full_report_html
+
+    report = FindingReport(
+        confidence=70,
+        summary=Summary(),
+        changeSet=ChangeSetBlock(base="main", pathCount=1, paths=["src/app.py"]),
+        graph=GraphBlock(status="ok", moduleCount=2, packageCount=1),
+        provenance=ProvenanceBlock(reviewedPath="/work/demo"),
+    )
+    markdown = render_markdown(report, mode="review", commit_go="n/a", push_go="n/a")
+    page = render_full_report_html(report)
+    assert markdown.index("## Change-set scope") < markdown.index("## Module dependencies")
+    assert markdown.index("## Module dependencies") < markdown.index("## Provenance")
+    assert page.index('id="change-set-scope"') < page.index('id="module-dependencies"')
+    assert page.index('id="module-dependencies"') < page.index('id="provenance"')
+    assert page.index('id="automated-scanners"') < page.index('id="module-dependencies"')
 
 
 def test_report_html_cannot_combine_with_evidence_pack(tmp_path: Path) -> None:

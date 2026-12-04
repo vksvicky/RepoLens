@@ -1,12 +1,6 @@
-"""Phase 5.2 — Core + Extended theme registry and report breakdown helpers."""
+"""Checklist id aliases and the map from a finding category to a checklist id."""
 
 from __future__ import annotations
-
-from collections.abc import Iterable, Sequence
-from typing import Literal
-
-from repolens.coverage import CoverageEntry, CoverageMatrix, CoverageResult, load_coverage_matrix
-from repolens.schema import Issue, ThemeEntry
 
 # Deprecated coverage ids → canonical theme ids (temporary alias acceptance).
 COVERAGE_ID_ALIASES: dict[str, str] = {
@@ -109,91 +103,3 @@ def theme_id_for_category(category: str) -> str | None:
         return canon
     return None
 
-
-def _entry_map(matrix: CoverageMatrix | None = None) -> dict[str, CoverageEntry]:
-    matrix = matrix or load_coverage_matrix()
-    return {e.id: e for e in matrix.entries}
-
-
-def _status_for(
-    cov_id: str,
-    coverage: CoverageResult,
-) -> tuple[str, str]:
-    if cov_id in coverage.covered:
-        return "covered", coverage.covered_notes.get(cov_id, "")
-    if cov_id in coverage.na:
-        return "na", coverage.na[cov_id]
-    if cov_id in coverage.missed:
-        return "missed", ""
-    return "missed", ""
-
-
-def _count_findings(theme_id: str, issues: Sequence[Issue]) -> int:
-    count = 0
-    for issue in issues:
-        mapped = theme_id_for_category(issue.category)
-        if mapped == theme_id:
-            count += 1
-            continue
-        # Also count when theme id appears in issue text (LLM categories).
-        hay = f"{issue.category} {issue.title} {issue.explanation}".lower()
-        if theme_id.lower() in hay:
-            count += 1
-    return count
-
-
-def build_theme_breakdown(
-    coverage: CoverageResult,
-    issues: Sequence[Issue],
-    *,
-    mode: str,
-    full_audit: bool,
-    matrix: CoverageMatrix | None = None,
-) -> list[ThemeEntry]:
-    """Build ThemeEntry rows for Core (+ Extended when full-audit).
-
-    Sentinel: Core ``sec.*`` only. Review/architecture: all Core; Extended only
-    when ``full_audit`` is true.
-    """
-    matrix = matrix or load_coverage_matrix()
-    entries = _entry_map(matrix)
-    mode_l = mode.lower()
-    rows: list[ThemeEntry] = []
-
-    def add_ids(ids: Iterable[str], pack: str) -> None:
-        for cov_id in ids:
-            entry = entries.get(cov_id)
-            if entry is None or entry.pack != pack:
-                continue
-            if mode_l == "sentinel" and not cov_id.startswith("sec."):
-                continue
-            status, notes = _status_for(cov_id, coverage)
-            pack_lit: Literal["core", "extended"] = (
-                "core" if pack == "core" else "extended"
-            )
-            status_lit: Literal["covered", "na", "missed"]
-            if status == "covered":
-                status_lit = "covered"
-            elif status == "na":
-                status_lit = "na"
-            else:
-                status_lit = "missed"
-            rows.append(
-                ThemeEntry(
-                    id=cov_id,
-                    pack=pack_lit,
-                    title=entry.title,
-                    status=status_lit,
-                    findingCount=_count_findings(cov_id, issues),
-                    notes=notes,
-                )
-            )
-
-    core_order = [e.id for e in matrix.entries if e.pack == "core"]
-    ext_order = [e.id for e in matrix.entries if e.pack == "extended"]
-
-    add_ids(core_order, "core")
-    if full_audit and mode_l != "sentinel":
-        add_ids(ext_order, "extended")
-
-    return rows

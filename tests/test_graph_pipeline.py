@@ -41,6 +41,19 @@ def test_markdown_renders_import_graph_section() -> None:
         ),
     )
     md = render_markdown(report, mode="sentinel", commit_go="go", push_go="go")
-    assert "## Import graph" in md
+    assert "## Module dependencies" in md
+    assert "## Import graph" not in md
     assert "| Cyclicity | 4 |" in md
-    assert "not an architecture certification" in md
+    assert "| Cycle groups | 1 |" in md
+    assert "modules that import each other" in md
+    quiet = FindingReport(
+        confidence=80,
+        summary=Summary(),
+        graph=GraphBlock(status="ok", cyclicity=0, cycleCount=0, moduleCount=250, packageCount=12),
+    )
+    quiet_md = render_markdown(quiet, mode="sentinel", commit_go="go", push_go="go")
+    assert "## Module dependencies" in quiet_md
+    assert "## Import graph" not in quiet_md
+    assert "| Modules | 250 |" in quiet_md
+    assert "| Cycle groups | 0 |" in quiet_md
+    assert "no cycle groups" in quiet_md

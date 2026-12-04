@@ -111,25 +111,32 @@ def _metrics_provenance_rows(report: FindingReport) -> list[str]:
     return rows
 
 
-def _metrics_band_rows(report: FindingReport) -> list[str]:
+def _why_link(reasons: list[str]) -> str:
+    if not reasons:
+        return ""
+    return " [Why](#why-a-score-is-low)"
+
+
+def _metrics_band_rows(report: FindingReport, reasons: list[str]) -> list[str]:
     rows: list[str] = []
+    why = _why_link(reasons)
     if report.securityAuditConfidence is not None:
         rows.append(
             f"| Security audit confidence | {report.securityAuditConfidence}% | "
-            "Security checklist plus Critical/High security findings. "
-            "[Why](#why-a-score-is-low) |"
+            "Security checklist plus Critical/High security findings."
+            f"{why} |"
         )
     if report.reliabilityAuditConfidence is not None:
         rows.append(
             f"| Reliability audit confidence | {report.reliabilityAuditConfidence}% | "
-            "Reliability checklist plus Critical/High reliability findings. "
-            "[Why](#why-a-score-is-low) |"
+            "Reliability checklist plus Critical/High reliability findings."
+            f"{why} |"
         )
     if report.architectureAuditConfidence is not None:
         rows.append(
             f"| Architecture audit confidence | {report.architectureAuditConfidence}% | "
-            "Architecture checklist plus Critical/High architecture findings. "
-            "[Why](#why-a-score-is-low) |"
+            "Architecture checklist plus Critical/High architecture findings."
+            f"{why} |"
         )
     collapsed = format_collapsed_duplicates(report)
     if collapsed is not None:
@@ -141,7 +148,7 @@ def _metrics_band_rows(report: FindingReport) -> list[str]:
     return rows
 
 
-def _metrics_why_low_section(report: FindingReport) -> list[str]:
+def _metrics_why_low_section(reasons: list[str]) -> list[str]:
     lines = [
         (
             "| Checklist | (below) | [Checklist](#checklist): answered, "
@@ -150,7 +157,7 @@ def _metrics_why_low_section(report: FindingReport) -> list[str]:
         "",
         "### How these % are calculated",
         "",
-        "- **Gate** is the lowest band, then a penalty for missed checklist ids.",
+        "- **Gate** is the lowest band. A missed checklist id lowers that band once.",
         "- **Security, reliability, and architecture** drop when that band has "
         "a missed checklist id or a Critical/High finding.",
         "- Medium and Low findings do not change these percentages.",
@@ -158,9 +165,6 @@ def _metrics_why_low_section(report: FindingReport) -> list[str]:
         "- Full arithmetic: RepoLens `docs/faq.md` → *What do report metrics mean?*",
         "",
     ]
-    from repolens.metrics import low_audit_explanations
-
-    reasons = list(report.scoreNotes) or low_audit_explanations(report)
     if reasons:
         lines.extend(
             [
@@ -188,30 +192,40 @@ def _render_metrics_section(report: FindingReport) -> list[str]:
     has_fast_brain = prov is not None and prov.fastBrainFiles is not None
     if not has_bands and not has_fast_brain:
         return []
+    reasons: list[str] = []
+    if has_bands:
+        from repolens.metrics import low_audit_explanations
+
+        reasons = list(report.scoreNotes) or low_audit_explanations(report)
     lines = [
         "## Metrics",
         "",
         (
-            "**Gate** = adequacy of *this review package* (findings + checklist "
-            "coverage + scanners) for a go/no-go style decision — **not** "
-            "“% secure” or an architecture grade. Band audits score checklist "
-            "honesty per P1/`sec.*`, P2/`rel.*`, P3/`arch.*`. See FAQ: "
-            "*What do report metrics mean?*"
+            "**Gate confidence** is the lowest band score. "
+            "Each band already drops for its own unanswered checklist items "
+            "and for a critical or high finding in that band. "
+            "It is not a safety score and it is not a decision to commit or push. "
+            "Band audits score checklist honesty "
+            "per P1/`sec.*`, P2/`rel.*`, and P3/`arch.*`."
         ),
         "",
         "| Metric | Value | Meaning |",
         "|--------|-------|---------|",
         (
-            f"| Gate confidence | {report.confidence}% | Lowest band, then a penalty "
-            "for each missed checklist id. [Why](#why-a-score-is-low) · "
-            "[Checklist](#checklist) |"
+            f"| Gate confidence | {report.confidence}% | Lowest band. "
+            "A missed checklist id lowers that band once. "
+            + (
+                "[Why](#why-a-score-is-low) · [Checklist](#checklist) |"
+                if reasons
+                else "[Checklist](#checklist) |"
+            )
         ),
     ]
     lines.extend(_metrics_severity_rows(report))
     lines.extend(_metrics_provenance_rows(report))
-    lines.extend(_metrics_band_rows(report))
+    lines.extend(_metrics_band_rows(report, reasons))
     if has_bands:
-        lines.extend(_metrics_why_low_section(report))
+        lines.extend(_metrics_why_low_section(reasons))
     else:
         lines.append("")
     return lines

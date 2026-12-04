@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from pathlib import Path
 
 from repolens.adaptive import (
     recommend_timeout,
@@ -222,6 +223,7 @@ def _apply_git_diff_scope(state: ReviewRun) -> None:
         graph=graph,
     )
     expanded = blast.paths
+    state.git_diff_paths = changed
     state.git_changed_paths = expanded
     state.llm_files = filter_entries_to_changeset(state.llm_files, expanded)
     if blast.note:
@@ -229,6 +231,7 @@ def _apply_git_diff_scope(state: ReviewRun) -> None:
     state.change_set_block = ChangeSetBlock(
         base=resolved_base,
         pathCount=len(expanded),
+        gitPathCount=len(changed),
         paths=cap_changeset_paths(expanded),
         note=_git_diff_note(bool(state.cfg.deep.blast_radius), blast.note),
     )
@@ -448,6 +451,11 @@ def _prepare_llm_prompt(state: ReviewRun) -> None:
     scanner_ctx = format_scanner_evidence_for_prompt(state.scanner_issues)
     if scanner_ctx:
         state.prog.detail(f"attached scanner evidence ({len(state.scanner_issues)} finding(s))")
+    from repolens.feedback_store import maintainer_exclusions
+
+    exclusions = maintainer_exclusions(Path(state.root)) if state.root else ""
+    if exclusions:
+        state.prog.detail("attached maintainer exclusions")
     heur_ctx = ""
     if state.heur_issues:
         lines = [
@@ -463,6 +471,7 @@ def _prepare_llm_prompt(state: ReviewRun) -> None:
         for part in (
             scanner_ctx,
             heur_ctx,
+            exclusions,
             local_ctx,
             _complexity_ai_prefix(state.root, state.complexity_result, state.cfg),
         )

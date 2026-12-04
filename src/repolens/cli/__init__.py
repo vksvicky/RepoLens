@@ -20,6 +20,7 @@ from repolens.cli import commands_hook as commands_hook  # noqa: F401
 from repolens.cli import commands_hotspots as commands_hotspots  # noqa: F401
 from repolens.cli import commands_ignore as commands_ignore  # noqa: F401
 from repolens.cli import commands_journal as commands_journal  # noqa: F401
+from repolens.cli import commands_mcp as commands_mcp  # noqa: F401
 from repolens.cli import commands_modes as commands_modes  # noqa: F401
 from repolens.cli import commands_packs as commands_packs  # noqa: F401
 from repolens.cli import commands_plan as commands_plan  # noqa: F401

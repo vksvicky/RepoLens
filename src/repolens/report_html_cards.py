@@ -269,7 +269,8 @@ def _splice_diagrams(body: str, report: FindingReport) -> str:
 
 
 _H2 = re.compile(r'<h2 id="([^"]*)">')
-_OPEN_SECTIONS = ("import-graph",)
+# Empty on purpose. Lifting a heading would put HTML in a different order from Markdown.
+_OPEN_SECTIONS: tuple[str, ...] = ()
 
 
 def _h2_parts(html: str) -> list[tuple[str | None, str]]:

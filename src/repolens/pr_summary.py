@@ -71,13 +71,21 @@ def _truncate_example(code: str) -> str:
     return f"{kept}\n# … truncated ({len(lines) - _MAX_EXAMPLE_LINES} more line(s))"
 
 
+def _gate_lines(report: FindingReport) -> tuple[str, str]:
+    from repolens.report import _checklist_coverage_line, _deterministic_gate_line
+
+    return _deterministic_gate_line(report), _checklist_coverage_line(report)
+
+
 def render_pr_summary(report: FindingReport) -> str:
     """Markdown suitable for ``$GITHUB_STEP_SUMMARY`` / PR body paste."""
     s = report.summary
+    gate, checklist = _gate_lines(report)
     lines: list[str] = [
         "## RepoLens PR summary",
         "",
-        f"**Gate confidence:** {report.confidence}%",
+        gate,
+        checklist,
         (
             f"**Counts:** Critical {s.critical} · High {s.high} · "
             f"Medium {s.medium} · Low {s.low}"

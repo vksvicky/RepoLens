@@ -106,6 +106,8 @@ def write_trivy_sbom(
         [
             str(binary),
             "fs",
+            "--scanners",
+            "vuln,license",
             "--format",
             "cyclonedx",
             "--quiet",

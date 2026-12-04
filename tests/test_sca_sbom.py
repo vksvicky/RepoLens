@@ -108,7 +108,8 @@ def test_write_trivy_sbom_writes_file(tmp_path: Path) -> None:
     fake_bin.chmod(0o755)
 
     def fake_run(cmd, **kwargs):  # noqa: ANN001
-        # trivy ... -o <path>
+        assert "--scanners" in cmd
+        assert cmd[cmd.index("--scanners") + 1] == "vuln,license"
         dest = Path(cmd[cmd.index("-o") + 1])
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text('{"bomFormat":"CycloneDX","components":[]}\n', encoding="utf-8")

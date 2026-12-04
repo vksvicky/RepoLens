@@ -68,6 +68,7 @@ class ReviewRun:
     fast_files: Any = None
     files: Any = None
     git_changed_paths: Any = None
+    git_diff_paths: Any = None
     git_diff_base_cli: Any = None
     git_diff_requested: Any = None
     graph_block: Any = None

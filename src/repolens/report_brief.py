@@ -75,13 +75,11 @@ def _release_gate(report: FindingReport) -> tuple[str, str]:
     if blocking:
         return (
             "Failed",
-            "The release gate failed. It fails when scanners or Fast Brain "
-            "confirm a critical or high item.",
+            "Scanners or Fast Brain confirmed a critical or high item.",
         )
     return (
-        "Did not fail",
-        "The release gate did not fail. It fails only when scanners or Fast Brain "
-        "confirm a critical or high item.",
+        "Passed",
+        "Scanners and Fast Brain confirmed no critical or high item.",
     )
 
 
@@ -167,25 +165,23 @@ def _for_leadership(
         else:
             bits.append("The model wrote nothing.")
         recorded = " ".join(bits)
+    from repolens.report import checklist_completeness
+
+    completeness = checklist_completeness(report)
+    percent = report.confidence if completeness is None else completeness
     return (
-        f"{recorded} {gate_detail} Review completeness is {report.confidence}%. "
-        "That number describes how complete the review package is."
+        f"{recorded} {gate_detail} Review completeness is {percent}%. "
+        "That number is the share of checklist items answered or out of scope."
     )
 
 
-def _for_architects(report: FindingReport, gate_detail: str) -> str:
+def _for_architects(report: FindingReport) -> str:
     if not report.issues:
         return (
-            "Security, Reliability, and Architecture are the P1, P2, and P3 sections. "
-            "This report does not list items in those sections. "
-            + gate_detail
+            "Security, Reliability, and Architecture are the P1, P2, and P3 sections, "
+            "and this report lists no items in them."
         )
-    return (
-        "Security, Reliability, and Architecture below are the P1, P2, and P3 sections. "
-        "A confirmed item was measured by a scanner or Fast Brain. "
-        "A review note was written by the model and stays a note until a person checks it. "
-        + gate_detail
-    )
+    return "Security, Reliability, and Architecture below are the P1, P2, and P3 sections."
 
 
 def _for_developers(report: FindingReport) -> str:
@@ -193,37 +189,51 @@ def _for_developers(report: FindingReport) -> str:
         return "There are no items to open in this report."
     return (
         "Each item below names the file, the line, how serious it is, whether it is "
-        "confirmed or a review note, and the recommended change. On a review note, "
-        "Critical, High, Medium, and Low are the model's ranking. On a confirmed item, "
-        "those words are what a scanner or Fast Brain measured."
+        "confirmed or a review note, and the recommended change."
     )
 
 
 def issue_answer(report: FindingReport) -> str:
-    """Yes or no, with the count. The area table is the breakdown."""
+    """The gate result, then confirmed items and model notes as separate counts."""
     count = len(report.issues)
     if count == 0 and not _confirmed_unlisted(report):
         return "No."
+    blockers = report.summary.critical + report.summary.high
+    if blockers:
+        word = "blocker" if blockers == 1 else "blockers"
+        gate = f"Gate failed — {blockers} {word}"
+    else:
+        gate = "Gate passed — 0 blockers"
     if count == 0:
-        return "Yes. The confirmed items are counted and not listed one by one."
-    return f"Yes. {_count_phrase(count, 'issue', 'issues')}."
+        return f"{gate}. The confirmed items are counted and not listed one by one."
+    confirmed = sum(1 for issue in report.issues if issue.source != "llm")
+    notes = count - confirmed
+    confirmed_text = _count_phrase(confirmed, "confirmed item", "confirmed items")
+    notes_text = _count_phrase(notes, "AI review note", "AI review notes")
+    return f"{gate} ({confirmed_text}, {notes_text})."
 
 
-def _severity_tally(report: FindingReport) -> str:
+def _severity_tally(issues: list) -> str:
     parts: list[str] = []
     for name in _SEVERITY_ORDER:
-        count = sum(issue.severity.value == name for issue in report.issues)
+        count = sum(issue.severity.value == name for issue in issues)
         if count:
             parts.append(f"{count} {name.title()}")
     return " · ".join(parts)
 
 
 def seriousness_line(report: FindingReport) -> str:
-    """The same issues, counted by seriousness. Empty when there are none."""
-    tally = _severity_tally(report)
-    if not tally:
-        return ""
-    return f"Same issues by seriousness: {tally}"
+    """Confirmed items and review notes, each counted by seriousness."""
+    confirmed = [issue for issue in report.issues if issue.source != "llm"]
+    notes = [issue for issue in report.issues if issue.source == "llm"]
+    parts: list[str] = []
+    confirmed_tally = _severity_tally(confirmed)
+    notes_tally = _severity_tally(notes)
+    if confirmed_tally:
+        parts.append(f"Confirmed: {confirmed_tally}.")
+    if notes_tally:
+        parts.append(f"Review notes: {notes_tally}.")
+    return " ".join(parts)
 
 
 def review_brief(report: FindingReport) -> ReviewBrief:
@@ -234,7 +244,7 @@ def review_brief(report: FindingReport) -> ReviewBrief:
         for_everyone=_for_everyone(report, rows, gate),
         for_leadership=_for_leadership(report, rows, gate_detail),
         for_product=rows,
-        for_architects=_for_architects(report, gate_detail),
+        for_architects=_for_architects(report),
         for_developers=_for_developers(report),
         release_gate=gate,
         release_gate_detail=gate_detail,
@@ -273,7 +283,21 @@ def brief_markdown(report: FindingReport) -> list[str]:
         "",
         f"**{brief.for_everyone}**",
         "",
+        "### For leadership",
+        "",
+        brief.for_leadership,
+        "",
+        "### For product",
+        "",
         *_product_markdown(brief),
+        "### For architects",
+        "",
+        brief.for_architects,
+        "",
+        "### For developers",
+        "",
+        brief.for_developers,
+        "",
     ]
     seriousness = seriousness_line(report)
     if seriousness:
@@ -299,4 +323,6 @@ def brief_payload(report: FindingReport) -> dict[str, object]:
         "forArchitects": brief.for_architects,
         "forDevelopers": brief.for_developers,
         "releaseGate": brief.release_gate,
+        "confirmedCount": sum(1 for issue in report.issues if issue.source != "llm"),
+        "reviewNoteCount": sum(1 for issue in report.issues if issue.source == "llm"),
     }

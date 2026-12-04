@@ -37,6 +37,8 @@ def test_list_git_changed_paths_union_and_normalise() -> None:
             out.stdout = "src/b.py\n"
         elif argv == ["git", "diff", "--name-only"]:
             out.stdout = "src/c.py\n"
+        elif argv == ["git", "ls-files", "--others", "--exclude-standard"]:
+            out.stdout = "src/new.py\n"
         else:
             out.stdout = ""
         return out
@@ -46,7 +48,7 @@ def test_list_git_changed_paths_union_and_normalise() -> None:
             paths = list_git_changed_paths(
                 Path("/repo"), base="main", include_dirty=True
             )
-    assert paths == ["src/a.py", "src/b.py", "src/c.py"]
+    assert paths == ["src/a.py", "src/b.py", "src/c.py", "src/new.py"]
 
 
 def test_list_git_changed_paths_rejects_unsafe_base() -> None:

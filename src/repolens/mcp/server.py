@@ -155,6 +155,18 @@ def tool_get_legal_imports(root: Path, *, module: str) -> dict[str, Any]:
     }
 
 
+def tool_what_breaks(root: Path, *, paths: list[str]) -> dict[str, Any]:
+    """Callers, companions, and tests for the changed files. No model."""
+    from repolens.what_breaks import what_breaks
+
+    graph = None
+    try:
+        graph = _load_graph(root)
+    except RuntimeError:
+        graph = None
+    return what_breaks(root, list(paths), graph=graph, commits=()).as_dict()
+
+
 def build_mcp_server(root: Path) -> Any:
     """Construct an MCP Server instance (requires optional ``mcp`` package)."""
     try:
@@ -202,6 +214,12 @@ def build_mcp_server(root: Path) -> Any:
     def legal_imports(module: str) -> str:
         """G4: list allowed boundary names / module hints from architecture DSL ∩ graph."""
         return json.dumps(tool_get_legal_imports(root, module=module), indent=2)
+
+    @mcp.tool(name="repolens_what_breaks")
+    def what_breaks_for(paths: str) -> str:
+        """Callers, companions, and tests for comma-separated changed files. No model."""
+        changed = [part.strip() for part in paths.split(",") if part.strip()]
+        return json.dumps(tool_what_breaks(root, paths=changed), indent=2)
 
     return mcp
 

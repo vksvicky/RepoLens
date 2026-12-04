@@ -1,7 +1,6 @@
 # tests/test_coverage_seeding.py
 from repolens.coverage import evaluate_coverage
 from repolens.schema import Issue, Severity
-from repolens.themes import build_theme_breakdown
 
 
 def test_seeded_na_clears_missed_without_llm_gaps():
@@ -120,8 +119,8 @@ def test_seeded_covered_beats_seeded_na_same_id():
     assert result.covered_notes["arch.testing"].startswith("Audited:")
 
 
-def test_theme_breakdown_notes_from_seeds():
-    """Seed strings must appear in Theme Breakdown Notes (Markdown ledger)."""
+def test_seed_notes_stay_on_the_coverage_result():
+    """A seeded answer is the checklist fact. It is not copied onto a second list."""
     cov = evaluate_coverage(
         ["sec.injection", "sec.xss_csrf"],
         [],
@@ -131,9 +130,6 @@ def test_theme_breakdown_notes_from_seeds():
             "sec.injection": "Audited: no SQL or shell=True sinks in reviewed pack"
         },
     )
-    themes = build_theme_breakdown(cov, [], mode="review", full_audit=False)
-    by_id = {t.id: t for t in themes}
-    assert by_id["sec.injection"].status == "covered"
-    assert by_id["sec.injection"].notes.startswith("Audited:")
-    assert by_id["sec.xss_csrf"].status == "na"
-    assert "desktop" in by_id["sec.xss_csrf"].notes.lower()
+    assert "sec.injection" in cov.covered
+    assert cov.covered_notes["sec.injection"].startswith("Audited:")
+    assert cov.na["sec.xss_csrf"].lower().find("desktop") >= 0

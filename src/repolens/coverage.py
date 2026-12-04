@@ -13,6 +13,65 @@ from typing import Any
 
 from repolens.schema import Issue
 
+# A missed marker whose id is no longer in coverage.missed (answered or N/A).
+_STALE_MISSED_RE = re.compile(
+    r"^(?:coverage:\s*)?((?:sec|rel|arch)\.[a-z0-9_]+)\s*:\s*missed\b",
+    re.IGNORECASE,
+)
+_CHECKLIST_ID_RE = re.compile(r"(?:sec|rel|arch)\.[a-z0-9_]+", re.IGNORECASE)
+_BARE_CHECKLIST_ID_RE = re.compile(
+    r"^(?:coverage:)?(?:sec|rel|arch)\.[a-z0-9_]+$",
+    re.IGNORECASE,
+)
+_GENERIC_MISSED = "neither issue nor N/A"
+
+
+def drop_closed_checklist_gaps(gaps: list[str], *, missed: set[str]) -> list[str]:
+    """Drop a closed checklist line, and keep one line per question still open.
+
+    N/A answers stay in the list for evaluation. A line with no checklist id stays.
+    Two lines for the same unanswered id collapse to the one that carries a reason.
+    """
+    open_ids = {cid.lower() for cid in missed}
+    kept: list[str] = []
+    for gap in gaps:
+        match = _STALE_MISSED_RE.match(gap.strip())
+        if match and match.group(1).lower() not in open_ids:
+            continue
+        kept.append(gap)
+    return _one_line_per_open_id(kept, open_ids)
+
+
+def _detail_rank(gap: str) -> tuple[int, int]:
+    text = gap.strip()
+    if _BARE_CHECKLIST_ID_RE.fullmatch(text):
+        return (0, len(text))
+    if _GENERIC_MISSED in text:
+        return (1, len(text))
+    return (2, len(text))
+
+
+def _one_line_per_open_id(gaps: list[str], open_ids: set[str]) -> list[str]:
+    chosen: dict[str, tuple[tuple[int, int], str]] = {}
+    first_at: dict[str, int] = {}
+    other: list[tuple[int, str]] = []
+    for index, gap in enumerate(gaps):
+        ids = {match.group(0).lower() for match in _CHECKLIST_ID_RE.finditer(gap)}
+        owned = ids & open_ids
+        if len(ids) == 1 and len(owned) == 1:
+            cid = next(iter(owned))
+            rank = _detail_rank(gap)
+            previous = chosen.get(cid)
+            if previous is None or rank > previous[0]:
+                chosen[cid] = (rank, gap)
+            first_at.setdefault(cid, index)
+            continue
+        other.append((index, gap))
+    merged = other + [(first_at[cid], chosen[cid][1]) for cid in chosen]
+    merged.sort(key=lambda item: item[0])
+    return [gap for _index, gap in merged]
+
+
 _COVERAGE_NA_RE = re.compile(
     r"^coverage:(?P<id>[^\s:]+)\s*:\s*N/A\s*[—\-]\s*(?P<reason>.+)$",
     re.IGNORECASE,
@@ -71,6 +130,18 @@ _SOFT_LAZY_NA_PHRASES = (
     "partially addressed",
 )
 
+# A defect claim is not an out-of-scope answer. It stays invalid even when
+# the sentence also names a surface, unless a concrete out-of-scope marker
+# says the surface is absent.
+_DEFECT_NA_PHRASES = (
+    "does not include",
+    "does not have",
+    "lacks ",
+    "lack of",
+    "not designed for",
+    "no comprehensive",
+)
+
 # Signals that a reason is a concrete out-of-scope justification (valid N/A).
 _CONCRETE_NA_MARKERS = (
     "no http",
@@ -102,11 +173,115 @@ def is_lazy_na_reason(reason: str) -> bool:
     if any(phrase in text for phrase in _ALWAYS_LAZY_NA_PHRASES):
         return True
 
+    if any(phrase in text for phrase in _DEFECT_NA_PHRASES):
+        has_concrete = any(marker in text for marker in _CONCRETE_NA_MARKERS)
+        return not has_concrete
+
     if any(phrase in text for phrase in _SOFT_LAZY_NA_PHRASES):
         has_concrete = any(marker in text for marker in _CONCRETE_NA_MARKERS)
         return not has_concrete
 
     return False
+
+
+def _listed(coverage: CoverageResult, cid: str) -> bool:
+    return (
+        cid in coverage.covered
+        or cid in coverage.na
+        or cid in coverage.missed
+        or cid in coverage.invalid_na
+    )
+
+
+def _move_to_covered(coverage: CoverageResult, cid: str, note: str) -> None:
+    if cid in coverage.covered or not _listed(coverage, cid):
+        return
+    coverage.na.pop(cid, None)
+    coverage.invalid_na.pop(cid, None)
+    if cid in coverage.missed:
+        coverage.missed.remove(cid)
+    coverage.covered.append(cid)
+    coverage.covered_notes[cid] = note
+
+
+def _move_to_na(coverage: CoverageResult, cid: str, reason: str) -> None:
+    if cid in coverage.covered or not _listed(coverage, cid):
+        return
+    coverage.invalid_na.pop(cid, None)
+    if cid in coverage.missed:
+        coverage.missed.remove(cid)
+    coverage.na[cid] = reason
+
+
+def answer_measured_checklist(
+    coverage: CoverageResult,
+    scanner_runs: object,
+    *,
+    scores_present: bool,
+) -> None:
+    """Answer checklist rows the run already measured.
+
+    OSV or Trivy answers the supply-chain question. A review that does not
+    emit 1–10 scores closes that question as out of scope instead of leaving
+    it unanswered.
+    """
+    ran: set[str] = set()
+    for run in scanner_runs or []:
+        if getattr(run, "status", "") != "ran":
+            continue
+        ran.add(str(getattr(run, "tool", "")).lower())
+    tools = [label for label in ("OSV", "Trivy") if label.lower() in ran]
+    if tools:
+        named = " and ".join(tools)
+        _move_to_covered(
+            coverage,
+            "sec.deps_supply_chain",
+            f"{named} ran. The supply-chain section records that result.",
+        )
+    if not scores_present:
+        _move_to_na(
+            coverage,
+            "arch.scores",
+            "This review does not emit 1–10 scores. "
+            "The gate and the three band scores are the review numbers.",
+        )
+    reopen_pack_scoped_ops(coverage)
+
+
+# A small diff pack is not evidence that the running system has no recovery,
+# locking, or logging. Those answers stay unfinished instead of "does not apply".
+_OPS_CHECKLIST = ("rel.concurrency", "rel.error_recovery", "arch.observability")
+_PACK_SCOPE = (
+    "the pack",
+    "this pack",
+    "in pack",
+    "reviewed file",
+    "reviewed files",
+    "provided file",
+    "provided files",
+    "this diff",
+    "the diff",
+    "change-set",
+    "changeset",
+    "change set",
+    "not reviewed",
+)
+
+
+def reopen_pack_scoped_ops(coverage: CoverageResult) -> None:
+    """A pack-sized excuse does not close an operations checklist item."""
+    for cid in _OPS_CHECKLIST:
+        reason = coverage.na.get(cid)
+        if not reason:
+            continue
+        text = reason.lower()
+        pack_scoped = any(phrase in text for phrase in _PACK_SCOPE)
+        if not pack_scoped and not is_lazy_na_reason(reason):
+            continue
+        coverage.na.pop(cid, None)
+        coverage.invalid_na[cid] = reason
+        if cid not in coverage.missed:
+            coverage.missed.append(cid)
 
 
 def _defaults_coverage_path() -> Path:

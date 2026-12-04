@@ -15,6 +15,7 @@ from repolens.mcp.server import (
     tool_check_dependency,
     tool_get_legal_imports,
     tool_query_dependencies,
+    tool_what_breaks,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -48,6 +49,13 @@ def test_mcp_tool_check_dependency() -> None:
     )
     assert payload["wouldCreateOrEnlargeCycle"] is True
     assert payload["ok"] is False
+
+
+def test_mcp_tool_what_breaks_reuses_the_graph() -> None:
+    payload = tool_what_breaks(CYCLE_PKG, paths=["packcycle/a.py"])
+    callers = {row["path"] for row in payload["callers"]}
+    assert "packcycle/b.py" in callers
+    assert payload["changeSet"] == ["packcycle/a.py"]
 
 
 def test_mcp_tool_query_dependencies() -> None:

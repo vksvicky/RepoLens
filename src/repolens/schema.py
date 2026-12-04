@@ -43,6 +43,8 @@ class Issue(BaseModel):
     source: IssueSource | None = None
     # Set only for a --git-diff review. None means the tag is omitted.
     introducedInDiff: bool | None = None
+    # Same fact as introducedInDiff, stored as a word the JSON reader can see.
+    diffStatus: Literal["new", "baseline"] | None = None
     # Phase 6.4: Verification & Anchor for SARIF (optional).
     anchorQuote: str | None = None
     anchorContext: str | None = None
@@ -71,10 +73,14 @@ class Issue(BaseModel):
 
 
 class Summary(BaseModel):
+    """Severity counts are confirmed items only. Review notes are a separate count."""
+
     critical: int = Field(ge=0, default=0)
     high: int = Field(ge=0, default=0)
     medium: int = Field(ge=0, default=0)
     low: int = Field(ge=0, default=0)
+    confirmed: int = Field(ge=0, default=0)
+    reviewNotes: int = Field(ge=0, default=0)
 
 
 class ArchitectureScores(BaseModel):
@@ -103,18 +109,8 @@ class CoverageBlock(BaseModel):
     missed: list[str] = Field(default_factory=list)
     # One plain sentence per missed id. Same text as the Markdown coverage section.
     missedNotes: dict[str, str] = Field(default_factory=dict)
-
-
-class ThemeEntry(BaseModel):
-    """One Core/Extended theme row for report Theme breakdown (Phase 5.2)."""
-
-    id: str
-    pack: Literal["core", "extended"]
-    title: str
-    status: Literal["covered", "na", "missed"]
-    findingCount: int = Field(ge=0, default=0)
-    notes: str = ""
-    issueRefs: list[str] = Field(default_factory=list)
+    # Fact that answered a checklist id when no finding covers it.
+    coveredNotes: dict[str, str] = Field(default_factory=dict)
 
 
 class SupplyChainBlock(BaseModel):
@@ -170,6 +166,7 @@ class TestingInventoryBlock(BaseModel):
     testCaseCount: int = Field(ge=0, default=0)
     productionFunctionCount: int = Field(ge=0, default=0)
     testsPerProductionFunction: float = Field(ge=0, default=0.0)
+    lineCoveragePercent: float | None = Field(default=None, ge=0, le=100)
     notes: list[str] = Field(default_factory=list)
 
 
@@ -251,6 +248,7 @@ class ChangeSetBlock(BaseModel):
 
     base: str | None = None
     pathCount: int = 0
+    gitPathCount: int | None = Field(default=None, ge=0)
     paths: list[str] = Field(default_factory=list)
     note: str = (
         "Slow Brain restricted to git change-set; scanners and Fast Brain remain whole-tree"
@@ -267,7 +265,6 @@ class FindingReport(BaseModel):
     scores: ArchitectureScores | None = None
     scannerRuns: list[ScannerRun] = Field(default_factory=list)
     coverage: CoverageBlock | None = None
-    themes: list[ThemeEntry] | None = None
     supplyChain: SupplyChainBlock | None = None
     graph: GraphBlock | None = None
     # Import-graph facts (outline, package rollup, communities). Not a finding.
@@ -315,9 +312,11 @@ class FindingReport(BaseModel):
 
     def recount_summary(self) -> Summary:
         counts = Summary()
+        notes = 0
         for issue in self.issues:
-            # Model prose does not change the four counts. Scanners and Fast Brain do.
+            # Model prose does not change the four severity counts. Scanners and Fast Brain do.
             if issue.source == "llm":
+                notes += 1
                 continue
             if issue.severity == Severity.CRITICAL:
                 counts.critical += 1
@@ -327,4 +326,6 @@ class FindingReport(BaseModel):
                 counts.medium += 1
             else:
                 counts.low += 1
+        counts.confirmed = counts.critical + counts.high + counts.medium + counts.low
+        counts.reviewNotes = notes
         return counts

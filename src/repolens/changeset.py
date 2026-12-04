@@ -23,7 +23,7 @@ def list_git_changed_paths(
     """Return normalised repo-relative paths changed vs *base* (and dirty tree).
 
     When *base* is set, uses ``git diff --name-only {base}...HEAD``.
-    When *include_dirty*, also unions staged and unstaged worktree paths.
+    When *include_dirty*, also unions staged, unstaged, and untracked paths.
     """
     if not git_available(root):
         return []
@@ -60,6 +60,7 @@ def _add_dirty_paths(root: Path, add_from_stdout) -> None:
     for argv in (
         ["git", "diff", "--name-only", "--cached"],
         ["git", "diff", "--name-only"],
+        ["git", "ls-files", "--others", "--exclude-standard"],
     ):
         completed = subprocess.run(
             argv,
@@ -90,8 +91,22 @@ def cap_changeset_paths(paths: Sequence[str], *, limit: int = CHANGESET_PATH_LIS
 def tag_findings_for_changeset(issues: list[Issue], changed_paths: Iterable[str]) -> None:
     """Mark each finding as touched by the diff or already in the tree.
 
-    File-level only. A review that never calls this leaves ``introducedInDiff`` unset.
+    File-level only. A review that never calls this leaves both fields unset.
+    ``diffStatus`` is ``new`` or ``baseline``, the same fact as ``introducedInDiff``.
     """
     changed = {path.removeprefix("./").replace("\\", "/") for path in changed_paths}
     for issue in issues:
-        issue.introducedInDiff = issue.file.removeprefix("./").replace("\\", "/") in changed
+        present = issue.file.removeprefix("./").replace("\\", "/") in changed
+        issue.introducedInDiff = present
+        issue.diffStatus = "new" if present else "baseline"
+
+
+def sync_diff_status(issues: Iterable[Issue]) -> None:
+    """Fill ``diffStatus`` from ``introducedInDiff`` when only the bool was stored."""
+    for issue in issues:
+        if issue.diffStatus in {"new", "baseline"}:
+            continue
+        if issue.introducedInDiff is True:
+            issue.diffStatus = "new"
+        elif issue.introducedInDiff is False:
+            issue.diffStatus = "baseline"

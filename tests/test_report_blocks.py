@@ -164,7 +164,7 @@ def test_deterministic_gate_unaffected_by_incomplete_ai() -> None:
 
 def test_cli_summary_prints_the_verdict_once() -> None:
     out = _cli(_report())
-    assert out.count("Release gate did not fail.") == 1
+    assert out.count("Release gate passed.") == 1
     assert "Review completeness 80%." in out
     assert "AI DEEP AUDIT" not in out
     assert "Scanner gate" not in out

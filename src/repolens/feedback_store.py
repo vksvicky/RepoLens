@@ -15,6 +15,11 @@ from repolens.triage import infer_issue_source
 
 FEEDBACK_REL = Path(".repolens") / "feedback.jsonl"
 _CALIB_TAG = "feedback_false_positive"
+_EXCLUSION_CAP = 12
+_EXCLUSION_CHARS = 1500
+_NOTE_CHARS = 240
+_TITLE_CHARS = 80
+_DOWN_REASONS = frozenset({"false_positive", "wont_fix", "accepted_risk", "other"})
 _CATEGORY_THRESHOLD = 2
 _TITLE_CLUSTER_THRESHOLD = 2
 _PATH_PATTERN_THRESHOLD = 1  # one explicit/derived path pattern is enough
@@ -245,6 +250,48 @@ def apply_feedback_calibrations(
         )
         for issue in issues
     ]
+
+
+def maintainer_exclusions(root: Path) -> str:
+    """Newest feedback-down notes for the Slow Brain. At most 12 lines and 1,500 characters."""
+    rows = _exclusion_rows(root)
+    if not rows:
+        return ""
+    block = "\n".join(
+        [
+            "### Maintainer exclusions",
+            "A person already reviewed these. Do not raise the same point again.",
+        ]
+    )
+    for row in rows:
+        candidate = f"{block}\n{row}"
+        if len(candidate) > _EXCLUSION_CHARS:
+            break
+        block = candidate
+    return block
+
+
+def _exclusion_rows(root: Path) -> list[str]:
+    rows: list[str] = []
+    for event in reversed(load_feedback_events(root)):
+        reason = str(event.get("reason") or "").strip()
+        note = _clip(str(event.get("note") or ""), _NOTE_CHARS)
+        if reason not in _DOWN_REASONS or not note:
+            continue
+        file_name = str(event.get("file") or "").strip() or "unspecified file"
+        title = _clip(str(event.get("title") or ""), _TITLE_CHARS)
+        label = f"{file_name} ({title})" if title else file_name
+        rows.append(f"- {label}: {note}")
+        if len(rows) >= _EXCLUSION_CAP:
+            break
+    return rows
+
+
+def _clip(text: str, limit: int) -> str:
+    compact = " ".join(text.split())
+    if len(compact) <= limit:
+        return compact
+    return compact[: limit - 1].rstrip() + "…"
 
 
 def lookup_issue_meta(root: Path, stable_id: str) -> dict[str, str]:

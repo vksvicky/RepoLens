@@ -56,6 +56,18 @@ def test_inventory_counts_test_functions_not_just_files(tmp_path: Path) -> None:
     assert abs(result.block.testsPerProductionFunction - 1.5) < 0.01
 
 
+def test_inventory_reads_line_coverage_when_a_report_exists(tmp_path: Path) -> None:
+    entry = _entry(tmp_path, "src/app.py", "def a():\n    return 1\n")
+    coverage = tmp_path / "coverage"
+    coverage.mkdir()
+    (coverage / "coverage.xml").write_text(
+        '<coverage line-rate="0.825" branch-rate="0.5"></coverage>\n',
+        encoding="utf-8",
+    )
+    result = run_testing_inventory(tmp_path, [entry])
+    assert result.block.lineCoveragePercent == 82.5
+
+
 def test_inventory_disabled(tmp_path: Path) -> None:
     e = _entry(tmp_path, "tests/test_x.py", "def test_x():\n    pass\n")
     result = run_testing_inventory(tmp_path, [e], enabled=False)
