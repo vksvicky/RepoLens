@@ -1,12 +1,14 @@
 # RepoLens
 
+<p align="center"><img src="https://raw.githubusercontent.com/vksvicky/RepoLens/v1.3.0/docs/assets/repolens-official.svg" alt="RepoLens" width="128"></p>
+
 **See into any repository—security, reliability, and architecture—before you ship.**
 
 RepoLens is an open-source CLI for a structured review of a project on your machine, or cloned from GitHub, Bitbucket, Hugging Face, or any Git URL. It runs **P1 → P2 → P3** (security, then bugs and reliability, then architecture) and writes a Markdown report. Critical and High findings include impact, a fix, and a code example.
 
 It is a local CLI. There is no hosted dashboard. Scanners, tests, and your existing CI stay in place. RepoLens adds one portable report you can run anywhere.
 
-> **`repolens-audit==1.2.0`** · CLI: `repolens` · Python 3.11+  
+> **`repolens-audit==1.3.0`** · CLI: `repolens` · Python 3.11+  
 > This release keeps the `repolens` command, exit codes 0–4, report schema 1.0, and the five scanners until 2.0.0.  
 > [Sample report](https://github.com/vksvicky/RepoLens/blob/main/reports/samples/sample_audit_report.md) · [PDF](https://github.com/vksvicky/RepoLens/blob/main/reports/samples/sample_audit_report.pdf) · [Phase tracker](https://github.com/vksvicky/RepoLens/blob/main/docs/phases.md)
 
@@ -31,7 +33,7 @@ Which flags turn a lane on: [command-atlas.md](https://github.com/vksvicky/RepoL
 ## Install and run
 
 ```bash
-pip install "repolens-audit[scanners]==1.2.0"
+pip install "repolens-audit[scanners]==1.3.0"
 repolens which pr
 repolens review --preset pr --path .
 ```
@@ -88,7 +90,7 @@ The report lands at `reports/gate_review_report_{mode}_YYYY-MM-DD_HHMM.md`.
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: vksvicky/RepoLens@v1.2.0
+- uses: vksvicky/RepoLens@v1.3.0
   with:
     path: .
     run: auto

@@ -60,7 +60,7 @@ repolens review --hf spaces/[org]/[name] --ref main --dry-run
 
 ```bash
 repolens review --git-url https://github.com/[owner]/[repo].git --ref main --dry-run
-repolens review --git-url https://gitlab.com/[owner]/[repo].git --ref v1.2.0
+repolens review --git-url https://gitlab.com/[owner]/[repo].git --ref v1.3.0
 repolens review --git-url https://bitbucket.org/[workspace]/[repo].git --ref main
 repolens review --git-url git@github.com:[owner]/[repo].git
 

@@ -6,8 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-07
+
+Published as `repolens-audit==1.3.0` when the `v1.3.0` tag is pushed. PyPI Trusted Publishing and GHCR both run on that tag. Do not move tags `v1.2.0`, `v1.1.1`, `v1.1.0`, or `v1.0.0`. `schemaVersion` stays `1.0`.
+
 ### Added
 
+- The README and the PyPI page show the RepoLens icon.
 - An imported SARIF result keeps the first code path on the issue (`codeFlow`). A step outside the repository is dropped. At most 12 steps are stored, and a longer path keeps the first and last step with a note for the ones cut. Markdown numbers the steps. The HTML page draws them as a trace on that issue. `schemaVersion` stays `1.0`. The scanner catalog is unchanged.
 - Fast Brain checks agent rule files for hidden Unicode, a download piped into a shell, and an instruction that sends `~/.ssh` or `~/.env`. It checks `.mcp.json` and `mcp.json` for a hardcoded secret or an `http://` server. Loopback URLs and ordinary rule prose stay quiet.
 - `repolens mcp config` prints the RepoLens MCP server entry. It writes `.cursor/mcp.json` or `.mcp.json` only when `--write` is `cursor`, `claude`, or `both`. The MCP server also exposes `repolens_what_breaks`.
@@ -52,6 +57,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Install lines, the Action pin, and the container examples name `1.3.0`.
 - The PyPI page, the plain-language guide, and the command atlas name Fast Brain, Slow Brain, and the scanners, and say what each one checks. Slow Brain time is the model reading each new prompt and then writing the answer.
 - The model a reader should run is chosen after the local-versus-BYOK benchmark. The recommendation is written in the repo once those rows exist. Until then the FAQ and the setup guide say what fits a machine and where the code is allowed to go, and they do not name a winner.
 
