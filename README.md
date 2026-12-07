@@ -73,6 +73,7 @@ From a clone, for contributors: `pip install -e ".[dev]"`. Optional extras (`sca
 | `repolens breaks` | Callers, missing companions, and importing tests for a git change |
 | `repolens graph map` | Dependency outline, package rollup, and communities. A review does not write that map |
 | `repolens badge` | Write the offline `RepoLens \| audited` pill. No network |
+| `repolens tui` | Browse P1, P2, and P3 in the terminal. Opening it does not change exit code 1 |
 
 What is checked, and how to turn a rule off: [rules.md](https://github.com/vksvicky/RepoLens/blob/main/docs/rules.md).
 

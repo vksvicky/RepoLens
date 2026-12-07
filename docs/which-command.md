@@ -418,6 +418,7 @@ Every example is this repository, run from the RepoLens folder. A command you ca
 | --- | --- | --- |
 | `repolens review --dry-run` | **Now.** File count only. No scanners, no model, no findings. | `repolens review --path . --out reports/selfdog-deep --dry-run` |
 | `repolens badge` | **Now.** Writes the packaged 130×20 `RepoLens \| audited` pill. No network. | `repolens badge --out repolens-badge.svg` |
+| `repolens tui` | **Now.** Lists P1, then P2, then P3. `o` opens the file and line. `s` appends `.repolens-ignore`. Exit 0. On Windows, exit 2. | `repolens tui "$TARGET/reports/gate_review_report_review.json" --path "$TARGET"` |
 
 ### Security-focused or architecture-focused model runs
 

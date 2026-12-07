@@ -128,3 +128,4 @@ Durable record of dual-review gate confidence over time.
 | 2026-12-07 | dogfood-limits→commit | 91% | 0/0/0/0 | Butterfly resolver and graph phase stay under cyclo 20, the 500-line cap, and the swallowed-exception rule. schemaVersion stays 1.0. Branch 2.0. Not pushed | chat |
 | 2026-12-07 | fast-brain-patch→commit | 90% | 0/0/0/0 | fix --patch diffs http, weak TLS, and a named gitignore gap without writing the file. Other empty examples stay refused. schemaVersion stays 1.0. Branch 2.0. Not pushed | chat |
 | 2026-12-07 | due-diligence→commit | 90% | 0/0/0/0 | --due-diligence adds four lists from existing findings. A missing list is named. No invented CVE or license. schemaVersion stays 1.0. Branch 2.0. Not pushed | chat |
+| 2026-12-07 | tui→commit | 89% | 0/0/0/0 | Stdlib curses lists P1, P2, and P3. Open records file and line. Suppress appends .repolens-ignore. Exit 0. Windows exits 2. schemaVersion stays 1.0. Branch 2.0. Not pushed | chat |

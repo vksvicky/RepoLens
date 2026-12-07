@@ -86,6 +86,7 @@ TARGET sets the tree under review. The report still lands in reports/selfdog-dee
 The repository map is repolens graph map. A review does not write that map.
 repolens badge writes the packaged pill. It does not use the network.
 repolens export --due-diligence adds secret, CVE, IaC, and cycle lists. A missing list is named.
+repolens tui lists P1, P2, and P3. Opening it does not change exit code 1. On Windows it exits 2.
 EOF
 }
 

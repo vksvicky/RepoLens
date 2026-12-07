@@ -344,6 +344,7 @@ No LLM. `--dry-run` stays inventory-only.
 | `repolens graph breakup --omit-edge A:B` | Cyclicity if that import were gone (preview only) | **0** · **2** bad token · **3** |
 | `repolens graph map --path .` | Dependency outline, package rollup, and communities. A review does not write that map | **0** · **3** graph not OK |
 | `repolens badge --out repolens-badge.svg` | Writes the packaged 130×20 pill. No network | **0** · **2** if the packaged SVG is unsafe |
+| `repolens tui REPORT.json` | Lists P1, P2, and P3. `o` opens the line. `s` appends `.repolens-ignore`. Does not change exit code 1 | **0** · **2** on Windows or a non-JSON report |
 | `repolens duplicates --path . --format json` | Near-clone spans | **0** |
 | `repolens ignore add --path . --id ID` | Append `.repolens-ignore` | **0** · **2** usage |
 | `repolens hotspots --path . --since 6.months` | Git churn table (path, commits, added, deleted) | **0** · **2** bad `--since` · **3** not git |

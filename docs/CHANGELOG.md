@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `repolens badge` writes the packaged 130×20 `RepoLens | audited` pill. It does not fetch a file and the SVG has no script and no external link. `uvx --from repolens-audit repolens` runs the command from the distribution name `repolens-audit`. The Marketplace listing steps for the existing `action.yml` are recorded in `docs/publishing.md`. This checkout does not publish the listing.
 - `repolens fix --patch` writes a unified diff for a Fast Brain `http://` URL, a weak TLS token, or a missing gitignore name when the finding has no `# Before` / `# After` example. The file on disk stays unchanged. Any other finding with no example is still refused.
 - `repolens export --due-diligence` writes the evidence-pack members plus `secrets.txt`, `cves.txt`, `iac.txt`, and `cycles.txt`. Each list uses facts already on the report. A missing list says `This review did not record this list.` The export does not invent a CVE or a license. `--evidence-pack` does not add these lists.
+- `repolens tui` lists P1, then P2, then P3 from a FindingReport JSON file. `o` opens `$EDITOR` at the file and line. `s` appends the same `.repolens-ignore` row as `repolens ignore add`. Opening the browser exits 0 and does not change exit code 1. On Windows it exits 2 and names the Markdown report. The UI is stdlib `curses`.
 
 ### Fixed
 

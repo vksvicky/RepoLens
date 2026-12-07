@@ -624,6 +624,7 @@ For release notes aimed at users, also update [CHANGELOG.md](./CHANGELOG.md).
 | 2026-12-07 | `v1.3.1` | The README mark is the stacked-plate logo, banner, and badge. Eleven functions over the cyclomatic high band are split. The limits are unchanged. `v1.3.0` stays published |
 | 2026-12-07 | Wave 1 on branch `2.0` | Command docs name `repolens graph map`. Overlapping model notes keep the checklist category. A hotspot row names file importers. Nuclei and ZAP stay imported SARIF. Not released. `schemaVersion` stays 1.0 |
 | 2026-12-07 | Wave 2 on branch `2.0` | Unreferenced modules, callers and callees on a confirmed P1 or P2 issue, `--changed-only`, and `repolens badge`. Not released. `schemaVersion` stays 1.0 |
+| 2026-12-07 | Wave 3 on branch `2.0` | Fast Brain diffs for `http://`, weak TLS, and a gitignore name. `--due-diligence` lists secrets, CVEs, IaC, and cycles. `repolens tui` browses P1–P3. Not released. `schemaVersion` stays 1.0 |
 
 ---
 
