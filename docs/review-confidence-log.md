@@ -115,3 +115,4 @@ Durable record of dual-review gate confidence over time.
 | 2026-12-07 | logo-mark→commit | 90% | 0/0/0/0 | README uses the stacked-plate logo, banner, and badge. SVGs have no script and no external load. Local main only. Not pushed | chat |
 | 2026-12-07 | v1.3.1→push | 90% | 0/0/0/0 | Logo, banner, badge, and the eleven cyclomatic splits ship as 1.3.1. schemaVersion stays 1.0. Do not move v1.3.0 | chat |
 | 2026-12-07 | v1.3.1→pypi | 90% | 0/0/0/0 | Tag v1.3.1 published. Smoke install printed 1.3.1. schemaVersion stays 1.0. v1.3.0 stays | chat |
+| 2026-12-07 | compare-export→push | 92% | 0/0/0/0 | Compare note records one Understand export of 1,008,838 lines. Docs only. No version bump | chat |

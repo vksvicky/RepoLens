@@ -1,6 +1,6 @@
 # RepoLens vs coding-agent harnesses (compare)
 
-**Status:** public positioning (updated 2026-10-10 — measurement table in metis note; package 1.3.1)  
+**Status:** public positioning (updated 2026-12-07 — encyclopedia export contrast; package 1.3.1)  
 **Related:** metis-agent-comparison.md · [which-command.md](./which-command.md) · repolens-vs-appsec-tools.md · tracker [#12](https://github.com/vksvicky/RepoLens/issues/12)
 
 ## Bottom line
@@ -37,6 +37,10 @@ Progress copy may say `Plan (Fast Brain)` / `Audit (Slow Brain)` with the same m
 | Verification honesty | `--verify-findings` → Grounded / Suspect + gate penalty |
 | Change-set + neighbours | `--git-diff` with blast-radius expansion |
 | Attestation | `ProvenanceBlock` dirty tree, digests, template + journal tip |
+
+## Encyclopedia exports
+
+A SciTools Understand export of this repository on 7 December 2026 was 1,008,838 lines. The project totals in that export counted generated reports and vendor JavaScript along with the source. RepoLens states the release gate and the blocker count in the terminal. The report holds the evidence: what breaks in this diff, and the confirmed items.
 
 ## Honest measurement
 
