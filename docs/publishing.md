@@ -162,10 +162,10 @@ Also exercise the Action on GitHub (workflow_dispatch on [repolens-example.yml](
 - [x] Tag `v1.3.0` and `git push origin v1.3.0`
 - [x] Publish workflow green for `v1.3.0`; package visible on PyPI
 - [x] `pip install "repolens-audit==1.3.0"` smoke test (`repolens version` works)
-- [ ] Scanners-only on `1.3.1` has no confirmed critical and no confirmed high. The 2026-12-07 run after the split passed with 0 blockers
-- [ ] Tag `v1.3.1` and `git push origin v1.3.1`
-- [ ] Publish workflow green for `v1.3.1`; package visible on PyPI
-- [ ] `pip install "repolens-audit==1.3.1"` smoke test (`repolens version` works)
+- [x] Scanners-only on `1.3.1` has no confirmed critical and no confirmed high. The 2026-12-07 run after the split passed with 0 blockers
+- [x] Tag `v1.3.1` and `git push origin v1.3.1`
+- [x] Publish workflow green for `v1.3.1`; package visible on PyPI
+- [x] `pip install "repolens-audit==1.3.1"` smoke test (`repolens version` works)
 
 ## Related
 
