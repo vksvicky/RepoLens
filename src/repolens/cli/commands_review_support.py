@@ -210,6 +210,7 @@ def _apply_fail_on_and_ratchet(
     *,
     result: Any,
     fail_on: str | None,
+    changed_only: bool,
     mode: str,
     ratchet: bool,
     resolved_root: Path,
@@ -218,7 +219,12 @@ def _apply_fail_on_and_ratchet(
         scanner_only = bool(
             result.report.provenance is not None and result.report.provenance.failOnScannerOnly
         )
-        triggered = fail_on_triggered(result.report, fail_on, scanner_only=scanner_only)
+        triggered = fail_on_triggered(
+            result.report,
+            fail_on,
+            scanner_only=scanner_only,
+            changed_only=changed_only,
+        )
     except ValueError as exc:
         console.print(f"[red]Usage error:[/red] {exc}")
         raise typer.Exit(code=EXIT_BAD_INPUT) from exc
@@ -297,6 +303,7 @@ def _execute_run_mode(request: RunRequest) -> Any:
     _apply_fail_on_and_ratchet(
         result=result,
         fail_on=request.fail_on,
+        changed_only=request.changed_only,
         mode=request.mode,
         ratchet=request.ratchet,
         resolved_root=resolved.root,

@@ -123,3 +123,4 @@ Durable record of dual-review gate confidence over time.
 | 2026-12-07 | docs-sync→commit | 93% | 0/0/0/0 | Scanner page, command atlas, which-command, FAQ, sample report, phases, and the selfdog menu name the same Wave 1 facts. schemaVersion stays 1.0. Branch 2.0. Not pushed | chat |
 | 2026-12-07 | unreferenced→commit | 90% | 0/0/0/0 | Census names isolated modules and a module still imported after a removed import. Not findings. Exit code 1 unchanged. schemaVersion stays 1.0. Branch 2.0. Not pushed | chat |
 | 2026-12-07 | butterfly→commit | 89% | 0/0/0/0 | Confirmed P1/P2 issues list direct callers and callees. getattr stays unresolved. Notes and P3 omit the strip. Exit code 1 unchanged. schemaVersion stays 1.0. Branch 2.0. Not pushed | chat |
+| 2026-12-07 | changed-only→commit | 90% | 0/0/0/0 | --changed-only gates on diffStatus new. Baseline findings stay in the report. No hunk parser. schemaVersion stays 1.0. Branch 2.0. Not pushed | chat |

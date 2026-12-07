@@ -145,6 +145,8 @@ Two settings stay in the user config. The script does not turn them on. A projec
 | --- | --- |
 | `--sarif` | A `.sarif` file next to the Markdown |
 | `--import-sarif <path>` | Merge external SARIF (ESLint, CodeQL, Sonar, Nuclei, ZAP, …) into the same report; repeat the flag for multiple files. RepoLens does not run Nuclei or ZAP. Recipes: [ci.md](./ci.md#companion-recipes-sonar--qodana--brakeman--pmd--bearer--nuclei--zap) |
+| `--fail-on HIGH` | Exit 1 when a confirmed finding is at that severity or above |
+| `--changed-only` | With `--fail-on`, exit 1 only when that finding's file is in the git change-set (`diffStatus` is `new`). A finding on any other file stays in the report. The rule is the file, not the line |
 | `--require-sarif-import` | Fail (exit 2) if any `--import-sarif` path is missing or unreadable (default: soft-fail and continue) |
 | `--ratchet` | Fail if cycle-debt rose (needs `repolens baseline set --path .` once first) |
 | `--format both` | Markdown and JSON reports in one run |

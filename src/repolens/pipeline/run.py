@@ -33,9 +33,15 @@ def fail_on_triggered(
     fail_on: str | None,
     *,
     scanner_only: bool = False,
+    changed_only: bool = False,
 ) -> bool:
     """Re-export with Phase 6.3 scanner-only gate support."""
-    return _fail_on_triggered(report, fail_on, scanner_only=scanner_only)
+    return _fail_on_triggered(
+        report,
+        fail_on,
+        scanner_only=scanner_only,
+        changed_only=changed_only,
+    )
 
 
 def _apply_model_lock(state: ReviewRun) -> None:

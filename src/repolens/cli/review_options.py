@@ -22,6 +22,10 @@ _OUT_HELP = "Report directory"
 _FORMAT_HELP = "md | json | both"
 _MODEL_HELP = "Override model name"
 _FAIL_ON_HELP = "Exit 1 if findings at/above severity"
+_CHANGED_ONLY_HELP = (
+    "Exit 1 only for a finding whose file is in the git change-set. "
+    "Other findings stay in the report."
+)
 _FAIL_ON_SHORT_HELP = "Exit 1 severity threshold"
 _DRY_RUN_HELP = "Inventory only; no LLM call"
 _FULL_AUDIT_HELP = "Include full architecture playbook"
@@ -113,6 +117,10 @@ def option_model() -> Any:
 
 def option_fail_on() -> Any:
     return typer.Option(None, "--fail-on", help=_FAIL_ON_HELP)
+
+
+def option_changed_only() -> Any:
+    return typer.Option(False, "--changed-only", help=_CHANGED_ONLY_HELP)
 
 
 def option_fail_on_short() -> Any:

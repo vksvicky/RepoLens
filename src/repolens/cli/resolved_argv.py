@@ -36,6 +36,7 @@ class ResolvedInvocation:
     git_diff: str | None = None
     scanners: str | None = None
     fail_on: str | None = None
+    changed_only: bool = False
     ratchet: bool = False
     verify_findings: bool | None = None
     out: str | None = None
@@ -151,6 +152,8 @@ def _append_output_run(argv: list[str], inv: ResolvedInvocation) -> None:
         _extend_flag(argv, "--scanners", inv.scanners)
     if inv.fail_on:
         _extend_flag(argv, "--fail-on", inv.fail_on)
+    if inv.changed_only:
+        argv.append("--changed-only")
     if inv.fmt and inv.fmt != "md":
         _extend_flag(argv, "--format", inv.fmt)
     if inv.ci:

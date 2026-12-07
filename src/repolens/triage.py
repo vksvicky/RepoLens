@@ -259,11 +259,16 @@ def fail_on_triggered(
     fail_on: str | None,
     *,
     scanner_only: bool = False,
+    changed_only: bool = False,
 ) -> bool:
     """True when any finding meets the severity threshold.
 
     When ``scanner_only`` is True (CI default), LLM/heuristic rows do not fail
     the gate — scanners remain the production gate.
+
+    When ``changed_only`` is True, a finding fails the gate only when its file
+    is in the git change-set (``diffStatus == "new"``). The finding stays in
+    the report either way.
     """
     if not fail_on:
         return False
@@ -275,7 +280,9 @@ def fail_on_triggered(
         )
     threshold = order[key]
     for issue in report.issues:
-        if _outside_scanner_gate(issue) if scanner_only else False:
+        if scanner_only and _outside_scanner_gate(issue):
+            continue
+        if changed_only and issue.diffStatus != "new":
             continue
         if order[issue.severity.value] >= threshold:
             return True

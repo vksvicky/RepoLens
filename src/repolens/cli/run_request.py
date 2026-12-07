@@ -24,6 +24,7 @@ class RunRequest:
     fmt: str = "md"
     model: str | None = None
     fail_on: str | None = None
+    changed_only: bool = False
     dry_run: bool = False
     full_audit: bool = False
     trust_project: bool = False
