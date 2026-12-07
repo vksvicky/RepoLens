@@ -12,6 +12,7 @@ from typer.testing import CliRunner
 from repolens.cli import app
 from repolens.evidence_pack import (
     EVIDENCE_MEMBERS,
+    build_due_diligence_pack,
     build_evidence_pack,
     resolve_evidence_inputs,
 )
@@ -239,8 +240,8 @@ def test_due_diligence_lists_facts_and_names_a_missing_list(tmp_path: Path) -> N
         ],
         licenses=["MIT"],
     )
-    packed = build_evidence_pack(
-        facts, tmp_path / "facts-out", when_stamp="20261009T120000Z", due_diligence=True
+    packed = build_due_diligence_pack(
+        facts, tmp_path / "facts-out", when_stamp="20261009T120000Z"
     )
     assert packed.name.startswith("repolens-due-diligence-")
     with zipfile.ZipFile(packed) as zf:
@@ -260,8 +261,8 @@ def test_due_diligence_lists_facts_and_names_a_missing_list(tmp_path: Path) -> N
         assert "CVE-2099-0001" not in text
 
     empty = _write_report_bundle(tmp_path / "empty", with_sbom=False, licenses=["MIT"])
-    missing = build_evidence_pack(
-        empty, tmp_path / "empty-out", when_stamp="20261009T120100Z", due_diligence=True
+    missing = build_due_diligence_pack(
+        empty, tmp_path / "empty-out", when_stamp="20261009T120100Z"
     )
     with zipfile.ZipFile(missing) as zf:
         absent = zf.read("secrets.txt").decode("utf-8")
@@ -272,8 +273,8 @@ def test_due_diligence_lists_facts_and_names_a_missing_list(tmp_path: Path) -> N
 
 def test_due_diligence_cycle_count_uses_the_graph(tmp_path: Path) -> None:
     md = _write_report_bundle(tmp_path, graph=GraphBlock(status="ok", cycleCount=0))
-    packed = build_evidence_pack(
-        md, tmp_path / "out", when_stamp="20261009T120200Z", due_diligence=True
+    packed = build_due_diligence_pack(
+        md, tmp_path / "out", when_stamp="20261009T120200Z"
     )
     with zipfile.ZipFile(packed) as zf:
         text = zf.read("cycles.txt").decode("utf-8")

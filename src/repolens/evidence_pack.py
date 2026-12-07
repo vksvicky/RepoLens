@@ -6,6 +6,7 @@ import json
 import shutil
 import subprocess
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -30,9 +31,7 @@ EVIDENCE_MEMBERS: tuple[str, ...] = (
 )
 
 
-def _zip_member_order(*, due_diligence: bool) -> tuple[str, ...]:
-    if not due_diligence:
-        return EVIDENCE_MEMBERS
+def _due_member_order() -> tuple[str, ...]:
     from repolens.due_diligence import LIST_MEMBERS
 
     head = tuple(name for name in EVIDENCE_MEMBERS if name != "NOTES.txt")
@@ -161,6 +160,13 @@ def _summary_member(report: FindingReport, fmt: str) -> tuple[str, bytes]:
     raise ValueError("--format must be md or html")
 
 
+@dataclass(frozen=True)
+class _PackShape:
+    prefix: str
+    order: tuple[str, ...]
+    extra: Callable[[FindingReport], dict[str, bytes]] | None = None
+
+
 def build_evidence_pack(
     report_path: Path,
     out_dir: Path,
@@ -168,14 +174,56 @@ def build_evidence_pack(
     when_stamp: str | None = None,
     try_pdf: bool = True,
     summary_format: str | None = None,
-    due_diligence: bool = False,
 ) -> Path:
     """Write a timestamped evidence zip; return its path."""
+    return _assemble_pack(
+        report_path,
+        out_dir,
+        when_stamp=when_stamp,
+        try_pdf=try_pdf,
+        summary_format=summary_format,
+        shape=_PackShape("repolens-evidence", EVIDENCE_MEMBERS),
+    )
+
+
+def build_due_diligence_pack(
+    report_path: Path,
+    out_dir: Path,
+    *,
+    when_stamp: str | None = None,
+    try_pdf: bool = True,
+    summary_format: str | None = None,
+) -> Path:
+    """Evidence-pack members plus the four recorded lists."""
+    from repolens.due_diligence import due_diligence_members
+
+    return _assemble_pack(
+        report_path,
+        out_dir,
+        when_stamp=when_stamp,
+        try_pdf=try_pdf,
+        summary_format=summary_format,
+        shape=_PackShape(
+            "repolens-due-diligence",
+            _due_member_order(),
+            due_diligence_members,
+        ),
+    )
+
+
+def _assemble_pack(
+    report_path: Path,
+    out_dir: Path,
+    *,
+    when_stamp: str | None,
+    try_pdf: bool,
+    summary_format: str | None,
+    shape: _PackShape,
+) -> Path:
     inputs = resolve_evidence_inputs(report_path)
     out_dir.mkdir(parents=True, exist_ok=True)
     stamp = _utc_stamp(when_stamp)
-    prefix = "repolens-due-diligence" if due_diligence else "repolens-evidence"
-    zip_path = out_dir / f"{prefix}-{stamp}.zip"
+    zip_path = out_dir / f"{shape.prefix}-{stamp}.zip"
     work = out_dir / f".evidence-work-{stamp}"
     work.mkdir(parents=True, exist_ok=True)
     notes: list[str] = []
@@ -213,18 +261,12 @@ def build_evidence_pack(
             sort_keys=True,
         ).encode("utf-8")
         members["provenance.json"] = prov_bytes
-        if due_diligence:
-            from repolens.due_diligence import due_diligence_members
-
-            members.update(due_diligence_members(inputs.report))
+        if shape.extra is not None:
+            members.update(shape.extra(inputs.report))
         if notes:
             members["NOTES.txt"] = ("\n".join(notes) + "\n").encode("utf-8")
 
-        ordered = [
-            name
-            for name in _zip_member_order(due_diligence=due_diligence)
-            if name in members
-        ]
+        ordered = [name for name in shape.order if name in members]
         with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for name in ordered:
                 payload = members[name]

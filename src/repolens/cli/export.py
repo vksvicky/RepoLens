@@ -13,7 +13,11 @@ from rich.table import Table
 from repolens.bitbucket_insights import write_bitbucket_insights
 from repolens.cli.app import app, console
 from repolens.cli.exit_codes import EXIT_BAD_INPUT
-from repolens.evidence_pack import build_evidence_pack, resolve_evidence_inputs
+from repolens.evidence_pack import (
+    build_due_diligence_pack,
+    build_evidence_pack,
+    resolve_evidence_inputs,
+)
 from repolens.executive_summary import write_executive_summary
 from repolens.gitlab_codequality import write_gitlab_codequality
 from repolens.report_html import collect_explanations, write_full_report_html
@@ -144,11 +148,13 @@ def _run_export(job: _ExportJob) -> None:
         _write_report_html(report, report_html, explain_mode=explain_mode)
         return
     dest = out or (report.resolve() if report.is_dir() else report.resolve().parent)
-    if evidence_pack or due_diligence:
+    if due_diligence:
         summary_format = fmt if executive_summary else None
-        _write_evidence_pack(
-            report, dest, summary_format=summary_format, due_diligence=due_diligence
-        )
+        _write_due_diligence(report, dest, summary_format=summary_format)
+        return
+    if evidence_pack:
+        summary_format = fmt if executive_summary else None
+        _write_evidence_pack(report, dest, summary_format=summary_format)
         return
     if executive_summary:
         path = _write_board_summary(report, dest, fmt)
@@ -190,20 +196,43 @@ def _write_report_html(
 
 
 def _write_evidence_pack(
+    report: Path, dest: Path, *, summary_format: str | None = None
+) -> None:
+    _write_pack(
+        report,
+        dest,
+        build_evidence_pack,
+        summary_format=summary_format,
+        label="Evidence pack",
+    )
+
+
+def _write_due_diligence(
+    report: Path, dest: Path, *, summary_format: str | None = None
+) -> None:
+    _write_pack(
+        report,
+        dest,
+        build_due_diligence_pack,
+        summary_format=summary_format,
+        label="Due diligence",
+    )
+
+
+def _write_pack(
     report: Path,
     dest: Path,
+    builder,
     *,
-    summary_format: str | None = None,
-    due_diligence: bool = False,
+    summary_format: str | None,
+    label: str,
 ) -> None:
     try:
-        zip_path = build_evidence_pack(
-            report, dest, summary_format=summary_format, due_diligence=due_diligence
-        )
+        zip_path = builder(report, dest, summary_format=summary_format)
     except (OSError, FileNotFoundError, ValueError) as exc:
-        console.print(f"[red]evidence pack failed:[/red] {exc}")
+        console.print(f"[red]{label} failed:[/red] {exc}")
         raise typer.Exit(code=EXIT_BAD_INPUT) from exc
-    console.print(f"[green]Evidence pack:[/green] {zip_path}")
+    console.print(f"[green]{label}:[/green] {zip_path}")
 
 
 def _write_board_summary(report: Path, dest: Path, fmt: str) -> Path:
