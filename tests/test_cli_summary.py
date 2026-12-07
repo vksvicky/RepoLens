@@ -105,6 +105,11 @@ def test_print_summary_names_model_notes_outside_the_gate_counts() -> None:
     with patch.object(export_mod, "console", fake):
         export_mod._print_summary(95, 10, report, dry_run=False)
     text = buf.getvalue()
+    _assert_notes_stay_out_of_the_gate(text)
+    _assert_notes_name_the_three_areas(text)
+
+
+def _assert_notes_stay_out_of_the_gate(text: str) -> None:
     sentence = (
         "The release gate passed. The notes are a reading list for a person. "
         "They do not hold the release."
@@ -120,6 +125,9 @@ def test_print_summary_names_model_notes_outside_the_gate_counts() -> None:
     assert "Review completeness 95%." in text
     assert "Issues identified" not in text
     assert "Function is overly complex" not in text
+
+
+def _assert_notes_name_the_three_areas(text: str) -> None:
     assert "P2 Reliability" in text
     assert "P1 Security" in text
     assert "P3 Architecture" in text

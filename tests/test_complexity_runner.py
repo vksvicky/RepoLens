@@ -142,6 +142,27 @@ def test_reported_hotspots_are_not_critical_or_high() -> None:
     assert hot == []
 
 
+def test_python_tree_has_no_high_complexity() -> None:
+    """A confirmed high complexity score fails the release gate. Cyclo stays at most 20."""
+    from repolens.complexity.python_ast import analyse_python_file
+    from repolens.complexity.thresholds import band_for_scores
+    from repolens.schema import Severity
+
+    root = Path(__file__).resolve().parents[1]
+    hot: list[str] = []
+    for base in ("src", "tests"):
+        for path in sorted((root / base).rglob("*.py")):
+            rel = path.relative_to(root).as_posix()
+            for fn in analyse_python_file(str(path)):
+                band = band_for_scores(cyclomatic=fn.cyclomatic, cognitive=fn.cognitive)
+                if band.severity in {Severity.HIGH, Severity.CRITICAL}:
+                    hot.append(
+                        f"{rel}:{fn.name} cyclo={fn.cyclomatic} cog={fn.cognitive} "
+                        f"{band.severity.value}"
+                    )
+    assert hot == []
+
+
 def test_dogfood_modules_stay_under_mega_file_cap() -> None:
     """The 2026-09-28 review flagged these modules at the 500-line mega-file bar."""
     root = Path(__file__).resolve().parents[1]

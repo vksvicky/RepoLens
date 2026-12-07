@@ -212,15 +212,23 @@ fn run(user_password: String) {
         _entry(tmp_path, "src/run.rs", rust),
     ]
     issues = find_logging_hygiene(files)
+    _assert_eager_logs(issues)
+    _assert_secret_and_swallowed_logs(issues)
+
+
+def _assert_eager_logs(issues) -> None:
     eager = {(i.file, i.line) for i in issues if i.category == "heuristic.logging_eager"}
-    secrets = {(i.file, i.line) for i in issues if i.category == "heuristic.logging_secret"}
-    swallowed = {(i.file, i.line) for i in issues if i.category == "heuristic.swallowed_exception"}
     assert ("src/run.js", 3) in eager
     assert ("src/run.js", 4) not in eager
     assert ("src/run.go", 5) in eager
     assert ("src/run.go", 4) not in eager
     assert ("src/run.rs", 4) in eager
     assert ("src/run.rs", 3) not in eager
+
+
+def _assert_secret_and_swallowed_logs(issues) -> None:
+    secrets = {(i.file, i.line) for i in issues if i.category == "heuristic.logging_secret"}
+    swallowed = {(i.file, i.line) for i in issues if i.category == "heuristic.swallowed_exception"}
     assert ("src/run.js", 6) in secrets
     assert ("src/run.js", 5) not in secrets
     assert ("src/run.go", 6) in secrets

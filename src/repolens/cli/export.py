@@ -91,6 +91,18 @@ class _ExportJob:
     explain_issues: bool
 
 
+def _reject_combined_export(job: _ExportJob) -> None:
+    host_exports = [
+        flag for flag in (job.gitlab_codequality, job.bitbucket_insights) if flag is not None
+    ]
+    pack_or_board = job.evidence_pack or job.executive_summary or job.pdf
+    html_clash = job.report_html is not None and (host_exports or pack_or_board)
+    host_clash = len(host_exports) > 1 or (host_exports and pack_or_board)
+    if html_clash or host_clash:
+        console.print("[red]That export cannot be combined with another export[/red]")
+        raise typer.Exit(code=EXIT_BAD_INPUT)
+
+
 def _run_export(job: _ExportJob) -> None:
     report = job.report
     pdf = job.pdf
@@ -102,13 +114,7 @@ def _run_export(job: _ExportJob) -> None:
     bitbucket_insights = job.bitbucket_insights
     report_html = job.report_html
     explain_issues = job.explain_issues
-    host_exports = [flag for flag in (gitlab_codequality, bitbucket_insights) if flag is not None]
-    pack_or_board = evidence_pack or executive_summary or pdf
-    html_clash = report_html is not None and (host_exports or pack_or_board)
-    host_clash = len(host_exports) > 1 or (host_exports and pack_or_board)
-    if html_clash or host_clash:
-        console.print("[red]That export cannot be combined with another export[/red]")
-        raise typer.Exit(code=EXIT_BAD_INPUT)
+    _reject_combined_export(job)
     if bitbucket_insights is not None:
         _write_host_export(
             report, bitbucket_insights, write_bitbucket_insights, "Bitbucket Insights"

@@ -136,6 +136,11 @@ def _append_scope(argv: list[str], inv: ResolvedInvocation) -> None:
 
 
 def _append_output(argv: list[str], inv: ResolvedInvocation) -> None:
+    _append_output_run(argv, inv)
+    _append_output_artifacts(argv, inv)
+
+
+def _append_output_run(argv: list[str], inv: ResolvedInvocation) -> None:
     if inv.out:
         _extend_flag(argv, "--out", inv.out)
     if inv.review_mode and inv.review_mode != "full":
@@ -154,6 +159,9 @@ def _append_output(argv: list[str], inv: ResolvedInvocation) -> None:
         _extend_flag(argv, "--model", inv.model)
     if inv.sarif:
         argv.append("--sarif")
+
+
+def _append_output_artifacts(argv: list[str], inv: ResolvedInvocation) -> None:
     if inv.gitlab_codequality:
         argv.append("--gitlab-codequality")
     if inv.bitbucket_insights:

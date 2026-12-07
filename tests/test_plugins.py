@@ -16,15 +16,27 @@ runner = CliRunner()
 def test_catalog_has_mvp_tools() -> None:
     cat = catalog()
     assert set(cat) == {"gitleaks", "semgrep", "osv", "trivy", "checkov"}
+    _assert_binary_platforms(cat)
+    _assert_release_digests(cat)
+    _assert_pip_plugins(cat)
+
+
+def _assert_binary_platforms(cat) -> None:
     for tool in cat:
         assert "darwin-arm64" in cat[tool]
         assert "linux-amd64" in cat[tool]
+
+
+def _assert_release_digests(cat) -> None:
     for plat, spec in cat["gitleaks"].items():
         assert spec.sha256 and len(spec.sha256) == 64, plat
     for plat, spec in cat["osv"].items():
         assert spec.sha256 and len(spec.sha256) == 64, plat
     for plat, spec in cat["trivy"].items():
         assert spec.sha256 and len(spec.sha256) == 64, plat
+
+
+def _assert_pip_plugins(cat) -> None:
     for tool in ("semgrep", "checkov"):
         for plat, spec in cat[tool].items():
             assert spec.kind == "pip", (tool, plat)

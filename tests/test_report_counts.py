@@ -116,6 +116,12 @@ def test_model_note_is_visible_and_not_counted() -> None:
     )
     report.summary = report.recount_summary()
     md = render_markdown(report, mode="review", commit_go="go", push_go="go")
+    _assert_note_counts(report, md)
+    _assert_note_sections(md)
+    _assert_note_brief(report, md)
+
+
+def _assert_note_counts(report, md: str) -> None:
     assert report.summary.high == 0
     assert report.summary.medium == 1
     assert report.summary.low == 0
@@ -128,6 +134,9 @@ def test_model_note_is_visible_and_not_counted() -> None:
     assert "**Kind:** Confirmed" in md
     assert "**Impact:** harder to change" in md
     assert "def smaller():" in md
+
+
+def _assert_note_sections(md: str) -> None:
     assert "| Model notes |" not in md
     assert "| Gate medium |" not in md
     assert "| P2 Reliability | 1 | 1 | Fix the confirmed items and read the notes |" in md
@@ -144,6 +153,9 @@ def test_model_note_is_visible_and_not_counted() -> None:
     assert verdict in md
     assert md.index(verdict) < md.index("### For everyone")
     assert md.index("### For everyone") < md.index("## P2 —")
+
+
+def _assert_note_brief(report, md: str) -> None:
     from repolens.report_brief import brief_payload
 
     payload = brief_payload(report)

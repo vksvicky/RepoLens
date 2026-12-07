@@ -22,6 +22,12 @@ def _md_inline_or_fence(label: str, value: str) -> str:
 
 
 def _provenance_identity_lines(prov) -> list[str]:
+    lines = _provenance_source_lines(prov)
+    lines.extend(_provenance_run_lines(prov))
+    return lines
+
+
+def _provenance_source_lines(prov) -> list[str]:
     lines: list[str] = []
     if prov.repoLensVersion:
         lines.append(f"- **RepoLens**: `{prov.repoLensVersion}`")
@@ -44,6 +50,11 @@ def _provenance_identity_lines(prov) -> list[str]:
         lines.append("- **Dirty tree**: no")
     if prov.provider or prov.model:
         lines.append(f"- **Model**: `{prov.provider or 'n/a'}` / `{prov.model or 'n/a'}`")
+    return lines
+
+
+def _provenance_run_lines(prov) -> list[str]:
+    lines: list[str] = []
     if prov.scannerTools:
         lines.append(f"- **Scanners**: {', '.join(prov.scannerTools)}")
     if prov.scannerDigests:

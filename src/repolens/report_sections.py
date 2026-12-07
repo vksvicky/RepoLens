@@ -351,7 +351,6 @@ def _path_lines(issue: Issue) -> list[str]:
 
 
 def _render_issue(issue: Issue) -> list[str]:
-    from repolens.report import render_code_example_fenced
     from repolens.report_brief import area_name
 
     block = [
@@ -390,21 +389,18 @@ def _render_issue(issue: Issue) -> list[str]:
             f"- **Fix timing:** {issue.fixTiming}",
         ]
     )
+    _append_issue_references(issue, block)
+    _append_issue_example(issue, block)
+    return block
+
+
+def _append_issue_references(issue: Issue, block: list[str]) -> None:
     if issue.owasp:
         block.append(f"- **OWASP:** {issue.owasp}")
     if issue.cwe:
         block.append(f"- **CWE:** {issue.cwe}")
     if issue.packageName or issue.advisoryId:
-        pkg_bits = []
-        if issue.packageName:
-            pkg_bits.append(f"`{issue.packageName}`")
-        if issue.installedVersion:
-            pkg_bits.append(f"installed `{issue.installedVersion}`")
-        if issue.fixedVersion:
-            pkg_bits.append(f"fixed `{issue.fixedVersion}`")
-        if issue.advisoryId:
-            pkg_bits.append(f"advisory `{issue.advisoryId}`")
-        block.append(f"- **SCA (scanner):** {', '.join(pkg_bits)}")
+        block.append(f"- **SCA (scanner):** {', '.join(_sca_bits(issue))}")
     if issue.usageHint:
         label = {
             "referenced_in_source": "referenced in source",
@@ -418,10 +414,28 @@ def _render_issue(issue: Issue) -> list[str]:
         block.append(
             f"- **Clustered:** {issue.clusteredCount} near-duplicate finding(s) collapsed"
         )
+
+
+def _sca_bits(issue: Issue) -> list[str]:
+    pkg_bits = []
+    if issue.packageName:
+        pkg_bits.append(f"`{issue.packageName}`")
+    if issue.installedVersion:
+        pkg_bits.append(f"installed `{issue.installedVersion}`")
+    if issue.fixedVersion:
+        pkg_bits.append(f"fixed `{issue.fixedVersion}`")
+    if issue.advisoryId:
+        pkg_bits.append(f"advisory `{issue.advisoryId}`")
+    return pkg_bits
+
+
+def _append_issue_example(issue: Issue, block: list[str]) -> None:
+    from repolens.report import render_code_example_fenced
+
     if issue.codeExample.strip():
         block.append("- **Code example:**")
         block.append("")
         block.extend(render_code_example_fenced(issue.codeExample))
-    elif issue.severity in {Severity.CRITICAL, Severity.HIGH}:
+        return
+    if issue.severity in {Severity.CRITICAL, Severity.HIGH}:
         block.append("- **Code example:** _MISSING (invalid for Critical/High)_")
-    return block

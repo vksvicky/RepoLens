@@ -137,6 +137,11 @@ def test_write_markdown_report_includes_sections(tmp_path: Path) -> None:
     )
     path = write_markdown_report(report, tmp_path, mode="sentinel")
     text = path.read_text(encoding="utf-8")
+    _assert_sentinel_header(path, text)
+    _assert_sentinel_sections(text)
+
+
+def _assert_sentinel_header(path: Path, text: str) -> None:
     assert path.name.startswith("gate_review_report_sentinel_")
     assert re.match(
         r"gate_review_report_sentinel_\d{4}-\d{2}-\d{2}_\d{4}\.md$", path.name
@@ -151,6 +156,9 @@ def test_write_markdown_report_includes_sections(tmp_path: Path) -> None:
     assert "**Checklist coverage:** 70%." in text
     assert "Hardcoded API key" in text
     assert "key = os.environ" in text
+
+
+def _assert_sentinel_sections(text: str) -> None:
     assert "## Durability gaps" in text
     assert "## Automated scanners" in text
     assert "gitleaks" in text
@@ -243,6 +251,11 @@ def test_metrics_and_coverage_explain_formulas(tmp_path: Path) -> None:
     text = write_markdown_report(report, tmp_path, mode="review").read_text(
         encoding="utf-8"
     )
+    _assert_formula_scores(text)
+    _assert_formula_checklist(text)
+
+
+def _assert_formula_scores(text: str) -> None:
     assert "How these % are calculated" in text
     assert "Why a score is low" in text
     assert "[Why](#why-a-score-is-low)" in text
@@ -255,6 +268,9 @@ def test_metrics_and_coverage_explain_formulas(tmp_path: Path) -> None:
     assert "1 high, 2 medium, 3 low" in text
     assert "| Confirmed items |" not in text
     assert "| Gate critical |" not in text
+
+
+def _assert_formula_checklist(text: str) -> None:
     assert "| Duration | 1h 12m 17s |" in text
     assert "| Duration | 4337" not in text
     assert "### Answered" in text

@@ -101,6 +101,12 @@ def test_full_report_html_follows_the_markdown_sections() -> None:
     )
     report.scannerRuns.append(ScannerRun(tool="gitleaks", status="ran", findingCount=0))
     html = render_full_report_html(report)
+    card = html.split('class="finding', 1)[1].split("</article>", 1)[0]
+    _assert_html_page(html)
+    _assert_html_card(card, html)
+
+
+def _assert_html_page(html: str) -> None:
     assert "For everyone" in html
     assert "Review note" in html
     assert "API key environment variable not validated" in html
@@ -109,23 +115,25 @@ def test_full_report_html_follows_the_markdown_sections() -> None:
     assert "Gate verdict" in html
     assert 'class="finding sev-medium pri-p1"' in html
     assert 'class="flow"' in html
-    card = html.split('class="finding', 1)[1].split("</article>", 1)[0]
-    assert 'class="flow"' in card
-    assert "<svg" in card
-    assert 'class="mermaid"' not in card
-    assert "flowchart TD" not in card
     assert "P2 Reliability" in html
-    assert "What is happening" in card
-    assert "Why it matters" in card
-    assert "One option" in card
-    assert 'class="pane recommended"' in card
-    assert "Change the code" in card
     assert "Detail for developers" in html
     assert 'class="legend"' in html
     assert 'class="key p1"' in html
     assert 'href="#p1-security"' in html
     assert 'class="contents"' in html
     assert 'id="tags"' in html
+
+
+def _assert_html_card(card: str, html: str) -> None:
+    assert 'class="flow"' in card
+    assert "<svg" in card
+    assert 'class="mermaid"' not in card
+    assert "flowchart TD" not in card
+    assert "What is happening" in card
+    assert "Why it matters" in card
+    assert "One option" in card
+    assert 'class="pane recommended"' in card
+    assert "Change the code" in card
     assert "**Impact:**" not in html
     assert "The key can be logged" in html
     assert "<script" not in html
