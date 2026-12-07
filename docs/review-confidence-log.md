@@ -110,3 +110,4 @@ Durable record of dual-review gate confidence over time.
 | 2026-12-07 | codeflow-dedup→commit | 89% | 0/0/0/1 | Confirmed findings outrank model notes. An imported SARIF path stays inside the repo and is escaped in HTML. schemaVersion stays 1.0. A step message can still contain a newline. Logo drafts stay unstaged. Local main only | chat |
 | 2026-12-07 | gate-reading→commit | 88% | 0/0/0/1 | A passed gate with only model notes is a reading list and does not hold the release. Coverage no longer imports its evaluation module. schemaVersion stays 1.0. Logo drafts stay unstaged. Local main only | chat |
 | 2026-12-07 | v1.3.0→push | 90% | 0/0/0/0 | Version pins, changelog, and the official icon move to 1.3.0. schemaVersion stays 1.0. Plans, specs, and learn notes stay untracked. Do not move v1.2.0 | chat |
+| 2026-12-07 | v1.3.0→pypi | 90% | 0/0/0/0 | Tag v1.3.0 published. Smoke install printed 1.3.0. schemaVersion stays 1.0. v1.2.0 stays | chat |

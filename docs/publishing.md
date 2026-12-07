@@ -158,10 +158,10 @@ Also exercise the Action on GitHub (workflow_dispatch on [repolens-example.yml](
 - [x] Tag `v1.2.0` and `git push origin v1.2.0`
 - [x] Publish workflow green for `v1.2.0`; package visible on PyPI
 - [x] `pip install "repolens-audit==1.2.0"` smoke test (`repolens version` works)
-- [ ] One selfdog before `1.3.0` has no confirmed critical and no confirmed high. The 2026-12-07 run passed the gate with 0 confirmed items
-- [ ] Tag `v1.3.0` and `git push origin v1.3.0`
-- [ ] Publish workflow green for `v1.3.0`; package visible on PyPI
-- [ ] `pip install "repolens-audit==1.3.0"` smoke test (`repolens version` works)
+- [x] One selfdog before `1.3.0` has no confirmed critical and no confirmed high. The 2026-12-07 run passed the gate with 0 confirmed items
+- [x] Tag `v1.3.0` and `git push origin v1.3.0`
+- [x] Publish workflow green for `v1.3.0`; package visible on PyPI
+- [x] `pip install "repolens-audit==1.3.0"` smoke test (`repolens version` works)
 
 ## Related
 
