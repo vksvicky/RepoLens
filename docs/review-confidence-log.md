@@ -113,3 +113,4 @@ Durable record of dual-review gate confidence over time.
 | 2026-12-07 | v1.3.0→pypi | 90% | 0/0/0/0 | Tag v1.3.0 published. Smoke install printed 1.3.0. schemaVersion stays 1.0. v1.2.0 stays | chat |
 | 2026-12-07 | complexity-high→commit | 90% | 0/0/0/0 | Eleven cyclomatic highs are split under the existing band of 20. Limits unchanged. Local main only | chat |
 | 2026-12-07 | logo-mark→commit | 90% | 0/0/0/0 | README uses the stacked-plate logo, banner, and badge. SVGs have no script and no external load. Local main only. Not pushed | chat |
+| 2026-12-07 | v1.3.1→push | 90% | 0/0/0/0 | Logo, banner, badge, and the eleven cyclomatic splits ship as 1.3.1. schemaVersion stays 1.0. Do not move v1.3.0 | chat |

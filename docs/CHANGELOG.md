@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.3.1] — 2026-12-07
+
+Published as `repolens-audit==1.3.1` when the `v1.3.1` tag is pushed. PyPI Trusted Publishing and GHCR both run on that tag. Do not move tags `v1.3.0`, `v1.2.0`, `v1.1.1`, `v1.1.0`, or `v1.0.0`. `schemaVersion` stays `1.0`.
+
 ### Fixed
 
 - Eleven functions that sat over the cyclomatic high band are split, so those scores no longer fail the release gate. The limits are unchanged.
