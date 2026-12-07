@@ -121,3 +121,4 @@ Durable record of dual-review gate confidence over time.
 | 2026-12-07 | hotspot-importers→commit | 90% | 0/0/0/0 | Hotspot row names how many other modules import that file. Function callers stay out. Unmeasured files omit the phrase. schemaVersion stays 1.0. Branch 2.0. Not pushed | chat |
 | 2026-12-07 | sarif-recipes→commit | 93% | 0/0/0/0 | CI docs import Nuclei and ZAP SARIF. RepoLens does not run either tool. Catalog stays five scanners. schemaVersion stays 1.0. Branch 2.0. Not pushed | chat |
 | 2026-12-07 | docs-sync→commit | 93% | 0/0/0/0 | Scanner page, command atlas, which-command, FAQ, sample report, phases, and the selfdog menu name the same Wave 1 facts. schemaVersion stays 1.0. Branch 2.0. Not pushed | chat |
+| 2026-12-07 | unreferenced→commit | 90% | 0/0/0/0 | Census names isolated modules and a module still imported after a removed import. Not findings. Exit code 1 unchanged. schemaVersion stays 1.0. Branch 2.0. Not pushed | chat |

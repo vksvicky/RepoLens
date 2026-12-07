@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - A complexity hotspot row names how many other modules import that file (`imported by N`). The count is the file, not the function's callers. An unmeasured file omits the phrase. `schemaVersion` stays `1.0`.
+- The module census names modules nothing else imports, and a module that a changed file stopped importing when another module still imports it. Those lines are facts. They do not add a finding and they do not change exit code 1.
 
 ### Fixed
 

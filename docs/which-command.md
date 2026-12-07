@@ -395,7 +395,7 @@ A plugin would not embed a second scanner. It would run the CLI and show the res
 | Clean code | Very long files, repeated code, and functions that are hard to follow (complexity) |
 | SARIF file | A `.sarif` file next to the report, for GitHub or another tool to read |
 | Imported SARIF | External findings (ESLint, CodeQL, Sonar, Nuclei, ZAP, …) merged into the same report via `--import-sarif`. RepoLens does not run Nuclei or ZAP |
-| Graph queries | A command that lists what a module imports, and what imports it. `repolens graph map` prints the outline. A review does not write that map |
+| Graph queries | A command that lists what a module imports, and what imports it. `repolens graph map` prints the outline. A review does not write that map. The module census names a module nothing else imports. That line is not a finding |
 | Break-up preview | A list of imports you could remove to untangle a cycle, plus a preview that does not edit your files (`--omit-edge`) |
 | Duplicate spans | Two line ranges you can open side by side |
 | Ignore | A way to record “leave this finding” so the next run stays quiet |

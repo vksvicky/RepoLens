@@ -193,6 +193,13 @@ class TestingInventoryBlock(BaseModel):
     notes: list[str] = Field(default_factory=list)
 
 
+class StillImported(BaseModel):
+    """A module a change stopped importing that another module still imports."""
+
+    module: str
+    importers: list[str] = Field(default_factory=list)
+
+
 class GraphBlock(BaseModel):
     """G1: deterministic Python import graph summary (optional)."""
 
@@ -201,6 +208,10 @@ class GraphBlock(BaseModel):
     cycleCount: int = 0
     moduleCount: int = 0
     packageCount: int = 0
+    # Modules nothing else imports. Facts, not findings.
+    unreferencedModules: list[str] = Field(default_factory=list)
+    # A removed import whose module is still imported by someone else.
+    stillImported: list[StillImported] = Field(default_factory=list)
 
 
 class PassTiming(BaseModel):

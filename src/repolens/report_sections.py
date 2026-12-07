@@ -254,6 +254,19 @@ def _render_import_graph_section(report: FindingReport) -> list[str]:
         f"| Cyclicity | {block.cyclicity} |",
         "",
     ]
+    unreferenced = list(getattr(block, "unreferencedModules", []) or [])
+    if unreferenced:
+        names = ", ".join(f"`{name}`" for name in unreferenced)
+        lines.append(f"Nothing in this tree imports {names}.")
+        lines.append("")
+    for row in getattr(block, "stillImported", []) or []:
+        module = getattr(row, "module", "")
+        importers = list(getattr(row, "importers", []) or [])
+        if not module or not importers:
+            continue
+        who = ", ".join(f"`{name}`" for name in importers)
+        lines.append(f"`{module}` is still imported by {who}.")
+        lines.append("")
     cut = report.cycleCut
     if isinstance(cut, dict) and cut.get("edges"):
         lines.extend(
