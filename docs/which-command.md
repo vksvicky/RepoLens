@@ -37,7 +37,7 @@ repolens which audit
 | **Executive summary** (board) | `repolens export REPORT.md --executive-summary` | 2-page MD/HTML: traffic lights + top Critical/High + attestation. Gate ≠ “% secure”. |
 | **Gate report HTML** | `repolens export REPORT.md --report-html report.html` | One self-contained page for the full P1–P3 report. No pandoc and no network. Not the board summary, and not `repolens view`. |
 | **Audit diff** (client update) | `repolens diff-audit A.json B.json --format md --out diff.md` | Closed findings · New regressions · Debt drift (cyclicity + complexity). |
-| **Fix** (grounded patch) | `repolens fix <fingerprint> --patch` | Unified diff from `# Before`/`# After` codeExample. `--interactive --yes` applies one file + Python `ast.parse`. Refuses multi-file loops. |
+| **Fix** (grounded patch) | `repolens fix <fingerprint> --patch` | Unified diff. A `# Before` / `# After` example is used when present. A Fast Brain `http://` URL, weak TLS token, or missing gitignore name still gets a diff with no example. The file stays unchanged. `--interactive --yes` applies one file. Refuses multi-file loops. |
 | **Blast radius** | `repolens blast-radius pkg/core.py` | Transitive consumers + % of graph + boundary violations + test density (`--json`). |
 | **What breaks** | `repolens breaks` | Files that import this change, files that usually change with it and are missing, and tests that import it. `--format json`. |
 | **View** (local UI) | `repolens view report.json --no-open` | Filterable HTML + expandable remediation + cycle SVG; optional `--serve`. |

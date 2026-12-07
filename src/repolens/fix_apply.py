@@ -7,6 +7,7 @@ import difflib
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlparse
 
 from repolens.schema import Issue
 
@@ -23,6 +24,19 @@ _BEFORE_AFTER_RE = re.compile(
     r"(?is)#\s*Before\b[^\n]*\n(?P<before>.*?)\n#\s*After\b[^\n]*\n(?P<after>.*)$"
 )
 _FENCE_RE = re.compile(r"```(?:\w+)?\n(.*?)```", re.DOTALL)
+
+
+_FAST_BRAIN = frozenset({"heuristic.transport_tls", "heuristic.gitignore_secrets"})
+_LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0"})
+_HTTP_URL = re.compile(r"http://[^\s'\"<>]+")
+_MISSING_IGNORE = re.compile(r"does not ignore (.+)\.")
+_TLS_SWAPS = (
+    (re.compile(r"PROTOCOL_SSLv2"), "PROTOCOL_TLS"),
+    (re.compile(r"PROTOCOL_SSLv3"), "PROTOCOL_TLS"),
+    (re.compile(r"PROTOCOL_TLSv1(?![_23.])"), "PROTOCOL_TLS"),
+    (re.compile(r"TLSv1\.0\b"), "TLSv1.2"),
+    (re.compile(r"TLSv1\.1\b"), "TLSv1.2"),
+)
 
 
 class FixRefuseError(ValueError):
@@ -78,10 +92,98 @@ def _refuse_multi_file(code: str) -> None:
         )
 
 
+def _upgrade_http(line: str) -> str:
+    def repl(match: re.Match[str]) -> str:
+        raw = match.group(0).rstrip(").,;]")
+        host = (urlparse(raw).hostname or "").lower()
+        if host in _LOOPBACK:
+            return match.group(0)
+        return "https://" + match.group(0)[len("http://") :]
+
+    return _HTTP_URL.sub(repl, line)
+
+
+def _upgrade_tls(line: str) -> str:
+    upgraded = line
+    for pattern, replacement in _TLS_SWAPS:
+        upgraded = pattern.sub(replacement, upgraded)
+    return upgraded
+
+
+def _missing_ignore_names(explanation: str) -> list[str]:
+    match = _MISSING_IGNORE.search(explanation)
+    if match is None:
+        return []
+    return [part.strip() for part in match.group(1).split(",") if part.strip()]
+
+
+def _plan_for(root: Path, relative: str, old_text: str, new_text: str) -> FixPlan:
+    if new_text == old_text:
+        raise FixRefuseError("Fast Brain patch did not change the file.")
+    path = (root / relative).resolve()
+    return FixPlan(
+        relative_path=relative,
+        absolute_path=path,
+        old_text=old_text,
+        new_text=new_text,
+        before_snippet=old_text,
+        after_snippet=new_text,
+    )
+
+
+def _plan_transport(root: Path, issue: Issue) -> FixPlan:
+    rel = issue.file.replace("\\", "/").lstrip("./")
+    if not rel or ".." in Path(rel).parts:
+        raise FixRefuseError(f"Refusing unsafe file path: {issue.file!r}")
+    path = (root / rel).resolve()
+    try:
+        path.relative_to(root)
+    except ValueError as exc:
+        raise FixRefuseError(f"Refusing path outside project: {issue.file}") from exc
+    if not path.is_file():
+        raise FixRefuseError(f"Finding file not found on disk: {rel}")
+    old_text = path.read_text(encoding="utf-8")
+    lines = old_text.splitlines(keepends=True)
+    index = issue.line - 1
+    if index < 0 or index >= len(lines):
+        raise FixRefuseError("Finding line is outside the file.")
+    original = lines[index]
+    upgraded = _upgrade_tls(_upgrade_http(original))
+    if upgraded == original:
+        raise FixRefuseError("Fast Brain patch did not change the finding line.")
+    lines[index] = upgraded
+    return _plan_for(root, rel, old_text, "".join(lines))
+
+
+def _plan_gitignore(root: Path, issue: Issue) -> FixPlan:
+    names = _missing_ignore_names(issue.explanation)
+    if not names:
+        raise FixRefuseError("The finding does not name a gitignore pattern.")
+    path = root / ".gitignore"
+    old_text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    present = {line.strip() for line in old_text.splitlines()}
+    extra = [name for name in names if name not in present]
+    if not extra:
+        raise FixRefuseError("Those gitignore names are already present.")
+    new_text = old_text
+    if new_text and not new_text.endswith("\n"):
+        new_text += "\n"
+    new_text += "\n".join(extra) + "\n"
+    return _plan_for(root, ".gitignore", old_text, new_text)
+
+
+def _plan_fast_brain(root: Path, issue: Issue) -> FixPlan:
+    if issue.category == "heuristic.gitignore_secrets":
+        return _plan_gitignore(root, issue)
+    return _plan_transport(root, issue)
+
+
 def plan_fix(project_root: Path, issue: Issue) -> FixPlan:
     """Build a single-file replacement plan or refuse."""
     root = project_root.resolve()
     example = (issue.codeExample or "").strip()
+    if issue.category in _FAST_BRAIN and not _BEFORE_AFTER_RE.search(_strip_example(example)):
+        return _plan_fast_brain(root, issue)
     if not example:
         raise FixRefuseError(
             "No grounded codeExample on this finding — cannot build a patch."

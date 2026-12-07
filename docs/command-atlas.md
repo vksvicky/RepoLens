@@ -153,7 +153,7 @@ Copy **Fingerprint** from the gate report (Occurrence also works) — [which UUI
 | `repolens export …` | `--pdf` / `--evidence-pack` / `--executive-summary` / `--report-html` | `repolens export "$TARGET/reports/gate_….md" --evidence-pack --out "$TARGET/reports"` |
 | `repolens export … --report-html` | One self-contained HTML file for the full P1–P3 gate report. Stands alone. `--explain` puts the current code beside the recommended change and does not call the model. | `repolens export "$TARGET/reports/gate_review_report_review_YYYY-MM-DD_HHMM.md" --report-html "$TARGET/reports/gate.html"` |
 | `repolens diff-audit A B` | Table, `--json`, or `--format md\|html` client one-pager | `repolens diff-audit a.json b.json --format md --out diff.md` |
-| `repolens fix FP` | `--patch` / `--interactive` grounded single-file fix | `repolens fix <fingerprint> --patch` |
+| `repolens fix FP` | `--patch` prints a unified diff and does not write the file. A `# Before` / `# After` example is used when present. A Fast Brain `http://`, weak TLS, or missing gitignore name is patched without that example. `--interactive` can apply the one file | `repolens fix <fingerprint> --patch` |
 | `repolens blast-radius SEED` | Transitive consumers + % graph + boundaries | `repolens blast-radius pkg/core.py --json` |
 | `repolens breaks` | Callers, missing companions, and tests for the git change-set. No scanners and no model | `repolens breaks --path . --format json` |
 | `repolens view [JSON]` | Local HTML viewer (`--serve`, `--no-open`) | `repolens view reports/gate_….json --no-open` |

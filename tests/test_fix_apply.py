@@ -63,6 +63,87 @@ def test_plan_fix_before_after_builds_diff(tmp_path: Path) -> None:
     assert "hmac.compare_digest" in diff
 
 
+def _fast(
+    *,
+    category: str,
+    file: str,
+    line: int,
+    explanation: str,
+) -> Issue:
+    return Issue(
+        severity=Severity.MEDIUM,
+        priority="P2",
+        category=category,
+        file=file,
+        line=line,
+        title="Fast Brain",
+        explanation=explanation,
+        recommendedFix="fix",
+        codeExample="",
+        source="heuristic",
+    )
+
+
+def test_fast_brain_http_diff_leaves_the_file(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    (root / "src").mkdir(parents=True)
+    target = root / "src" / "client.py"
+    original = 'URL = "http://example.com/api"\n'
+    target.write_text(original, encoding="utf-8")
+    issue = _fast(
+        category="heuristic.transport_tls",
+        file="src/client.py",
+        line=1,
+        explanation="cleartext HTTP",
+    )
+    plan = plan_fix(root, issue)
+    assert "https://example.com/api" in plan.new_text
+    assert target.read_text(encoding="utf-8") == original
+
+
+def test_fast_brain_weak_tls_diff_leaves_the_file(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    (root / "src").mkdir(parents=True)
+    target = root / "src" / "tls.py"
+    original = "ctx = ssl.SSLContext(ssl.PROTOCOL_TLSv1)\n"
+    target.write_text(original, encoding="utf-8")
+    issue = _fast(
+        category="heuristic.transport_tls",
+        file="src/tls.py",
+        line=1,
+        explanation="legacy TLS",
+    )
+    plan = plan_fix(root, issue)
+    diff = build_unified_diff(plan)
+    assert "ssl.PROTOCOL_TLS)" in plan.new_text
+    assert "PROTOCOL_TLSv1" not in plan.new_text
+    assert "ssl.PROTOCOL_TLS)" in diff
+    assert target.read_text(encoding="utf-8") == original
+
+
+def test_fast_brain_gitignore_name_diff_leaves_the_file(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    target = root / ".gitignore"
+    original = "*.pyc\n"
+    target.write_text(original, encoding="utf-8")
+    issue = _fast(
+        category="heuristic.gitignore_secrets",
+        file=".gitignore",
+        line=1,
+        explanation=(
+            "Secret-touching scripts exist (scripts/deploy.sh) but .gitignore "
+            "does not ignore .env."
+        ),
+    )
+    plan = plan_fix(root, issue)
+    diff = build_unified_diff(plan)
+    assert ".env" in plan.new_text
+    assert ".env" in diff
+    assert "CVE-" not in diff
+    assert target.read_text(encoding="utf-8") == original
+
+
 def test_plan_fix_refuses_empty_example(tmp_path: Path) -> None:
     root = tmp_path / "repo"
     (root / "src").mkdir(parents=True)
