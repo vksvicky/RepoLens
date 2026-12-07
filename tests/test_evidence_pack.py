@@ -15,15 +15,30 @@ from repolens.evidence_pack import (
     build_evidence_pack,
     resolve_evidence_inputs,
 )
-from repolens.schema import FindingReport, ProvenanceBlock, Summary, SupplyChainBlock
+from repolens.schema import (
+    FindingReport,
+    GraphBlock,
+    Issue,
+    ProvenanceBlock,
+    Severity,
+    Summary,
+    SupplyChainBlock,
+)
 
 runner = CliRunner()
 
 
-def _write_report_bundle(tmp_path: Path, *, with_sbom: bool = True) -> Path:
+def _write_report_bundle(
+    tmp_path: Path,
+    *,
+    with_sbom: bool = True,
+    issues: list[Issue] | None = None,
+    licenses: list[str] | None = None,
+    graph: GraphBlock | None = None,
+) -> Path:
     """Create a minimal reports dir with md/json/sarif (+ optional sbom)."""
     out = tmp_path / "reports"
-    out.mkdir()
+    out.mkdir(parents=True)
     stem = "gate_review_report_review_2026-10-09_1200"
     (out / f"{stem}.md").write_text("# Gate review\n\nsample\n", encoding="utf-8")
     report = FindingReport(
@@ -43,7 +58,10 @@ def _write_report_bundle(tmp_path: Path, *, with_sbom: bool = True) -> Path:
         supplyChain=SupplyChainBlock(
             sbomPath=str(out / "sbom.cdx.json") if with_sbom else None,
             sbomFormat="cyclonedx" if with_sbom else None,
+            licenses=list(licenses or []),
         ),
+        issues=list(issues or []),
+        graph=graph,
     )
     (out / f"{stem}.json").write_text(report.model_dump_json(indent=2), encoding="utf-8")
     (out / f"{stem}.sarif.json").write_text(
@@ -174,3 +192,105 @@ def test_resolve_rejects_missing_json(tmp_path: Path) -> None:
     md.write_text("# x\n", encoding="utf-8")
     with pytest.raises(FileNotFoundError, match="json"):
         resolve_evidence_inputs(md)
+
+
+def _listed(category: str, file: str, title: str, *, high: bool = False, **extra: object) -> Issue:
+    if high:
+        return Issue(
+            severity=Severity.HIGH,
+            priority="P1",
+            category=category,
+            file=file,
+            line=1,
+            title=title,
+            explanation="e",
+            impact="known",
+            recommendedFix="r",
+            codeExample="# x\n",
+            **extra,
+        )
+    return Issue(
+        severity=Severity.MEDIUM,
+        priority="P2",
+        category=category,
+        file=file,
+        line=1,
+        title=title,
+        explanation="e",
+        recommendedFix="r",
+        **extra,
+    )
+
+
+def test_due_diligence_lists_facts_and_names_a_missing_list(tmp_path: Path) -> None:
+    facts = _write_report_bundle(
+        tmp_path / "facts",
+        issues=[
+            _listed("gitleaks", "src/app.py", "AWS key"),
+            _listed(
+                "osv",
+                "uv.lock",
+                "CVE-2024-1234 in pkg",
+                high=True,
+                advisoryId="CVE-2024-1234",
+            ),
+            _listed("checkov", "main.tf", "CKV_AWS_1 bucket"),
+            _listed("arch.import_cycle", "src/a.py", "Import cycle a, b", high=True),
+        ],
+        licenses=["MIT"],
+    )
+    packed = build_evidence_pack(
+        facts, tmp_path / "facts-out", when_stamp="20261009T120000Z", due_diligence=True
+    )
+    assert packed.name.startswith("repolens-due-diligence-")
+    with zipfile.ZipFile(packed) as zf:
+        names = zf.namelist()
+        secrets = zf.read("secrets.txt").decode("utf-8")
+        cves = zf.read("cves.txt").decode("utf-8")
+        iac = zf.read("iac.txt").decode("utf-8")
+        cycles = zf.read("cycles.txt").decode("utf-8")
+    assert "audit.md" in names
+    assert "findings.json" in names
+    assert "src/app.py:1 AWS key" in secrets
+    assert "uv.lock:1 CVE-2024-1234 in pkg" in cves
+    assert "main.tf:1 CKV_AWS_1 bucket" in iac
+    assert "src/a.py:1 Import cycle a, b" in cycles
+    for text in (secrets, cves, iac, cycles):
+        assert "MIT" not in text
+        assert "CVE-2099-0001" not in text
+
+    empty = _write_report_bundle(tmp_path / "empty", with_sbom=False, licenses=["MIT"])
+    missing = build_evidence_pack(
+        empty, tmp_path / "empty-out", when_stamp="20261009T120100Z", due_diligence=True
+    )
+    with zipfile.ZipFile(missing) as zf:
+        absent = zf.read("secrets.txt").decode("utf-8")
+        assert "sbom.cdx.json" not in zf.namelist()
+    assert absent == "This review did not record this list.\n"
+    assert "MIT" not in absent
+
+
+def test_due_diligence_cycle_count_uses_the_graph(tmp_path: Path) -> None:
+    md = _write_report_bundle(tmp_path, graph=GraphBlock(status="ok", cycleCount=0))
+    packed = build_evidence_pack(
+        md, tmp_path / "out", when_stamp="20261009T120200Z", due_diligence=True
+    )
+    with zipfile.ZipFile(packed) as zf:
+        text = zf.read("cycles.txt").decode("utf-8")
+    assert text == "This review recorded 0 import cycles.\n"
+
+
+def test_evidence_pack_omits_the_due_diligence_lists(tmp_path: Path) -> None:
+    md = _write_report_bundle(tmp_path)
+    packed = build_evidence_pack(md, tmp_path / "packs", when_stamp="20261009T120000Z")
+    with zipfile.ZipFile(packed) as zf:
+        names = zf.namelist()
+    assert "secrets.txt" not in names
+    assert packed.name.startswith("repolens-evidence-")
+
+
+def test_export_help_names_due_diligence() -> None:
+    result = runner.invoke(app, ["export", "--help"])
+    assert result.exit_code == 0
+    assert "--due-diligence" in result.output
+

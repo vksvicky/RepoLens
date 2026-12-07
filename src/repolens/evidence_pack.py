@@ -30,6 +30,15 @@ EVIDENCE_MEMBERS: tuple[str, ...] = (
 )
 
 
+def _zip_member_order(*, due_diligence: bool) -> tuple[str, ...]:
+    if not due_diligence:
+        return EVIDENCE_MEMBERS
+    from repolens.due_diligence import LIST_MEMBERS
+
+    head = tuple(name for name in EVIDENCE_MEMBERS if name != "NOTES.txt")
+    return head + LIST_MEMBERS + ("NOTES.txt",)
+
+
 @dataclass(frozen=True)
 class EvidenceInputs:
     markdown: Path
@@ -159,12 +168,14 @@ def build_evidence_pack(
     when_stamp: str | None = None,
     try_pdf: bool = True,
     summary_format: str | None = None,
+    due_diligence: bool = False,
 ) -> Path:
     """Write a timestamped evidence zip; return its path."""
     inputs = resolve_evidence_inputs(report_path)
     out_dir.mkdir(parents=True, exist_ok=True)
     stamp = _utc_stamp(when_stamp)
-    zip_path = out_dir / f"repolens-evidence-{stamp}.zip"
+    prefix = "repolens-due-diligence" if due_diligence else "repolens-evidence"
+    zip_path = out_dir / f"{prefix}-{stamp}.zip"
     work = out_dir / f".evidence-work-{stamp}"
     work.mkdir(parents=True, exist_ok=True)
     notes: list[str] = []
@@ -202,10 +213,18 @@ def build_evidence_pack(
             sort_keys=True,
         ).encode("utf-8")
         members["provenance.json"] = prov_bytes
+        if due_diligence:
+            from repolens.due_diligence import due_diligence_members
+
+            members.update(due_diligence_members(inputs.report))
         if notes:
             members["NOTES.txt"] = ("\n".join(notes) + "\n").encode("utf-8")
 
-        ordered = [name for name in EVIDENCE_MEMBERS if name in members]
+        ordered = [
+            name
+            for name in _zip_member_order(due_diligence=due_diligence)
+            if name in members
+        ]
         with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for name in ordered:
                 payload = members[name]

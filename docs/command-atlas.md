@@ -150,7 +150,7 @@ Copy **Fingerprint** from the gate report (Occurrence also works) — [which UUI
 | `… --annotate` | `::error` / `::warning` for Actions | `repolens pr-summary --annotate` |
 | `repolens score-report …` | Actionability metrics table | `repolens score-report "$TARGET/reports/gate_review_report_review_2026-08-06_1928.json"` |
 | `… --json` | Same metrics as JSON | `repolens score-report "$TARGET/reports/….json" --json` |
-| `repolens export …` | `--pdf` / `--evidence-pack` / `--executive-summary` / `--report-html` | `repolens export "$TARGET/reports/gate_….md" --evidence-pack --out "$TARGET/reports"` |
+| `repolens export …` | `--pdf` / `--evidence-pack` / `--due-diligence` / `--executive-summary` / `--report-html`. `--due-diligence` adds secret, CVE, IaC, and cycle lists and is not a rename of `--evidence-pack` | `repolens export "$TARGET/reports/gate_….md" --due-diligence --out "$TARGET/reports"` |
 | `repolens export … --report-html` | One self-contained HTML file for the full P1–P3 gate report. Stands alone. `--explain` puts the current code beside the recommended change and does not call the model. | `repolens export "$TARGET/reports/gate_review_report_review_YYYY-MM-DD_HHMM.md" --report-html "$TARGET/reports/gate.html"` |
 | `repolens diff-audit A B` | Table, `--json`, or `--format md\|html` client one-pager | `repolens diff-audit a.json b.json --format md --out diff.md` |
 | `repolens fix FP` | `--patch` prints a unified diff and does not write the file. A `# Before` / `# After` example is used when present. A Fast Brain `http://`, weak TLS, or missing gitignore name is patched without that example. `--interactive` can apply the one file | `repolens fix <fingerprint> --patch` |

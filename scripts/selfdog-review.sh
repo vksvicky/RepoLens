@@ -85,6 +85,7 @@ TARGET sets the tree under review. The report still lands in reports/selfdog-dee
 --changed-only with --fail-on gates only files in the git change-set. Other findings stay in the report.
 The repository map is repolens graph map. A review does not write that map.
 repolens badge writes the packaged pill. It does not use the network.
+repolens export --due-diligence adds secret, CVE, IaC, and cycle lists. A missing list is named.
 EOF
 }
 

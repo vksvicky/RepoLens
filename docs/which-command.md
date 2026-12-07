@@ -34,6 +34,7 @@ repolens which audit
 | **Audit** (one command) | `repolens audit …` | Alias for release due-diligence: scanners + Fast Brain + Slow Brain + `--full-audit` + `--ratchet` + `--verify-findings` + Markdown out. Same as `review --preset release` with ratchet/verify on. |
 | **Audit** (flags) | `repolens review --preset release …` | Same kit without the `audit` alias. |
 | **Evidence pack** (data room) | `repolens export REPORT.md --evidence-pack` | Timestamped zip: audit Markdown (+ PDF if pandoc), findings JSON/SARIF, SBOM when present, `provenance.json`. |
+| **Due diligence** | `repolens export REPORT.md --due-diligence` | The evidence-pack members plus secret, CVE, IaC, and cycle lists. A missing list is named. Not a rename of `--evidence-pack`. |
 | **Executive summary** (board) | `repolens export REPORT.md --executive-summary` | 2-page MD/HTML: traffic lights + top Critical/High + attestation. Gate ≠ “% secure”. |
 | **Gate report HTML** | `repolens export REPORT.md --report-html report.html` | One self-contained page for the full P1–P3 report. No pandoc and no network. Not the board summary, and not `repolens view`. |
 | **Audit diff** (client update) | `repolens diff-audit A.json B.json --format md --out diff.md` | Closed findings · New regressions · Debt drift (cyclicity + complexity). |

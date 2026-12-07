@@ -34,6 +34,14 @@ def export(
         "--evidence-pack",
         help="Write a timestamped M&A zip (Markdown, JSON, SARIF, SBOM, provenance)",
     ),
+    due_diligence: bool = typer.Option(
+        False,
+        "--due-diligence",
+        help=(
+            "Evidence-pack members plus secret, CVE, IaC, and cycle lists. "
+            "A missing list is named. Not a rename of --evidence-pack."
+        ),
+    ),
     executive_summary: bool = typer.Option(
         False,
         "--executive-summary",
@@ -71,7 +79,7 @@ def export(
     """Export or convert an existing report."""
     _run_export(
         _ExportJob(
-            report, pdf, evidence_pack, executive_summary, fmt, out,
+            report, pdf, evidence_pack, due_diligence, executive_summary, fmt, out,
             gitlab_codequality, bitbucket_insights, report_html, explain_issues,
         )
     )
@@ -82,6 +90,7 @@ class _ExportJob:
     report: Path
     pdf: bool
     evidence_pack: bool
+    due_diligence: bool
     executive_summary: bool
     fmt: str
     out: Path | None
@@ -95,10 +104,13 @@ def _reject_combined_export(job: _ExportJob) -> None:
     host_exports = [
         flag for flag in (job.gitlab_codequality, job.bitbucket_insights) if flag is not None
     ]
-    pack_or_board = job.evidence_pack or job.executive_summary or job.pdf
+    pack_or_board = (
+        job.evidence_pack or job.due_diligence or job.executive_summary or job.pdf
+    )
+    both_packs = job.evidence_pack and job.due_diligence
     html_clash = job.report_html is not None and (host_exports or pack_or_board)
     host_clash = len(host_exports) > 1 or (host_exports and pack_or_board)
-    if html_clash or host_clash:
+    if html_clash or host_clash or both_packs:
         console.print("[red]That export cannot be combined with another export[/red]")
         raise typer.Exit(code=EXIT_BAD_INPUT)
 
@@ -107,6 +119,7 @@ def _run_export(job: _ExportJob) -> None:
     report = job.report
     pdf = job.pdf
     evidence_pack = job.evidence_pack
+    due_diligence = job.due_diligence
     executive_summary = job.executive_summary
     fmt = job.fmt
     out = job.out
@@ -131,9 +144,11 @@ def _run_export(job: _ExportJob) -> None:
         _write_report_html(report, report_html, explain_mode=explain_mode)
         return
     dest = out or (report.resolve() if report.is_dir() else report.resolve().parent)
-    if evidence_pack:
+    if evidence_pack or due_diligence:
         summary_format = fmt if executive_summary else None
-        _write_evidence_pack(report, dest, summary_format=summary_format)
+        _write_evidence_pack(
+            report, dest, summary_format=summary_format, due_diligence=due_diligence
+        )
         return
     if executive_summary:
         path = _write_board_summary(report, dest, fmt)
@@ -175,10 +190,16 @@ def _write_report_html(
 
 
 def _write_evidence_pack(
-    report: Path, dest: Path, *, summary_format: str | None = None
+    report: Path,
+    dest: Path,
+    *,
+    summary_format: str | None = None,
+    due_diligence: bool = False,
 ) -> None:
     try:
-        zip_path = build_evidence_pack(report, dest, summary_format=summary_format)
+        zip_path = build_evidence_pack(
+            report, dest, summary_format=summary_format, due_diligence=due_diligence
+        )
     except (OSError, FileNotFoundError, ValueError) as exc:
         console.print(f"[red]evidence pack failed:[/red] {exc}")
         raise typer.Exit(code=EXIT_BAD_INPUT) from exc
