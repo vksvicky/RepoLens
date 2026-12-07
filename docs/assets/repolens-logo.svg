@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <!-- Matte Dark Slate Background -->
+    <radialGradient id="finalBg" cx="30%" cy="25%" r="85%">
+      <stop offset="0%" stop-color="#2c3444" />
+      <stop offset="55%" stop-color="#1e2430" />
+      <stop offset="100%" stop-color="#151922" />
+    </radialGradient>
+
+    <!-- Soft Layered Elevation Shadow -->
+    <filter id="finalShadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="14" stdDeviation="12" flood-color="#06080d" flood-opacity="0.65" />
+    </filter>
+
+    <!-- Layer 3: Slate Navy Plate -->
+    <linearGradient id="finalSlateTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4b5a73" />
+      <stop offset="100%" stop-color="#2b3547" />
+    </linearGradient>
+    <linearGradient id="finalSlateSide" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2a3345" />
+      <stop offset="100%" stop-color="#1a212e" />
+    </linearGradient>
+
+    <!-- Layer 2: Frosted Sage Green Plate -->
+    <linearGradient id="finalGreenTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7ec49c" />
+      <stop offset="100%" stop-color="#4e8c6a" />
+    </linearGradient>
+    <linearGradient id="finalGreenSide" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#487d60" />
+      <stop offset="100%" stop-color="#2f5641" />
+    </linearGradient>
+
+    <!-- Layer 1: Frosted Blue Glass Plate -->
+    <linearGradient id="finalBlueTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8ec2f7" stop-opacity="0.93" />
+      <stop offset="48%" stop-color="#5a94d6" stop-opacity="0.89" />
+      <stop offset="100%" stop-color="#3a6ba4" stop-opacity="0.93" />
+    </linearGradient>
+    <linearGradient id="finalBlueSide" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4175b3" />
+      <stop offset="100%" stop-color="#264b78" />
+    </linearGradient>
+
+    <!-- Magnifying Lens Metallic Rim & Optical Glass -->
+    <linearGradient id="finalLensRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f8fafc" />
+      <stop offset="50%" stop-color="#cbd5e1" />
+      <stop offset="100%" stop-color="#64748b" />
+    </linearGradient>
+    <radialGradient id="finalLensGlass" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.58" />
+      <stop offset="55%" stop-color="#93c5fd" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#1e3a8a" stop-opacity="0.36" />
+    </radialGradient>
+    <linearGradient id="finalLensHandle" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#475569" />
+      <stop offset="50%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="512" height="512" rx="96" fill="url(#finalBg)" />
+
+  <!-- ==================== LAYER 3 (BOTTOM - REPO LOCKFILES & SBOM) ==================== -->
+  <g filter="url(#finalShadow)">
+    <g transform="translate(256, 224) scale(1, 0.58) rotate(45)">
+      <rect x="0" y="0" width="216" height="216" rx="28" fill="url(#finalSlateSide)" />
+    </g>
+    <g transform="translate(256, 210) scale(1, 0.58) rotate(45)">
+      <rect x="0" y="0" width="216" height="216" rx="28" fill="url(#finalSlateTop)" stroke="#64748b" stroke-width="2" />
+      <rect x="16" y="16" width="184" height="184" rx="18" fill="#1b222e" stroke="#334155" stroke-width="1.5" />
+      <text x="28" y="164" font-family="monospace" font-size="12" font-weight="600" fill="#94a3b8">pyproject.toml · sbom</text>
+      <text x="28" y="184" font-family="monospace" font-size="15" font-weight="700" fill="#94a3b8">&gt;&gt;&gt;</text>
+      <circle cx="176" cy="178" r="5" fill="#64748b" />
+      <circle cx="160" cy="178" r="5" fill="#94a3b8" />
+      <rect x="128" y="174" width="22" height="8" rx="4" fill="#475569" />
+    </g>
+  </g>
+
+  <!-- ==================== LAYER 2 (MIDDLE - AST & FAST BRAIN CHECKS) ==================== -->
+  <g filter="url(#finalShadow)">
+    <g transform="translate(256, 168) scale(1, 0.58) rotate(45)">
+      <rect x="0" y="0" width="216" height="216" rx="28" fill="url(#finalGreenSide)" />
+    </g>
+    <g transform="translate(256, 154) scale(1, 0.58) rotate(45)">
+      <rect x="0" y="0" width="216" height="216" rx="28" fill="url(#finalGreenTop)" stroke="#a7f3d0" stroke-width="2" stroke-opacity="0.6" />
+      <rect x="16" y="16" width="184" height="184" rx="18" fill="#1a2623" stroke="#3b6b54" stroke-width="1.5" />
+      <text x="28" y="160" font-family="monospace" font-size="12" font-weight="600" fill="#6ee7b7">ast · grimp · 0 cycles</text>
+      <text x="28" y="183" font-family="monospace" font-size="15" font-weight="700" fill="#34d399">&gt;&gt;&gt; PASS</text>
+      <circle cx="176" cy="177" r="5" fill="#34d399" />
+      <circle cx="160" cy="177" r="5" fill="#6ee7b7" />
+      <rect x="128" y="173" width="22" height="8" rx="4" fill="#10b981" />
+    </g>
+  </g>
+
+  <!-- ==================== LAYER 1 (TOP - LIVE SOURCE CODE STRUCTURE) ==================== -->
+  <g filter="url(#finalShadow)">
+    <g transform="translate(256, 108) scale(1, 0.58) rotate(45)">
+      <rect x="0" y="0" width="216" height="216" rx="28" fill="url(#finalBlueSide)" />
+    </g>
+    <g transform="translate(256, 94) scale(1, 0.58) rotate(45)">
+      <rect x="0" y="0" width="216" height="216" rx="28" fill="url(#finalBlueTop)" stroke="#dbeafe" stroke-width="2.5" stroke-opacity="0.72" />
+      <!-- Window Controls -->
+      <circle cx="32" cy="30" r="5.5" fill="#eff6ff" opacity="0.88" />
+      <circle cx="48" cy="30" r="5.5" fill="#eff6ff" opacity="0.65" />
+      <circle cx="64" cy="30" r="5.5" fill="#eff6ff" opacity="0.45" />
+
+      <!-- Code Editor Glass Pane -->
+      <rect x="22" y="48" width="172" height="146" rx="14" fill="#1e3a5f" fill-opacity="0.48" stroke="#bfdbfe" stroke-width="1.2" stroke-opacity="0.42" />
+      <text x="34" y="69" font-family="monospace" font-size="11.5" font-weight="600" fill="#bfdbfe">/src/audit.py</text>
+
+      <!-- Readable Syntax Lines -->
+      <text x="34" y="94" font-family="monospace" font-size="12.5" font-weight="700" fill="#eff6ff">def review(repo):</text>
+      <text x="46" y="114" font-family="monospace" font-size="11.5" fill="#dbeafe">p1 = scan_sec()</text>
+      <text x="46" y="133" font-family="monospace" font-size="11.5" fill="#93c5fd">p2 = scan_bugs()</text>
+      <text x="46" y="152" font-family="monospace" font-size="11.5" fill="#a7f3d0">p3 = check_arch()</text>
+      <text x="46" y="174" font-family="monospace" font-size="12.5" font-weight="700" fill="#ffffff">return gate(0)</text>
+    </g>
+  </g>
+
+  <!-- ==================== SLEEK 3D MAGNIFYING LENS ==================== -->
+  <g filter="url(#finalShadow)">
+    <path d="M 360 198 L 410 232" stroke="url(#finalLensHandle)" stroke-width="18" stroke-linecap="round" />
+    <path d="M 356 195 L 370 205" stroke="#cbd5e1" stroke-width="12" stroke-linecap="round" />
+    <ellipse cx="324" cy="176" rx="46" ry="34" fill="none" stroke="#94a3b8" stroke-width="10" />
+    <ellipse cx="324" cy="170" rx="44" ry="32" fill="url(#finalLensGlass)" stroke="url(#finalLensRim)" stroke-width="8" />
+    <path d="M 296 156 C 308 146, 336 146, 350 156" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.75" />
+  </g>
+</svg>

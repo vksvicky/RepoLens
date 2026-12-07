@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 200" width="100%" height="100%">
+  <defs>
+    <radialGradient id="bannerBgFinal" cx="20%" cy="25%" r="85%">
+      <stop offset="0%" stop-color="#262e3d" />
+      <stop offset="60%" stop-color="#1a202c" />
+      <stop offset="100%" stop-color="#111620" />
+    </radialGradient>
+
+    <filter id="bannerPlateShadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#05070b" flood-opacity="0.6" />
+    </filter>
+
+    <linearGradient id="bSlateTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4b5a73" />
+      <stop offset="100%" stop-color="#2b3547" />
+    </linearGradient>
+    <linearGradient id="bGreenTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7ec49c" />
+      <stop offset="100%" stop-color="#4e8c6a" />
+    </linearGradient>
+    <linearGradient id="bBlueTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8ec2f7" stop-opacity="0.93" />
+      <stop offset="50%" stop-color="#5a94d6" stop-opacity="0.89" />
+      <stop offset="100%" stop-color="#3a6ba4" stop-opacity="0.93" />
+    </linearGradient>
+    <linearGradient id="bLensRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f8fafc" />
+      <stop offset="50%" stop-color="#cbd5e1" />
+      <stop offset="100%" stop-color="#64748b" />
+    </linearGradient>
+    <radialGradient id="bLensGlass" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.58" />
+      <stop offset="55%" stop-color="#93c5fd" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#1e3a8a" stop-opacity="0.36" />
+    </radialGradient>
+  </defs>
+
+  <!-- Banner Rounded Container -->
+  <rect x="2" y="2" width="876" height="196" rx="16" fill="url(#bannerBgFinal)" stroke="#2d3748" stroke-width="1.5" />
+
+  <!-- ISOMETRIC LIVE CODE & AST ICON ON THE LEFT -->
+  <g transform="translate(22, 4) scale(0.375)">
+    <!-- Bottom Layer (Slate) -->
+    <g filter="url(#bannerPlateShadow)">
+      <g transform="translate(256, 224) scale(1, 0.58) rotate(45)">
+        <rect x="0" y="0" width="216" height="216" rx="28" fill="#1a212e" />
+      </g>
+      <g transform="translate(256, 210) scale(1, 0.58) rotate(45)">
+        <rect x="0" y="0" width="216" height="216" rx="28" fill="url(#bSlateTop)" stroke="#64748b" stroke-width="2" />
+        <rect x="16" y="16" width="184" height="184" rx="18" fill="#1b222e" />
+        <text x="28" y="180" font-family="monospace" font-size="16" font-weight="700" fill="#94a3b8">&gt;&gt;&gt;</text>
+      </g>
+    </g>
+
+    <!-- Middle Layer (Sage Green) -->
+    <g filter="url(#bannerPlateShadow)">
+      <g transform="translate(256, 168) scale(1, 0.58) rotate(45)">
+        <rect x="0" y="0" width="216" height="216" rx="28" fill="#2f5641" />
+      </g>
+      <g transform="translate(256, 154) scale(1, 0.58) rotate(45)">
+        <rect x="0" y="0" width="216" height="216" rx="28" fill="url(#bGreenTop)" stroke="#a7f3d0" stroke-width="2" stroke-opacity="0.6" />
+        <rect x="16" y="16" width="184" height="184" rx="18" fill="#1a2623" />
+        <text x="28" y="180" font-family="monospace" font-size="16" font-weight="700" fill="#34d399">&gt;&gt;&gt; PASS</text>
+      </g>
+    </g>
+
+    <!-- Top Layer (Frosted Blue Live Code) -->
+    <g filter="url(#bannerPlateShadow)">
+      <g transform="translate(256, 108) scale(1, 0.58) rotate(45)">
+        <rect x="0" y="0" width="216" height="216" rx="28" fill="#264b78" />
+      </g>
+      <g transform="translate(256, 94) scale(1, 0.58) rotate(45)">
+        <rect x="0" y="0" width="216" height="216" rx="28" fill="url(#bBlueTop)" stroke="#dbeafe" stroke-width="2.5" stroke-opacity="0.72" />
+        <circle cx="32" cy="30" r="6" fill="#eff6ff" opacity="0.88" />
+        <circle cx="50" cy="30" r="6" fill="#eff6ff" opacity="0.65" />
+        <circle cx="68" cy="30" r="6" fill="#eff6ff" opacity="0.45" />
+        <rect x="22" y="48" width="172" height="146" rx="14" fill="#1e3a5f" fill-opacity="0.48" />
+        <text x="34" y="94" font-family="monospace" font-size="14" font-weight="700" fill="#eff6ff">def review():</text>
+        <text x="46" y="122" font-family="monospace" font-size="13" fill="#dbeafe">scan_sec()</text>
+        <text x="46" y="148" font-family="monospace" font-size="13" fill="#a7f3d0">check_arch()</text>
+        <text x="46" y="174" font-family="monospace" font-size="14" font-weight="700" fill="#ffffff">return 0</text>
+      </g>
+    </g>
+
+    <!-- Magnifying Lens -->
+    <g filter="url(#bannerPlateShadow)">
+      <path d="M 360 198 L 410 232" stroke="#1e293b" stroke-width="18" stroke-linecap="round" />
+      <ellipse cx="324" cy="176" rx="46" ry="34" fill="none" stroke="#94a3b8" stroke-width="10" />
+      <ellipse cx="324" cy="170" rx="44" ry="32" fill="url(#bLensGlass)" stroke="url(#bLensRim)" stroke-width="8" />
+    </g>
+  </g>
+
+  <!-- TYPOGRAPHY -->
+  <text x="242" y="88" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="44" font-weight="700" fill="#f8fafc" letter-spacing="-0.5">
+    Repo<tspan fill="#60a5fa">Lens</tspan>
+  </text>
+
+  <text x="244" y="122" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#94a3b8" letter-spacing="0.1">
+    In-repo static code audit, architecture &amp; security review engine
+  </text>
+
+  <!-- Feature Pills -->
+  <g transform="translate(244, 140)">
+    <rect x="0" y="0" width="104" height="24" rx="4" fill="#1e293b" stroke="#334155" stroke-width="1" />
+    <text x="12" y="16" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="500" fill="#cbd5e1">Zero Telemetry</text>
+
+    <rect x="114" y="0" width="98" height="24" rx="4" fill="#1e293b" stroke="#334155" stroke-width="1" />
+    <text x="126" y="16" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="500" fill="#6ee7b7">Sub-2s Fast</text>
+
+    <rect x="222" y="0" width="98" height="24" rx="4" fill="#1e293b" stroke="#334155" stroke-width="1" />
+    <text x="234" y="16" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="500" fill="#93c5fd">SARIF Native</text>
+
+    <rect x="330" y="0" width="114" height="24" rx="4" fill="#1e293b" stroke="#334155" stroke-width="1" />
+    <text x="342" y="16" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="500" fill="#cbd5e1">P1→P2→P3 Gate</text>
+  </g>
+</svg>

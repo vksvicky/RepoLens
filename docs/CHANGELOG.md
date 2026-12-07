@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Eleven functions that sat over the cyclomatic high band are split, so those scores no longer fail the release gate. The limits are unchanged.
+- The README icon is the stacked-plate logo. The banner and the badge use that same slate and blue.
 
 ## [1.3.0] — 2026-12-07
 

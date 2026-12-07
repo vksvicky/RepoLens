@@ -1,6 +1,10 @@
 # RepoLens
 
-<p align="center"><img src="https://raw.githubusercontent.com/vksvicky/RepoLens/v1.3.0/docs/assets/repolens-official.svg" alt="RepoLens" width="128"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/vksvicky/RepoLens/main/docs/assets/repolens-logo.svg" alt="RepoLens" width="128"></p>
+
+<p align="center"><img src="https://raw.githubusercontent.com/vksvicky/RepoLens/main/docs/assets/repolens-banner.svg" alt="RepoLens" width="640"></p>
+
+<p align="center"><img src="https://raw.githubusercontent.com/vksvicky/RepoLens/main/docs/assets/repolens-badge.svg" alt="RepoLens: audited"></p>
 
 **See into any repository—security, reliability, and architecture—before you ship.**
 
