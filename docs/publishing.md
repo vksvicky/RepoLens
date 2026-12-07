@@ -167,6 +167,17 @@ Also exercise the Action on GitHub (workflow_dispatch on [repolens-example.yml](
 - [x] Publish workflow green for `v1.3.1`; package visible on PyPI
 - [x] `pip install "repolens-audit==1.3.1"` smoke test (`repolens version` works)
 
+## GitHub Marketplace
+
+The listing uses the existing root [`action.yml`](../action.yml). Do not rewrite it for a listing.
+
+1. The repository is public and `action.yml` is on the default branch.
+2. Open [Publish a GitHub Action](https://github.com/marketplace/actions/new) for this repository.
+3. The form reads the name, description, and inputs from `action.yml`.
+4. Choose a category, add the branding icon, and publish the listing.
+
+This checkout records those steps and does not publish the listing.
+
 ## Related
 
 - [ci.md](./ci.md) — GitHub Action  

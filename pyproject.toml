@@ -89,6 +89,7 @@ repolens = [
   "plugin_locks/*.txt",
   "plugin_locks/*.json",
   "py.typed",
+  "repolens-badge.svg",
 ]
 
 [tool.pytest.ini_options]

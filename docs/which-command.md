@@ -416,6 +416,7 @@ Every example is this repository, run from the RepoLens folder. A command you ca
 | Command | What it does | Example |
 | --- | --- | --- |
 | `repolens review --dry-run` | **Now.** File count only. No scanners, no model, no findings. | `repolens review --path . --out reports/selfdog-deep --dry-run` |
+| `repolens badge` | **Now.** Writes the packaged 130×20 `RepoLens \| audited` pill. No network. | `repolens badge --out repolens-badge.svg` |
 
 ### Security-focused or architecture-focused model runs
 

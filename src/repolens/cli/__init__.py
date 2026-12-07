@@ -5,6 +5,7 @@ from __future__ import annotations
 # Register command modules (side-effect imports).
 from repolens.cli import adaptive as adaptive  # noqa: F401
 from repolens.cli import commands_architecture as commands_architecture  # noqa: F401
+from repolens.cli import commands_badge as commands_badge  # noqa: F401
 from repolens.cli import commands_baseline as commands_baseline  # noqa: F401
 from repolens.cli import commands_benchmark as commands_benchmark  # noqa: F401
 from repolens.cli import commands_blast_radius as commands_blast_radius  # noqa: F401

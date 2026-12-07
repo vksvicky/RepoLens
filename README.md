@@ -44,6 +44,14 @@ repolens review --preset pr --path .
 
 `pr` runs scanners and does not call a model. `repolens which audit` prints the full due-diligence command. The other names are `changed`, `release`, `security`, and `architecture`. An unknown name exits 2 and lists the names.
 
+The distribution name is `repolens-audit` and the command is `repolens`:
+
+```bash
+uvx --from repolens-audit repolens which pr
+```
+
+`repolens badge --out repolens-badge.svg` writes the packaged 130×20 pill. It does not fetch anything.
+
 Each report records the command you typed and the flags that actually ran.
 
 From a clone, for contributors: `pip install -e ".[dev]"`. Optional extras (`scanners`, `dev`, `local-ml`) are in [install-extras.md](https://github.com/vksvicky/RepoLens/blob/main/docs/install-extras.md).
@@ -64,6 +72,7 @@ From a clone, for contributors: `pip install -e ".[dev]"`. Optional extras (`sca
 | `repolens check --diff` | Cyclicity ratchet for CI. Baseline: `repolens baseline` |
 | `repolens breaks` | Callers, missing companions, and importing tests for a git change |
 | `repolens graph map` | Dependency outline, package rollup, and communities. A review does not write that map |
+| `repolens badge` | Write the offline `RepoLens \| audited` pill. No network |
 
 What is checked, and how to turn a rule off: [rules.md](https://github.com/vksvicky/RepoLens/blob/main/docs/rules.md).
 

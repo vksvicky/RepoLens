@@ -628,6 +628,8 @@ Design: phase-6.x §6.3 · blog: enterprise-scale-llm-review-ci
 
 Reference workflow in this repo: [`.github/workflows/repolens-example.yml`](../.github/workflows/repolens-example.yml) · Action: [`action.yml`](../action.yml)
 
+The Marketplace listing uses this existing `action.yml`. The steps are in [publishing.md](./publishing.md#github-marketplace). This checkout does not publish the listing.
+
 ## Bitbucket Pipelines (script)
 
 ```yaml

@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The module census names modules nothing else imports, and a module that a changed file stopped importing when another module still imports it. Those lines are facts. They do not add a finding and they do not change exit code 1.
 - A confirmed P1 or P2 issue lists the function's callers and callees, at most four on each side. Depth 2 is labeled. A review note, a P3 issue, an unresolved line, and a function with neither a caller nor a callee omit the list. `getattr` is not guessed. The HTML page draws the same names on that issue. Exit code 1 is unchanged. `schemaVersion` stays `1.0`.
 - `--changed-only` makes `--fail-on` exit 1 only for a finding whose file is in the git change-set. A finding on any other file stays in the report. A mega-file at line 1 and a lockfile CVE on a changed file still fail the gate. Without the flag, a baseline high still fails the gate.
+- `repolens badge` writes the packaged 130×20 `RepoLens | audited` pill. It does not fetch a file and the SVG has no script and no external link. `uvx --from repolens-audit repolens` runs the command from the distribution name `repolens-audit`. The Marketplace listing steps for the existing `action.yml` are recorded in `docs/publishing.md`. This checkout does not publish the listing.
 
 ### Fixed
 

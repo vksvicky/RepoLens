@@ -84,6 +84,7 @@ TARGET sets the tree under review. The report still lands in reports/selfdog-dee
 --import-sarif merges a SARIF file. Recipes for Nuclei, ZAP, ast-grep, and KICS are in docs/ci.md. RepoLens does not run those tools.
 --changed-only with --fail-on gates only files in the git change-set. Other findings stay in the report.
 The repository map is repolens graph map. A review does not write that map.
+repolens badge writes the packaged pill. It does not use the network.
 EOF
 }
 
