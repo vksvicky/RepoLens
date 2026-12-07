@@ -23,7 +23,7 @@ So this is **not** “project-to-project” for every repo on your machine. Only
 | **scanners** | `pip install -e ".[scanners]"` | `semgrep` only | Semgrep via pip — **not** gitleaks/osv |
 | **graph** | `pip install -e ".[graph]"` | `tree-sitter`, `tree-sitter-language-pack` | JS/TS/Go/Rust/C# import edges + large-function spans |
 | **local-ml** | `pip install -e ".[local-ml]"` | `sentence-transformers` | Optional local learning embeddings |
-| **mcp** | `pip install -e ".[mcp]"` | `mcp` | Optional `repolens-mcp` graph query tools (G3) |
+| **mcp** | `pip install -e ".[mcp]"` | `mcp` | Optional `repolens-mcp`: graph queries plus `repolens_what_breaks`. `repolens mcp config` prints the entry without this extra. |
 | **architecture** | `pip install -e ".[architecture]"` | `PyYAML` | Architecture DSL YAML load (also a core dep; extra is explicit) |
 | **vertex** | `pip install -e ".[vertex]"` | `google-auth` | Optional ADC for `provider=vertex` (env token works without this) |
 | **bedrock** | `pip install -e ".[bedrock]"` | `botocore` | Optional Bedrock tooling; Converse stream + SigV4 work without it |

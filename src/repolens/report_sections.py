@@ -421,6 +421,20 @@ def _kind_label(issue: Issue) -> str:
     return "Confirmed"
 
 
+def _path_lines(issue: Issue) -> list[str]:
+    if not issue.codeFlow:
+        return []
+    lines = ["", "- **Path:**", ""]
+    for index, step in enumerate(issue.codeFlow, start=1):
+        if step.omitted:
+            lines.append(f"{index}. {step.message}")
+            continue
+        detail = f" — {step.message}" if step.message else ""
+        lines.append(f"{index}. `{step.file}:{step.line}`{detail}")
+    lines.append("")
+    return lines
+
+
 def _render_issue(issue: Issue) -> list[str]:
     from repolens.report import render_code_example_fenced
     from repolens.report_brief import area_name
@@ -455,6 +469,7 @@ def _render_issue(issue: Issue) -> list[str]:
     block.extend(
         [
             f"- **Explanation:** {issue.explanation}",
+            *_path_lines(issue),
             f"- **Impact:** {issue.impact or '_n/a_'}",
             f"- **Recommended fix:** {issue.recommendedFix}",
             f"- **Fix timing:** {issue.fixTiming}",

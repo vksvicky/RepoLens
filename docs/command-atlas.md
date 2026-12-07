@@ -221,7 +221,7 @@ RepoLens is a **Two-Lane** product. The CLI summary and Markdown report open wit
 
 | Lane | It can | It leaves to someone else |
 |---|---|---|
-| **Fast Brain** | Record findings from fixed checks, and a quality scorecard. On the matched files: mega-files, large functions, deep nesting, near-clones, long parameter lists, boolean flags, repeated numbers, logging mistakes, plain HTTP, `.gitignore` secret gaps, CI gaps, standards gaps, agent-context hygiene, and script hygiene. On Python: cyclomatic and cognitive complexity, plus a test-file and test-case count. | Parsing a full language tree (that is Semgrep, or the Python complexity and test counts above), and writing the P1–P3 narrative. |
+| **Fast Brain** | Record findings from fixed checks, and a quality scorecard. On the matched files: mega-files, large functions, deep nesting, near-clones, long parameter lists, boolean flags, repeated numbers, logging mistakes, plain HTTP, `.gitignore` secret gaps, CI gaps, standards gaps, agent-context hygiene, and script hygiene. Agent-context hygiene flags hidden Unicode, a download piped into a shell, and an instruction that sends `~/.ssh` or `~/.env`. In `.mcp.json` and `mcp.json` it flags a hardcoded token and an `http://` server that is not loopback. On Python: cyclomatic and cognitive complexity, plus a test-file and test-case count. | Parsing a full language tree (that is Semgrep, or the Python complexity and test counts above), and writing the P1–P3 narrative. |
 | **Import graph** | One finding per Python import cycle. It runs beside Fast Brain when the tree has Python. | Other languages. |
 | **Scanners** | Secrets, SAST patterns, known vulnerabilities, container and license issues, and infrastructure files. The whole tree. | A written fix plan. |
 | **Slow Brain** | A model answer for Security, then Reliability, then Architecture, plus a checklist pass when a coverage id is still open. Concrete file and line notes. On a full audit, the architecture themes include DRY, KISS, and SOLID where the code supports them. | The files outside its pack. The report states that count. A pass whose saved files still match is kept. |
@@ -382,7 +382,7 @@ pip install 'repolens-audit[mcp]'
 repolens-mcp --path /absolute/path/to/repo
 ```
 
-Docs: [mcp.md](./mcp.md). Tools: `repolens_check_dependency`, `repolens_would_create_cycle`, `repolens_query_dependencies` / `_dependents`, and (with G4 DSL) `repolens_get_legal_imports`.
+Docs: [mcp.md](./mcp.md). `repolens mcp config` prints the server entry and writes an editor file only with `--write cursor`, `--write claude`, or `--write both`. Tools: `repolens_check_dependency`, `repolens_would_create_cycle`, `repolens_query_dependencies` / `_dependents`, `repolens_get_legal_imports` (with a G4 DSL), and `repolens_what_breaks`.
 
 ---
 

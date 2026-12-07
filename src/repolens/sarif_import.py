@@ -8,7 +8,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import unquote, urlparse
 
-from repolens.schema import Issue, ScannerRun, Severity
+from repolens.schema import CodeFlowStep, Issue, ScannerRun, Severity
 
 _LEVEL = {
     "error": Severity.HIGH,
@@ -19,6 +19,8 @@ _LEVEL = {
 }
 
 _URI_BASE_PREFIXES = ("%SRCROOT%/", "%PROJECTROOT%/", "%SRCROOT%", "%PROJECTROOT%")
+MAX_CODE_FLOW_STEPS = 12
+_STEP_MESSAGE_CHARS = 200
 
 
 class SarifImportError(Exception):
@@ -110,6 +112,74 @@ def _snippet(loc: dict[str, Any]) -> str:
     return ""
 
 
+def _omission_note(count: int) -> str:
+    noun = "step" if count == 1 else "steps"
+    return f"{count} {noun} omitted"
+
+
+def _cap_code_flow(steps: list[CodeFlowStep]) -> list[CodeFlowStep]:
+    if len(steps) <= MAX_CODE_FLOW_STEPS:
+        return steps
+    head = MAX_CODE_FLOW_STEPS - 2
+    omitted = len(steps) - head - 1
+    note = CodeFlowStep(message=_omission_note(omitted), omitted=omitted)
+    return [*steps[:head], note, steps[-1]]
+
+
+def _first_thread_locations(result: dict[str, Any]) -> list[dict[str, Any]]:
+    flows = result.get("codeFlows")
+    if not isinstance(flows, list) or not flows or not isinstance(flows[0], dict):
+        return []
+    threads = flows[0].get("threadFlows")
+    if not isinstance(threads, list) or not threads or not isinstance(threads[0], dict):
+        return []
+    locations = threads[0].get("locations")
+    if not isinstance(locations, list):
+        return []
+    return [item for item in locations if isinstance(item, dict)]
+
+
+def _step_message(item: dict[str, Any], location: dict[str, Any]) -> str:
+    for source in (item, location):
+        msg = source.get("message")
+        if isinstance(msg, dict):
+            text = str(msg.get("text") or msg.get("markdown") or "").strip()
+        elif msg:
+            text = str(msg).strip()
+        else:
+            text = ""
+        if text:
+            return text[:_STEP_MESSAGE_CHARS]
+    return ""
+
+
+def _step_from_location(item: dict[str, Any], *, root: Path) -> CodeFlowStep | None:
+    location = item.get("location")
+    if not isinstance(location, dict):
+        location = item if isinstance(item.get("physicalLocation"), dict) else None
+    if not isinstance(location, dict):
+        return None
+    physical = location.get("physicalLocation") or {}
+    uri = (physical.get("artifactLocation") or {}).get("uri") or ""
+    rel = _norm_uri_to_rel(str(uri), root=root)
+    if rel is None:
+        return None
+    return CodeFlowStep(
+        file=rel,
+        line=_region_line(location),
+        message=_step_message(item, location),
+    )
+
+
+def _code_flow(result: dict[str, Any], *, root: Path) -> list[CodeFlowStep]:
+    steps = [
+        step
+        for item in _first_thread_locations(result)
+        if (step := _step_from_location(item, root=root)) is not None
+    ]
+    return _cap_code_flow(steps)
+
+
 def _first_location(result: dict[str, Any]) -> dict[str, Any] | None:
     locations = result.get("locations") or []
     if not locations or not isinstance(locations[0], dict):
@@ -162,6 +232,7 @@ def _issue_from_sarif_result(
         source="scanner",
         anchorQuote=snippet or None,
         evidenceSources=[f"sarif:{tool_name}", path_name],
+        codeFlow=_code_flow(result, root=root),
     )
 
 

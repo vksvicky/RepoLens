@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 
 from repolens.schema import Issue
@@ -48,6 +49,96 @@ def drop_phantom_files(issues: list[Issue], *, root: Path) -> list[Issue]:
         if _repo_file(root, relative):
             kept.append(issue)
     return kept
+
+
+def disambiguate_repeated_titles(issues: list[Issue], *, root: Path) -> list[Issue]:
+    """When several model notes share a title, name the function at that line.
+
+    A title that is already unique, a confirmed finding, and a file that is
+    not Python stay as they are.
+    """
+    from collections import Counter
+
+    from repolens.issue_ids import stable_id
+
+    counts = Counter(
+        issue.title for issue in issues if issue.source == "llm" and issue.title.strip()
+    )
+    repeated = {title for title, count in counts.items() if count > 1}
+    if not repeated:
+        return list(issues)
+    texts: dict[str, str] = {}
+    names: dict[tuple[str, int], str] = {}
+    out: list[Issue] = []
+    for issue in issues:
+        name = ""
+        if issue.source == "llm" and issue.title in repeated:
+            name = _function_name(root, issue.file, issue.line, texts, names)
+        if not name or name in issue.title:
+            out.append(issue)
+            continue
+        title = f"{issue.title} ({name})"
+        update: dict[str, str] = {"title": title}
+        if issue.stableId:
+            update["stableId"] = stable_id(
+                category=issue.category,
+                file=issue.file,
+                title=title,
+            )
+        out.append(issue.model_copy(update=update))
+    return out
+
+
+def _function_name(
+    root: Path,
+    relative: str,
+    line: int,
+    texts: dict[str, str],
+    names: dict[tuple[str, int], str],
+) -> str:
+    path = relative.replace("\\", "/").removeprefix("./").strip()
+    key = (path, line)
+    if key in names:
+        return names[key]
+    if not path.endswith(".py"):
+        names[key] = ""
+        return ""
+    if path not in texts:
+        texts[path] = _read_repo_text(root, path)
+    name = _innermost_function(texts[path], line)
+    names[key] = name
+    return name
+
+
+def _read_repo_text(root: Path, relative: str) -> str:
+    if not _repo_file(root, relative):
+        return ""
+    try:
+        return (root / relative).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def _innermost_function(source: str, line: int) -> str:
+    if not source:
+        return ""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return ""
+    best_name = ""
+    best_span: int | None = None
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        start = node.lineno
+        end = node.end_lineno or start
+        if start <= line <= end:
+            span = end - start
+            if best_span is None or span < best_span:
+                best_name = node.name
+                best_span = span
+    return best_name
 
 
 def drop_llm_echoes(issues: list[Issue]) -> list[Issue]:

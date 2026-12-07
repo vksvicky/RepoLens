@@ -81,13 +81,13 @@ def test_clusters_heuristic_and_llm_gitignore_twins():
     )
     out = cluster_near_duplicates([a, b])
     assert len(out) == 1
-    assert out[0].severity == Severity.HIGH
-    assert out[0].source == "llm"  # higher severity wins
+    assert out[0].severity == Severity.MEDIUM
+    assert out[0].source == "heuristic"
     assert out[0].clusteredCount == 2
 
 
-def test_cluster_tie_prefers_llm_text_over_heuristic():
-    """Same severity: keep LLM row (rich text), not generic heuristic stub."""
+def test_cluster_tie_keeps_the_heuristic_over_an_llm_echo():
+    """Same severity: a Fast Brain measurement stays. The model note does not replace it."""
     heur = Issue(
         severity=Severity.MEDIUM,
         priority="P3",
@@ -116,9 +116,40 @@ def test_cluster_tie_prefers_llm_text_over_heuristic():
     )
     out = cluster_near_duplicates([heur, llm])
     assert len(out) == 1
-    assert out[0].source == "llm"
-    assert "_run_mode" in out[0].explanation
+    assert out[0].source == "heuristic"
+    assert out[0].explanation == "File is large."
     assert out[0].clusteredCount == 2
+
+
+def test_deep_nesting_measurement_survives_the_model_echo() -> None:
+    """The 1624 report kept the model note and dropped the Fast Brain row."""
+    measured = Issue(
+        severity=Severity.MEDIUM,
+        priority="P2",
+        category="heuristic.deep_nesting",
+        file="src/repolens/progress.py",
+        line=177,
+        title="Deep nesting: progress.py has 16 deeply indented lines",
+        explanation="Found 16 deeply indented lines.",
+        recommendedFix="Use an early return.",
+        source="heuristic",
+    )
+    echo = Issue(
+        severity=Severity.MEDIUM,
+        priority="P2",
+        category="arch.readability_complexity",
+        file="src/repolens/progress.py",
+        line=177,
+        title="Deep nesting: progress.py has 16 deeply indented lines",
+        explanation="The model restated the nesting count.",
+        recommendedFix="Split the function.",
+        source="llm",
+    )
+    out = cluster_near_duplicates([echo, measured])
+    assert len(out) == 1
+    assert out[0].source == "heuristic"
+    assert out[0].category == "heuristic.deep_nesting"
+    assert out[0].line == 177
 
 
 def test_unmapped_category_same_file_different_titles_not_collapsed() -> None:

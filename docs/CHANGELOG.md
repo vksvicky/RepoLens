@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- An imported SARIF result keeps the first code path on the issue (`codeFlow`). A step outside the repository is dropped. At most 12 steps are stored, and a longer path keeps the first and last step with a note for the ones cut. Markdown numbers the steps. The HTML page draws them as a trace on that issue. `schemaVersion` stays `1.0`. The scanner catalog is unchanged.
 - Fast Brain checks agent rule files for hidden Unicode, a download piped into a shell, and an instruction that sends `~/.ssh` or `~/.env`. It checks `.mcp.json` and `mcp.json` for a hardcoded secret or an `http://` server. Loopback URLs and ordinary rule prose stay quiet.
 - `repolens mcp config` prints the RepoLens MCP server entry. It writes `.cursor/mcp.json` or `.mcp.json` only when `--write` is `cursor`, `claude`, or `both`. The MCP server also exposes `repolens_what_breaks`.
 - A Slow Brain prompt includes the newest local feedback-down notes, capped at 12 entries and 1,500 characters. Notes with no text are left out.
@@ -21,6 +22,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The leadership sentence names each area once, as in "5 items in P2 Reliability and 4 in P3 Architecture." Model notes that share a title gain the function name at that line.
+- Near-duplicate findings keep a confirmed measurement over a model note. Source order is scanner, then graph, then architecture, then Fast Brain, then the model. A higher model severity does not replace the measurement.
+- The selfdog menu asks for a choice from 1 to 7, including `whole`.
 - The opening states a clear release gate once, in the leadership reading. The trailing release-gate bullet is gone. The architect reading and the developer reading are one sentence each.
 - The report no longer carries a theme list. Checklist is the coverage record in the JSON, Markdown, and HTML files. Module dependencies stays after Change-set scope in the HTML page, the same place as in Markdown. An unanswered checklist question appears once in Durability gaps. The terminal summary prints checklist coverage, such as 40/52 (77%), on the review-completeness line.
 - Checklist band bars are labeled with counts, such as 18/27, so they are not read as the penalized band confidence percentages. Complexity hotspot names are shown in full, and the chart widens so the name and the cyclomatic / cognitive pair both stay inside the picture.

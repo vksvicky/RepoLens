@@ -247,3 +247,45 @@ def test_opening_states_the_clear_gate_once() -> None:
     assert "P1, P2, and P3" in architects
     assert developers.count(".") == 1
     assert "file" in developers and "review note" in developers
+
+
+def test_leadership_names_each_area_once() -> None:
+    """The sentence already said confirmed. The area names keep their capitals."""
+    confirmed = [
+        Issue(
+            severity=Severity.MEDIUM,
+            priority="P2",
+            category="rel.edge_cases",
+            file=f"src/rel_{index}.py",
+            line=1,
+            title=f"Reliability {index}",
+            explanation="Measured.",
+            recommendedFix="Fix it.",
+            source="scanner",
+        )
+        for index in range(5)
+    ]
+    confirmed.extend(
+        Issue(
+            severity=Severity.LOW,
+            priority="P3",
+            category="arch.kiss",
+            file=f"src/arch_{index}.py",
+            line=1,
+            title=f"Architecture {index}",
+            explanation="Measured.",
+            recommendedFix="Fix it.",
+            source="heuristic",
+        )
+        for index in range(4)
+    )
+    report = FindingReport(confidence=75, summary=Summary(), issues=confirmed)
+    report.summary = report.recount_summary()
+    markdown = render_markdown(report, mode="review", commit_go="n/a", push_go="n/a")
+    leadership = _between(markdown, "### For leadership", "### For product")
+    assert (
+        "Scanners and Fast Brain confirmed 5 items in P2 Reliability "
+        "and 4 in P3 Architecture."
+    ) in leadership
+    assert "confirmed items" not in leadership
+    assert "p2 reliability" not in leadership

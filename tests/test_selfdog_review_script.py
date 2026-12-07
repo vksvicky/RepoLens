@@ -38,6 +38,8 @@ def test_selfdog_review_runs_the_full_audit_on_this_checkout() -> None:
     assert "--dry-run" in text
     assert "SELFDOG_COPY" in text
     assert 'exec bash "$copy"' in text
+    assert 'read -r -p "Choice [1-7]: "' in text
+    assert "Choice [1-6]" not in text
 
 
 def test_selfdog_with_no_arguments_opens_the_menu() -> None:

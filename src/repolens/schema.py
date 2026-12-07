@@ -22,6 +22,25 @@ FixTiming = Literal["immediately", "before launch", "after launch", "if time per
 IssueSource = Literal["scanner", "heuristic", "llm", "graph", "architecture"]
 
 
+class CodeFlowStep(BaseModel):
+    """One location on an imported defect path, or a note that steps were cut."""
+
+    file: str = ""
+    line: int = Field(default=0, ge=0)
+    message: str = ""
+    omitted: int | None = Field(default=None, ge=1)
+
+    @model_validator(mode="after")
+    def location_or_note(self) -> CodeFlowStep:
+        if self.omitted is not None:
+            if self.file or self.line:
+                raise ValueError("An omission note has no location")
+            return self
+        if not self.file or self.line < 1:
+            raise ValueError("A path step needs a file and a line")
+        return self
+
+
 class Issue(BaseModel):
     severity: Severity
     priority: Priority
@@ -61,6 +80,8 @@ class Issue(BaseModel):
     clusteredCount: int | None = Field(default=None, ge=1)
     # Phase 6.x / #14: multi-source provenance for collapsed SCA rows.
     evidenceSources: list[str] = Field(default_factory=list)
+    # Imported SARIF path. Empty when the result has no in-repo code flow.
+    codeFlow: list[CodeFlowStep] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def require_impact_and_example_for_high(self) -> Issue:

@@ -46,6 +46,47 @@ def _issue(
     )
 
 
+def test_repeated_model_titles_gain_the_function_name(tmp_path: Path) -> None:
+    """Five cards with one title are hard to scan. The function name tells them apart."""
+    from repolens.issue_hygiene import disambiguate_repeated_titles
+
+    source = tmp_path / "src" / "app.py"
+    source.parent.mkdir()
+    source.write_text(
+        "def render_report():\n"
+        "    return 1\n"
+        "\n"
+        "def write_html():\n"
+        "    return 2\n",
+        encoding="utf-8",
+    )
+    shared = "Complex function with multiple control paths"
+    first = _issue(
+        source="llm",
+        file="src/app.py",
+        line=1,
+        title=shared,
+        category="arch.readability_complexity",
+    )
+    second = _issue(
+        source="llm",
+        file="src/app.py",
+        line=4,
+        title=shared,
+        category="arch.readability_complexity",
+    )
+    unique = _issue(source="llm", file="src/app.py", line=1, title="A different note")
+    measured = _issue(source="heuristic", file="src/app.py", line=1, title=shared)
+    kept = disambiguate_repeated_titles(
+        [first, second, unique, measured],
+        root=tmp_path,
+    )
+    assert kept[0].title == f"{shared} (render_report)"
+    assert kept[1].title == f"{shared} (write_html)"
+    assert kept[2].title == "A different note"
+    assert kept[3].title == shared
+
+
 def test_llm_echo_on_the_same_line_is_dropped_and_cannot_raise_severity() -> None:
     measured = _issue(
         source="heuristic",

@@ -116,12 +116,14 @@ Also: `// repolens:disable-next-line` (JS/TS/Go), and `# repolens:disable` … `
 | Normalised title + category | ≥2 dismissals with the same title shape |
 | Category alone | ≥2 dismissals |
 
-Scanner findings are never auto-demoted this way. Local-only — not Sourcery-style cloud learning. Turn off with:
+Scanner findings are never auto-demoted this way. Local-only — not Sourcery-style cloud learning. Turn the demotion off with:
 
 ```toml
 [deep]
 feedback_calibrations = false
 ```
+
+A later Slow Brain prompt also receives the newest notes that have text. The block stops at 12 entries or 1,500 characters. A feedback event with no note is left out.
 
 ### Critical self-consistency (optional, cost-aware)
 

@@ -46,6 +46,7 @@ _TAG_SECTION = (
     f"{_LEGEND}</section>"
 )
 _ORDERED = re.compile(r"^\d+\. (.+)$")
+_OMITTED_STEP = re.compile(r"^\d+ steps? omitted$")
 _FENCE = re.compile(r"^```")
 _RULE = re.compile(r"^:?-+:?$")
 
@@ -140,6 +141,29 @@ def _quote(lines: list[str], start: int) -> tuple[int, str]:
     return index, f"<blockquote>{''.join(chunks)}</blockquote>"
 
 
+def _path_trace(lines: list[str], start: int) -> tuple[int, str]:
+    index = start + 1
+    while index < len(lines) and not lines[index].strip():
+        index += 1
+    items: list[str] = []
+    while index < len(lines):
+        numbered = _ORDERED.match(lines[index])
+        if numbered is None:
+            break
+        text = numbered.group(1).strip()
+        if _OMITTED_STEP.fullmatch(text):
+            items.append(f'<li class="omit">{escape(text)}</li>')
+        else:
+            items.append(f"<li>{_inline(text)}</li>")
+        index += 1
+    if not items:
+        return start, ""
+    return index, (
+        '<p><strong>Path</strong></p>'
+        f'<ol class="trace">{"".join(items)}</ol>'
+    )
+
+
 def _list(lines: list[str], start: int) -> tuple[int, str]:
     ordered = _ORDERED.match(lines[start]) is not None
     items: list[str] = []
@@ -221,6 +245,13 @@ def _markdown_to_html(markdown: str) -> str:
             if item is not None:
                 contents.append(item)
             index += 1
+        elif line == "- **Path:**":
+            next_index, block = _path_trace(lines, index)
+            if block:
+                parts.append(block)
+                index = next_index
+                continue
+            index, block = _list(lines, index)
         elif line.startswith("- ") or _ORDERED.match(line):
             index, block = _list(lines, index)
         elif not line.strip():
@@ -290,6 +321,10 @@ p.tags { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0.9rem 0 0.5rem; 
 article.finding h3, article.explain h3 { margin: 0.4rem 0 0.7rem; }
 article.finding ul, article.explain ul { margin: 0.4rem 0 0.6rem; padding-left: 1.25rem; }
 article.finding li, article.explain li { margin: 0.35rem 0; }
+article.finding ol.trace { list-style: none; margin: 0.35rem 0 0.8rem; padding: 0; }
+article.finding ol.trace li { margin: 0; padding: 0.12rem 0 0.12rem 0.7rem;
+                              border-left: 3px solid #64748b; font-size: 0.92rem; }
+article.finding ol.trace li.omit { border-left-style: dashed; font-style: italic; }
 article.finding pre, article.explain pre { margin: 0.9rem 0 0.4rem; }
 main p { margin: 0.75rem 0; }
 table { border-collapse: collapse; width: 100%; margin: 1.1rem 0; }

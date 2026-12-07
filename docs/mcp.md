@@ -12,6 +12,14 @@ Entry point: `repolens-mcp`.
 
 ## Cursor / Claude config
 
+Print the entry. This does not change an editor file:
+
+```bash
+repolens mcp config --path /absolute/path/to/your/repo
+```
+
+Write it only when you pass `--write`. `cursor` updates `.cursor/mcp.json` in that repo. `claude` updates `.mcp.json`. `both` writes both. Other servers already in the file stay. A file that is not a JSON object, or an `mcpServers` value that is not an object, is left unchanged.
+
 ```json
 {
   "mcpServers": {
@@ -31,11 +39,13 @@ Entry point: `repolens-mcp`.
 | `repolens_would_create_cycle(from, to)` | Explicit cycle-group detail |
 | `repolens_query_dependencies(file)` / `repolens_query_dependents(file)` | Reachability only |
 | `repolens_get_legal_imports(file)` | **G4:** DSL `allowed_imports` ∩ analysed modules |
+| `repolens_what_breaks(paths)` | Callers, companions, and tests for comma-separated changed files. Same facts as `repolens breaks`. No model. |
 
 Hot path is deterministic (grimp + in-memory BFS). **No LLM** inside these tools. Latency budget: local graph analysis for the repo root, then millisecond queries.
 
 ## Related CLI
 
+- `repolens mcp config` — print the server entry, or write it with `--write`
 - `repolens check --diff` — G2 cyclicity ratchet  
 - `repolens check architecture` — G4 boundary verify + FAS candidates  
 

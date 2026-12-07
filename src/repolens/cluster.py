@@ -14,8 +14,15 @@ _SEV_RANK = {
     Severity.LOW: 1,
 }
 
-# Higher wins severity ties: scanner > llm > heuristic.
-_SOURCE_RANK = {"scanner": 3, "llm": 2, "heuristic": 1}
+# A confirmed measurement outranks a model note, then severity breaks a tie.
+# scanner > graph > architecture > heuristic > llm.
+_SOURCE_RANK = {
+    "scanner": 5,
+    "graph": 4,
+    "architecture": 3,
+    "heuristic": 2,
+    "llm": 1,
+}
 
 _THEME_FAMILY = {
     "heuristic.gitignore_secrets": "secrets_hygiene",
@@ -58,19 +65,27 @@ def _cluster_key(issue: Issue) -> tuple[str, str, str]:
     return (_norm_file(issue.file), _theme_family(issue.category), identity)
 
 
+def _source_rank(issue: Issue) -> int:
+    return _SOURCE_RANK.get((issue.source or "").strip().lower(), 0)
+
+
 def _prefer(candidate: Issue, existing: Issue) -> bool:
-    """True if candidate should replace existing (higher severity, then source rank)."""
+    """True when the candidate should replace the row already kept.
+
+    Source comes first, so a model note cannot replace a scanner, graph,
+    architecture, or Fast Brain finding. Severity decides only inside one source.
+    """
+    cand_src = _source_rank(candidate)
+    exist_src = _source_rank(existing)
+    if cand_src != exist_src:
+        return cand_src > exist_src
     cand_sev = _SEV_RANK[candidate.severity]
     exist_sev = _SEV_RANK[existing.severity]
-    if cand_sev != exist_sev:
-        return cand_sev > exist_sev
-    cand_src = _SOURCE_RANK.get((candidate.source or "").strip().lower(), 0)
-    exist_src = _SOURCE_RANK.get((existing.source or "").strip().lower(), 0)
-    return cand_src > exist_src
+    return cand_sev > exist_sev
 
 
 def cluster_near_duplicates(issues: list[Issue]) -> list[Issue]:
-    """Collapse near-duplicates; keep highest severity; set ``clusteredCount``."""
+    """Collapse near-duplicates. Keep the confirmed source, then the higher severity."""
     best: dict[tuple[str, str, str], Issue] = {}
     counts: dict[tuple[str, str, str], int] = {}
     order: list[tuple[str, str, str]] = []

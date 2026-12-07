@@ -917,7 +917,7 @@ Use **Phase 6.7 suppressions**:
 
 Suppressed rows leave fail-on and SARIF, but stay listed under **Suppressed** in Markdown. See [rules.md](./rules.md#suppress-a-finding-so-it-stops-nagging-phase-67).
 
-`feedback down` also logs local events used for soft FP calibrations (LLM/heuristic only). Optional Critical consistency: `[deep].critical_consistency = "heuristic"` or `"llm"` (default off).
+`feedback down` also logs local events used for soft FP calibrations (LLM/heuristic only). When the note has text, the newest notes are added to the next Slow Brain prompt, capped at 12 entries and 1,500 characters. Optional Critical consistency: `[deep].critical_consistency = "heuristic"` or `"llm"` (default off).
 
 ## Do you publish detection F1 / “beats Semgrep” numbers?
 

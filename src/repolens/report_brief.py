@@ -125,19 +125,38 @@ def _for_everyone(report: FindingReport, rows: tuple[AreaRow, ...], gate: str) -
     return "Has issues. Read the notes before calling this code good."
 
 
+def _join_and(phrases: list[str]) -> str:
+    if not phrases:
+        return ""
+    if len(phrases) == 1:
+        return phrases[0]
+    if len(phrases) == 2:
+        return f"{phrases[0]} and {phrases[1]}"
+    return ", ".join(phrases[:-1]) + ", and " + phrases[-1]
+
+
 def _where(rows: tuple[AreaRow, ...], field: str) -> str:
-    parts: list[str] = []
+    counted: list[tuple[int, str]] = []
     for row in rows:
         count = row.notes if field == "notes" else row.confirmed
-        if not count:
-            continue
-        if field == "notes":
-            phrase = _count_phrase(count, "review note", "review notes")
-            parts.append(f"{phrase} on {row.area.lower()}")
+        if count:
+            counted.append((count, row.area))
+    if not counted:
+        return ""
+    if field == "notes":
+        phrases = [
+            f"{_count_phrase(count, 'review note', 'review notes')} on {area}"
+            for count, area in counted
+        ]
+        return _join_and(phrases)
+    phrases = []
+    for index, (count, area) in enumerate(counted):
+        if index == 0:
+            noun = "item" if count == 1 else "items"
+            phrases.append(f"{count} {noun} in {area}")
         else:
-            phrase = _count_phrase(count, "confirmed item", "confirmed items")
-            parts.append(f"{phrase} in {row.area.lower()}")
-    return ", ".join(parts)
+            phrases.append(f"{count} in {area}")
+    return _join_and(phrases)
 
 
 def _for_leadership(

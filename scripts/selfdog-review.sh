@@ -87,7 +87,7 @@ EOF
 ask_choice() {
   local picked=""
   while true; do
-    read -r -p "Choice [1-6]: " picked
+    read -r -p "Choice [1-7]: " picked
     case "$picked" in
       1|full) choice="full"; return ;;
       2|html) choice="html"; return ;;
