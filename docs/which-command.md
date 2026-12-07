@@ -376,6 +376,7 @@ A plugin would not embed a second scanner. It would run the CLI and show the res
 | “Review Change-Set” | Recommended command 1 PR variant (`--git-diff auto`, no `--full`) | **Now** as CLI. Plugin command palette entry is future. |
 | “Open Latest Audit Report” | Open newest `gate_review_report_*.md` under `--out` | Future plugin. Today: open the Markdown path from the CLI summary. |
 | “Show dependencies” | `repolens graph deps` / `dependents` | **Now** in `editors/vscode/` (Python file open). CLI too. |
+| “Show the repository map” | `repolens graph map` | **Now** as CLI. A review does not write that map. |
 | “Would this import cycle?” | `repolens graph would-cycle` | **Now** in `editors/vscode/`. |
 | Code action “Why this cycle” | `repolens graph breakup --format json` | **Now** in `editors/vscode/`. |
 | Button “Preview cut” | `repolens graph breakup --omit-edge …` | **Now** in `editors/vscode/`. |

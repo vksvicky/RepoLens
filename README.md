@@ -62,6 +62,8 @@ From a clone, for contributors: `pip install -e ".[dev]"`. Optional extras (`sca
 | `repolens explain` | One finding, with a diagram |
 | `repolens export` | Full gate HTML (`--report-html`), evidence zip, or board summary. PDF needs pandoc |
 | `repolens check --diff` | Cyclicity ratchet for CI. Baseline: `repolens baseline` |
+| `repolens breaks` | Callers, missing companions, and importing tests for a git change |
+| `repolens graph map` | Dependency outline, package rollup, and communities. A review does not write that map |
 
 What is checked, and how to turn a rule off: [rules.md](https://github.com/vksvicky/RepoLens/blob/main/docs/rules.md).
 
