@@ -122,7 +122,7 @@ def test_reported_hotspots_are_not_critical_or_high() -> None:
         "src/repolens/heuristics/runner.py": {"run_heuristics"},
         "src/repolens/benchmark.py": {"score_actionability"},
         "scripts/guided/argv.py": {"build_argv"},
-        "src/repolens/report_sections.py": {"_render_provenance_section"},
+        "src/repolens/report_provenance.py": {"_render_provenance_section"},
         "src/repolens/pipeline/run_collect.py": {"_load_review_inventory"},
         "src/repolens/sarif_import.py": {"_issues_from_run"},
         "src/repolens/complexity/python_ast.py": {"_cog_node"},

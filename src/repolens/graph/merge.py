@@ -13,9 +13,9 @@ from repolens.graph.types import (
 )
 
 
-def merge_graph_results(
-    parts: list[GraphResult], *, config: GraphConfig
-) -> GraphResult:
+def _unique_edges(
+    parts: list[GraphResult],
+) -> tuple[list[ImportEdge], list[str], list[str]]:
     edges: list[ImportEdge] = []
     seen: set[tuple[str, str, int]] = set()
     gaps: list[str] = []
@@ -29,13 +29,12 @@ def merge_graph_results(
                 continue
             seen.add(key)
             edges.append(edge)
-    if not parts:
-        return GraphResult(status=GraphStatus.SKIPPED, durability_gaps=["graph: empty"])
+    return edges, gaps, packages
 
-    gated = [e for e in edges if _passes_gate(e, config)]
-    pairs = [(e.importer, e.imported) for e in gated]
-    sccs = strongly_connected_components(pairs)
-    cyclic = [s for s in sccs if len(s) >= 2]
+
+def _cycle_groups(gated: list[ImportEdge]) -> tuple[list[CycleGroup], list[list[str]]]:
+    pairs = [(edge.importer, edge.imported) for edge in gated]
+    cyclic = [scc for scc in strongly_connected_components(pairs) if len(scc) >= 2]
     cycles: list[CycleGroup] = []
     for scc in cyclic:
         scc_set = set(scc)
@@ -48,38 +47,58 @@ def merge_graph_results(
             None,
         )
         cycles.append(CycleGroup(modules=scc, representative_edge=representative))
+    return cycles, cyclic
 
-    produced = bool(edges)
+
+def _status_without_edges(parts: list[GraphResult], gaps: list[str]) -> GraphStatus:
     statuses = {part.status for part in parts}
+    if any(part.status is GraphStatus.FAILED for part in parts):
+        return GraphStatus.FAILED
+    if statuses <= {GraphStatus.SKIPPED}:
+        return GraphStatus.SKIPPED
+    if GraphStatus.OK in statuses or GraphStatus.PARTIAL in statuses:
+        return GraphStatus.PARTIAL if gaps else GraphStatus.OK
+    if gaps:
+        return GraphStatus.PARTIAL
+    return GraphStatus.SKIPPED
+
+
+def _status_with_edges(parts: list[GraphResult], gaps: list[str]) -> GraphStatus:
     any_failed = any(part.status is GraphStatus.FAILED for part in parts)
-    if not produced:
-        if any_failed:
-            status = GraphStatus.FAILED
-        elif statuses <= {GraphStatus.SKIPPED}:
-            status = GraphStatus.SKIPPED
-        elif GraphStatus.OK in statuses or GraphStatus.PARTIAL in statuses:
-            status = GraphStatus.PARTIAL if gaps else GraphStatus.OK
-        elif gaps:
-            status = GraphStatus.PARTIAL
-        else:
-            status = GraphStatus.SKIPPED
-    elif gaps or any_failed or GraphStatus.PARTIAL in statuses:
-        status = GraphStatus.PARTIAL
-    else:
-        status = GraphStatus.OK
-    workspace_packages = tuple(
-        dict.fromkeys(name for part in parts for name in part.workspace_packages)
-    )
+    if gaps or any_failed or GraphStatus.PARTIAL in {part.status for part in parts}:
+        return GraphStatus.PARTIAL
+    return GraphStatus.OK
+
+
+def _merged_module_names(
+    parts: list[GraphResult], workspace_packages: tuple[str, ...]
+) -> list[str]:
     seen: set[str] = set()
-    module_names: list[str] = []
+    names: list[str] = []
     for part in parts:
         for name in part.module_names:
             if name in workspace_packages or name in seen:
                 continue
             seen.add(name)
-            module_names.append(name)
+            names.append(name)
+    return names
+
+
+def merge_graph_results(parts: list[GraphResult], *, config: GraphConfig) -> GraphResult:
+    edges, gaps, packages = _unique_edges(parts)
+    if not parts:
+        return GraphResult(status=GraphStatus.SKIPPED, durability_gaps=["graph: empty"])
+
+    gated = [edge for edge in edges if _passes_gate(edge, config)]
+    cycles, cyclic = _cycle_groups(gated)
+    workspace_packages = tuple(
+        dict.fromkeys(name for part in parts for name in part.workspace_packages)
+    )
+    module_names = _merged_module_names(parts, workspace_packages)
     return GraphResult(
-        status=status,
+        status=(
+            _status_with_edges(parts, gaps) if edges else _status_without_edges(parts, gaps)
+        ),
         packages=list(dict.fromkeys(packages)),
         edges=edges,
         gated_edges=gated,

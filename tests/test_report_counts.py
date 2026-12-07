@@ -137,7 +137,7 @@ def test_model_note_is_visible_and_not_counted() -> None:
     assert "### For product" in md
     assert "### For architects" in md
     assert "### For developers" in md
-    assert "Confirmed: 1 Medium. Review notes: 1 High." in md
+    assert "Confirmed: 1 Medium. Review notes, ranked by the model: 1 High." in md
     assert md.count("Confirmed: 1 Medium.") == 1
     assert "Function is overly complex" not in md.split("## P2 —", 1)[0]
     verdict = "Gate passed — 0 blockers (1 confirmed item, 1 AI review note)."
@@ -152,6 +152,8 @@ def test_model_note_is_visible_and_not_counted() -> None:
     assert reliability["confirmed"] == 1
     assert reliability["reviewNotes"] == 1
     assert reliability["nextStep"] == "Fix the confirmed items and read the notes"
+    assert payload["forEveryone"].startswith("Has issues.")
+    assert "They do not hold the release." in payload["forEveryone"]
 
 
 def _listed_notes(count: int) -> list[Issue]:
@@ -182,7 +184,7 @@ def test_fewer_than_ten_issues_are_named_and_ten_are_counted() -> None:
     named_opening = named.split("## P2 —", 1)[0]
     assert "Gate passed — 0 blockers (0 confirmed items, 9 AI review notes)." in named_opening
     assert "| P2 Reliability | 0 | 9 |" in named_opening
-    assert "Review notes: 9 Low." in named_opening
+    assert "Review notes, ranked by the model: 9 Low." in named_opening
     assert "Listed note 0" not in named_opening
     assert "Listed note 0" in named.split("## P2 —", 1)[1]
 
@@ -193,8 +195,8 @@ def test_fewer_than_ten_issues_are_named_and_ten_are_counted() -> None:
     counted_verdict = "Gate passed — 0 blockers (0 confirmed items, 10 AI review notes)."
     assert counted_verdict in opening
     assert "| P2 Reliability | 0 | 10 |" in opening
-    assert "Review notes: 10 Low." in opening
-    assert opening.count("Review notes: 10 Low.") == 1
+    assert "Review notes, ranked by the model: 10 Low." in opening
+    assert opening.count("Review notes, ranked by the model: 10 Low.") == 1
     assert opening.count(counted_verdict) == 1
     assert "Listed note 0" not in opening
     assert "Listed note 0" in band

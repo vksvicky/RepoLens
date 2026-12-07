@@ -105,7 +105,10 @@ def test_print_summary_names_model_notes_outside_the_gate_counts() -> None:
     with patch.object(export_mod, "console", fake):
         export_mod._print_summary(95, 10, report, dry_run=False)
     text = buf.getvalue()
-    sentence = "Has issues. Read the notes before calling this code good."
+    sentence = (
+        "The release gate passed. The notes are a reading list for a person. "
+        "They do not hold the release."
+    )
     assert text.count(sentence) == 1
     assert "Gate passed — 0 blockers (0 confirmed items, 1 AI review note)." in text
     assert "For leadership" not in text
@@ -122,7 +125,8 @@ def test_print_summary_names_model_notes_outside_the_gate_counts() -> None:
     assert "P3 Architecture" in text
     assert "Gate confidence" in text
     assert "Summary" in text
-    assert "Read the notes before the release decision" in text
+    assert "Read the notes. They do not hold the release." in text
+    assert "Has issues" not in text
     assert "Gate high" not in text
     assert "2 high" not in text
 
@@ -196,7 +200,7 @@ def test_print_summary_lists_fewer_than_ten_issues_and_counts_from_ten() -> None
     listed_text = _summary_text(listed)
     assert "Gate passed — 0 blockers (0 confirmed items, 9 AI review notes)." in listed_text
     assert "Issues identified" not in listed_text
-    assert "Review notes: 9 Low." in listed_text
+    assert "Review notes, ranked by the model: 9 Low." in listed_text
     assert "Listed note 0" not in listed_text
     assert "Listed note 8" not in listed_text
     assert "Each issue is listed in the report." not in listed_text
@@ -214,7 +218,7 @@ def test_print_summary_lists_fewer_than_ten_issues_and_counts_from_ten() -> None
     assert ten in counted_text
     assert "1 confirmed item, 9 review notes." in counted_text
     assert counted_text.count("1 confirmed item, 9 review notes.") == 1
-    assert "Confirmed: 1 Medium. Review notes: 9 Low." in counted_text
+    assert "Confirmed: 1 Medium. Review notes, ranked by the model: 9 Low." in counted_text
     assert counted_text.count(ten) == 1
     assert "Each issue is listed in the report." not in counted_text
     assert "Listed note 0" not in counted_text

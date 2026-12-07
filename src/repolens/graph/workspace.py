@@ -266,6 +266,29 @@ def _detect_cargo(root: Path) -> WorkspaceManifest | None:
     )
 
 
+def _go_member(root: Path, token: str) -> WorkspaceMember | None:
+    if token.startswith("./"):
+        token = token[2:]
+    member_path = root / token
+    if not member_path.is_dir():
+        return None
+    rel = str(member_path.relative_to(root)).replace("\\", "/")
+    return WorkspaceMember(name=rel.replace("/", "."), path=rel)
+
+
+def _explicit_use_token(stripped: str) -> str | None:
+    if not stripped.startswith("use "):
+        return None
+    return stripped[4:].strip().strip("'\"")
+
+
+def _block_use_token(line: str) -> str | None:
+    match = _GO_USE.match(line) or re.match(r"""^\s*\./([^\s]+)\s*$""", line)
+    if match is None:
+        return None
+    return match.group(1)
+
+
 def _detect_go_work(root: Path) -> WorkspaceManifest | None:
     work = root / "go.work"
     if not work.is_file():
@@ -285,21 +308,12 @@ def _detect_go_work(root: Path) -> WorkspaceManifest | None:
         if in_use and stripped == ")":
             in_use = False
             continue
-        if stripped.startswith("use "):
-            token = stripped[4:].strip().strip("'\"")
-            if token.startswith("./"):
-                token = token[2:]
-            member_path = root / token
-            if member_path.is_dir():
-                rel = str(member_path.relative_to(root)).replace("\\", "/")
-                members.append(WorkspaceMember(name=rel.replace("/", "."), path=rel))
+        token = _explicit_use_token(stripped)
+        if token is None and in_use:
+            token = _block_use_token(line)
+        if token is None:
             continue
-        if in_use:
-            m = _GO_USE.match(line) or re.match(r"""^\s*\./([^\s]+)\s*$""", line)
-            if m:
-                token = m.group(1)
-                member_path = root / token
-                if member_path.is_dir():
-                    rel = str(member_path.relative_to(root)).replace("\\", "/")
-                    members.append(WorkspaceMember(name=rel.replace("/", "."), path=rel))
+        member = _go_member(root, token)
+        if member is not None:
+            members.append(member)
     return WorkspaceManifest(kind="go", root=root, members=members)

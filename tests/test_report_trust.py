@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from repolens.coverage import CoverageResult, answer_measured_checklist, is_lazy_na_reason
+from repolens.coverage import (
+    CoverageResult,
+    answer_measured_checklist,
+    close_unscored_checklist,
+    is_lazy_na_reason,
+)
 from repolens.issue_hygiene import (
     drop_llm_echoes,
     drop_testing_denials,
@@ -134,29 +139,26 @@ def test_supply_chain_is_answered_when_osv_or_trivy_ran() -> None:
     answer_measured_checklist(
         coverage,
         [ScannerRun(tool="osv", status="ran"), ScannerRun(tool="trivy", status="ran")],
-        scores_present=False,
     )
     assert coverage.covered == ["sec.deps_supply_chain"]
     assert "sec.deps_supply_chain" not in coverage.missed
     assert "OSV and Trivy ran" in coverage.covered_notes["sec.deps_supply_chain"]
 
     untouched = CoverageResult(missed=["sec.deps_supply_chain"])
-    answer_measured_checklist(
-        untouched,
-        [ScannerRun(tool="osv", status="skipped")],
-        scores_present=True,
-    )
+    answer_measured_checklist(untouched, [ScannerRun(tool="osv", status="skipped")])
     assert untouched.missed == ["sec.deps_supply_chain"]
 
 
 def test_score_question_does_not_apply_when_the_review_emits_no_scores() -> None:
     coverage = CoverageResult(missed=["arch.scores", "arch.kiss"])
-    answer_measured_checklist(coverage, [], scores_present=False)
+    answer_measured_checklist(coverage, [])
+    close_unscored_checklist(coverage)
     assert coverage.na["arch.scores"].startswith("This review does not emit 1–10 scores.")
     assert coverage.missed == ["arch.kiss"]
 
     answered = CoverageResult(covered=["arch.scores"], missed=["arch.kiss"])
-    answer_measured_checklist(answered, [], scores_present=False)
+    answer_measured_checklist(answered, [])
+    close_unscored_checklist(answered)
     assert answered.covered == ["arch.scores"]
     assert "arch.scores" not in answered.na
 

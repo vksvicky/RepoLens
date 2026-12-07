@@ -225,43 +225,52 @@ def _finding(lines: list[str], start: int) -> tuple[int, str]:
     )
 
 
+def _take_markdown_block(
+    lines: list[str],
+    index: int,
+    parts: list[str],
+    contents: list[tuple[str, str]],
+) -> int:
+    line = lines[index]
+    block = ""
+    if _SEV.match(line):
+        index, block = _finding(lines, index)
+    elif line.startswith("```"):
+        index, block = _fence(lines, index)
+    elif line.startswith("|"):
+        index, block = _table(lines, index)
+    elif line.startswith(">"):
+        index, block = _quote(lines, index)
+    elif line.startswith("#"):
+        block, item = _heading(line)
+        if item is not None:
+            contents.append(item)
+        index += 1
+    elif line == "- **Path:**":
+        next_index, block = _path_trace(lines, index)
+        if block:
+            parts.append(block)
+            return next_index
+        index, block = _list(lines, index)
+    elif line.startswith("- ") or _ORDERED.match(line):
+        index, block = _list(lines, index)
+    elif not line.strip():
+        return index + 1
+    else:
+        block = f"<p>{_inline(line)}</p>"
+        index += 1
+    if block:
+        parts.append(block)
+    return index
+
+
 def _markdown_to_html(markdown: str) -> str:
     lines = markdown.splitlines()
     parts: list[str] = []
     contents: list[tuple[str, str]] = []
     index = 0
     while index < len(lines):
-        line = lines[index]
-        if _SEV.match(line):
-            index, block = _finding(lines, index)
-        elif line.startswith("```"):
-            index, block = _fence(lines, index)
-        elif line.startswith("|"):
-            index, block = _table(lines, index)
-        elif line.startswith(">"):
-            index, block = _quote(lines, index)
-        elif line.startswith("#"):
-            block, item = _heading(line)
-            if item is not None:
-                contents.append(item)
-            index += 1
-        elif line == "- **Path:**":
-            next_index, block = _path_trace(lines, index)
-            if block:
-                parts.append(block)
-                index = next_index
-                continue
-            index, block = _list(lines, index)
-        elif line.startswith("- ") or _ORDERED.match(line):
-            index, block = _list(lines, index)
-        elif not line.strip():
-            index += 1
-            continue
-        else:
-            block = f"<p>{_inline(line)}</p>"
-            index += 1
-        if block:
-            parts.append(block)
+        index = _take_markdown_block(lines, index, parts, contents)
     if not contents:
         return "".join(parts)
     items = "".join(

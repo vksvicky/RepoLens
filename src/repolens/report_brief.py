@@ -56,7 +56,7 @@ def _next_step(confirmed: int, notes: int) -> str:
     if confirmed:
         return "Fix the confirmed items"
     if notes:
-        return "Read the notes before the release decision"
+        return "Read the notes. They do not hold the release."
     return "Nothing in this area"
 
 
@@ -117,12 +117,15 @@ def _for_everyone(report: FindingReport, rows: tuple[AreaRow, ...], gate: str) -
         return "Has issues. The release gate failed. Do not call this code good yet."
     if confirmed and notes:
         return (
-            "Has issues. Confirmed items need a fix, and the notes need a person "
-            "to read them, before calling this code good."
+            "Has issues. Confirmed items need a fix before calling this code good. "
+            "The notes are a reading list. They do not hold the release."
         )
     if confirmed:
         return "Has issues. Confirmed items need a fix before calling this code good."
-    return "Has issues. Read the notes before calling this code good."
+    return (
+        "The release gate passed. The notes are a reading list for a person. "
+        "They do not hold the release."
+    )
 
 
 def _join_and(phrases: list[str]) -> str:
@@ -251,7 +254,7 @@ def seriousness_line(report: FindingReport) -> str:
     if confirmed_tally:
         parts.append(f"Confirmed: {confirmed_tally}.")
     if notes_tally:
-        parts.append(f"Review notes: {notes_tally}.")
+        parts.append(f"Review notes, ranked by the model: {notes_tally}.")
     return " ".join(parts)
 
 

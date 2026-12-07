@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import logging
 from pathlib import Path
 
 from repolens.schema import Issue
@@ -28,6 +29,7 @@ def _repo_file(root: Path, relative: str) -> bool:
     try:
         candidate.relative_to(root.resolve())
     except ValueError:
+        logging.getLogger(__name__).debug("handled expected error", exc_info=True)
         return False
     return candidate.is_file()
 
@@ -116,6 +118,7 @@ def _read_repo_text(root: Path, relative: str) -> str:
     try:
         return (root / relative).read_text(encoding="utf-8", errors="replace")
     except OSError:
+        logging.getLogger(__name__).debug("handled expected error", exc_info=True)
         return ""
 
 
@@ -125,6 +128,7 @@ def _innermost_function(source: str, line: int) -> str:
     try:
         tree = ast.parse(source)
     except SyntaxError:
+        logging.getLogger(__name__).debug("handled expected error", exc_info=True)
         return ""
     best_name = ""
     best_span: int | None = None

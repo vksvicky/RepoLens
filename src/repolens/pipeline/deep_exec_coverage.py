@@ -187,6 +187,7 @@ def _stamp_coverage_and_themes(job: DeepJob) -> FindingReport:
     degraded_passes = job.degraded_passes
     from repolens.coverage import (
         answer_measured_checklist,
+        close_unscored_checklist,
         drop_closed_checklist_gaps,
         explain_missed_id,
         reopen_hollow_bands,
@@ -195,11 +196,9 @@ def _stamp_coverage_and_themes(job: DeepJob) -> FindingReport:
     from repolens.schema import CoverageBlock
 
     coverage = reopen_hollow_bands(coverage, report.durabilityGaps)
-    answer_measured_checklist(
-        coverage,
-        scanner_runs or [],
-        scores_present=report.scores is not None,
-    )
+    answer_measured_checklist(coverage, scanner_runs or [])
+    if report.scores is None:
+        close_unscored_checklist(coverage)
     report = _apply_coverage_metrics(
         report,
         coverage,

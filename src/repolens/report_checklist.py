@@ -40,8 +40,9 @@ def _render_durability_gaps_section(report: FindingReport) -> list[str]:
     return lines
 
 
-def _render_coverage_section(report: FindingReport) -> list[str]:
-    """Render checklist coverage when deep-mode coverage or coverage gaps exist."""
+def _checklist_counts(
+    report: FindingReport,
+) -> tuple[list[str], dict[str, str], list[str]] | None:
     cov = report.coverage
     na_from_gaps = parse_coverage_notes(report.durabilityGaps)
     missed_from_gaps = [
@@ -49,18 +50,78 @@ def _render_coverage_section(report: FindingReport) -> list[str]:
         for g in report.durabilityGaps
         if g.startswith("coverage:") and "missed" in g.lower()
     ]
-
     if cov is None and not na_from_gaps and not missed_from_gaps:
-        return []
-
+        return None
     covered = list(cov.covered) if cov is not None else []
     na = dict(cov.na) if cov is not None else dict(na_from_gaps)
     if cov is None:
         for cid, reason in na_from_gaps.items():
             na.setdefault(cid, reason)
     missed = list(cov.missed) if cov is not None else list(missed_from_gaps)
+    return covered, na, missed
 
-    lines: list[str] = [
+
+def _not_answered_lines(report: FindingReport, missed: list[str]) -> list[str]:
+    if not missed:
+        return []
+    cov = report.coverage
+    stored = dict(cov.missedNotes) if cov is not None else {}
+    lines = ["### Not answered", ""]
+    for cid in missed:
+        sentence = stored.get(cid) or explain_missed_id(cid, report.durabilityGaps)
+        lines.append(f"- {sentence}")
+    lines.append("")
+    return lines
+
+
+def _answered_lines(report: FindingReport, covered: list[str]) -> list[str]:
+    if not covered:
+        return []
+    cov = report.coverage
+    notes = dict(cov.coveredNotes) if cov is not None else {}
+    lines = ["### Answered", ""]
+    for cid in covered:
+        if cid in notes:
+            title = checklist_title(cid)
+            label = cid if title == cid else f"{title} ({cid})"
+            lines.append(f"- {label}. {notes[cid]}")
+        else:
+            lines.append(f"- {explain_answered(cid, report.issues)}")
+    lines.append("")
+    return lines
+
+
+def _does_not_apply_lines(report: FindingReport, na: dict[str, str]) -> list[str]:
+    if not na:
+        return []
+    floored = any(
+        gap.startswith("metrics.vacuous_pass_confidence_floored:")
+        for gap in report.durabilityGaps
+    )
+    if floored:
+        lines = [
+            "### Model said these do not apply",
+            "",
+            "The confidence floor did not accept these lines as facts from the repository.",
+            "",
+        ]
+    else:
+        lines = ["### Does not apply", ""]
+    for cid, reason in na.items():
+        title = checklist_title(cid)
+        label = cid if title == cid else f"{title} ({cid})"
+        lines.append(f"- {label}. {reason}")
+    lines.append("")
+    return lines
+
+
+def _render_coverage_section(report: FindingReport) -> list[str]:
+    """Render checklist coverage when deep-mode coverage or coverage gaps exist."""
+    counted = _checklist_counts(report)
+    if counted is None:
+        return []
+    covered, na, missed = counted
+    lines = [
         "## Checklist",
         "",
         (
@@ -77,47 +138,9 @@ def _render_coverage_section(report: FindingReport) -> list[str]:
         ),
         "",
     ]
-    if missed:
-        lines.append("### Not answered")
-        lines.append("")
-        stored = dict(cov.missedNotes) if cov is not None else {}
-        for cid in missed:
-            sentence = stored.get(cid) or explain_missed_id(cid, report.durabilityGaps)
-            lines.append(f"- {sentence}")
-        lines.append("")
-    if covered:
-        lines.append("### Answered")
-        lines.append("")
-        notes = dict(cov.coveredNotes) if cov is not None else {}
-        for cid in covered:
-            if cid in notes:
-                title = checklist_title(cid)
-                label = cid if title == cid else f"{title} ({cid})"
-                lines.append(f"- {label}. {notes[cid]}")
-            else:
-                lines.append(f"- {explain_answered(cid, report.issues)}")
-        lines.append("")
-    if na:
-        floored = any(
-            gap.startswith("metrics.vacuous_pass_confidence_floored:")
-            for gap in report.durabilityGaps
-        )
-        if floored:
-            lines.append("### Model said these do not apply")
-            lines.append("")
-            lines.append(
-                "The confidence floor did not accept these lines as facts "
-                "from the repository."
-            )
-            lines.append("")
-        else:
-            lines.append("### Does not apply")
-            lines.append("")
-        for cid, reason in na.items():
-            title = checklist_title(cid)
-            label = cid if title == cid else f"{title} ({cid})"
-            lines.append(f"- {label}. {reason}")
-        lines.append("")
+    lines.extend(_not_answered_lines(report, missed))
+    lines.extend(_answered_lines(report, covered))
+    lines.extend(_does_not_apply_lines(report, na))
     return lines
 
 

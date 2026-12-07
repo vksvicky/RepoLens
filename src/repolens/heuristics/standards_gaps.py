@@ -86,56 +86,55 @@ def _pyproject_has_linter(path: Path) -> bool:
     return any(section in text for section in _PYTHON_LINTER_SECTIONS)
 
 
+def _files_by_ecosystem(entries: list[FileEntry]) -> dict[str, list[str]]:
+    counts: dict[str, list[str]] = {eco: [] for eco in _STANDARDS_BY_ECOSYSTEM}
+    for entry in entries:
+        ext = Path(entry.relative).suffix.lower()
+        for eco, (extensions, _, _) in _STANDARDS_BY_ECOSYSTEM.items():
+            if ext in extensions:
+                counts[eco].append(entry.relative)
+    return counts
+
+
+def _ecosystem_has_config(root: Path, configs: frozenset[str]) -> bool:
+    for cfg in configs:
+        cfg_path = root / cfg
+        if not cfg_path.is_file():
+            continue
+        if cfg == "pyproject.toml":
+            if _pyproject_has_linter(cfg_path):
+                return True
+            continue
+        return True
+    return False
+
+
 def find_standards_gaps(root: Path, entries: list[FileEntry]) -> list[Issue]:
     """Flag languages present with substantial code but no automated linter/formatter config."""
     issues: list[Issue] = []
-
-    # Count files per ecosystem
-    counts: dict[str, list[str]] = {eco: [] for eco in _STANDARDS_BY_ECOSYSTEM}
-    for e in entries:
-        ext = Path(e.relative).suffix.lower()
-        for eco, (extensions, _, _) in _STANDARDS_BY_ECOSYSTEM.items():
-            if ext in extensions:
-                counts[eco].append(e.relative)
-
+    counts = _files_by_ecosystem(entries)
     for eco, (_extensions, configs, tool_name) in _STANDARDS_BY_ECOSYSTEM.items():
         sample_files = counts[eco]
-        # Only flag if there are at least 3 source files in that language
-        if len(sample_files) < 3:
+        if len(sample_files) < 3 or _ecosystem_has_config(root, configs):
             continue
-
-        has_config = False
-        for cfg in configs:
-            cfg_path = root / cfg
-            if cfg_path.is_file():
-                if cfg == "pyproject.toml":
-                    if _pyproject_has_linter(cfg_path):
-                        has_config = True
-                        break
-                else:
-                    has_config = True
-                    break
-
-        if not has_config:
-            sample = sample_files[0]
-            issues.append(
-                Issue(
-                    severity=Severity.LOW,
-                    priority="P3",
-                    category="heuristic.standards_gaps",
-                    file=sample,
-                    line=1,
-                    title=f"Missing code standards or linter configuration for {eco.capitalize()}",
-                    explanation=(
-                        f"{len(sample_files)} {eco} files found (e.g. {sample}) but no automated "
-                        f"linter/formatter configuration ({tool_name}) was detected."
-                    ),
-                    recommendedFix=(
-                        f"Add automated standards configuration (e.g. {tool_name}) to maintain "
-                        "consistent formatting and prevent styling debates in code reviews."
-                    ),
-                    fixTiming="if time permits",
-                )
+        sample = sample_files[0]
+        issues.append(
+            Issue(
+                severity=Severity.LOW,
+                priority="P3",
+                category="heuristic.standards_gaps",
+                file=sample,
+                line=1,
+                title=f"Missing code standards or linter configuration for {eco.capitalize()}",
+                explanation=(
+                    f"{len(sample_files)} {eco} files found (e.g. {sample}) but no automated "
+                    f"linter/formatter configuration ({tool_name}) was detected."
+                ),
+                recommendedFix=(
+                    f"Add automated standards configuration (e.g. {tool_name}) to maintain "
+                    "consistent formatting and prevent styling debates in code reviews."
+                ),
+                fixTiming="if time permits",
             )
-
+        )
     return issues

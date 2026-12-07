@@ -30,6 +30,9 @@ _TEST_LIMIT = 2
 _COMPANION_LIMIT = 2
 _NEIGHBOR_LIMIT = 8
 _STRIP_LIMIT = 3
+_CAPTION_BAND = 18
+_RANK_P2 = 1
+_RANK_P1 = 2
 _MARKER = (
     '<defs><marker id="{marker}" viewBox="0 0 10 10" refX="9" refY="5" '
     'markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
@@ -55,10 +58,11 @@ def cycle_figure(cut: dict[str, object]) -> str:
     names = sorted({name for pair in edges for name in pair})
     if not names:
         return ""
-    width = _PAD * 2 + len(names) * _NODE_W + max(0, len(names) - 1) * _COL_GAP
-    height = _PAD * 2 + _NODE_H + 18
+    width = _PAD + _PAD + len(names) * _NODE_W + max(0, len(names) - 1) * _COL_GAP
+    height = _PAD + _PAD + _NODE_H + _CAPTION_BAND
     positions = {
-        name: (_PAD + index * (_NODE_W + _COL_GAP), _PAD + 18) for index, name in enumerate(names)
+        name: (_PAD + index * (_NODE_W + _COL_GAP), _PAD + _CAPTION_BAND)
+        for index, name in enumerate(names)
     }
     parts = [
         f'<figure class="cycle-cut"><figcaption>{escape(CYCLE_CAPTION)}</figcaption>',
@@ -96,26 +100,12 @@ def _diagram_paths(block: dict[str, object]) -> list[str]:
 
 
 def _strip(path: str, block: dict[str, object], issues: Sequence[object], index: int) -> str:
-    callers = _matched(block, "callers", "changed", path)[:_CALLER_LIMIT]
-    tests = _matched(block, "tests", "changed", path)[:_TEST_LIMIT]
-    companions = _matched(block, "missingCompanions", "with", path)[:_COMPANION_LIMIT]
-    while len(callers) + len(tests) + len(companions) > _NEIGHBOR_LIMIT:
-        if companions:
-            companions.pop()
-        elif callers:
-            callers.pop()
-        else:
-            tests.pop()
-    gap = not tests
-    left: list[tuple[str, str]] = [("caller", row["path"]) for row in callers]
-    left.extend(("test", row["path"]) for row in tests)
-    if gap:
-        left.append(("gap", "0 tests"))
+    left, companions = _strip_columns(block, path)
     rows = max(len(left), len(companions), 1)
     center_x = _PAD + _NODE_W + _COL_GAP
     right_x = center_x + _NODE_W + _COL_GAP
-    height = _PAD * 2 + rows * _NODE_H + max(0, rows - 1) * _ROW_GAP
-    center_y = _PAD + (height - 2 * _PAD - _NODE_H) / 2
+    height = _PAD + _PAD + rows * _NODE_H + max(0, rows - 1) * _ROW_GAP
+    center_y = _PAD + (height - _PAD - _PAD - _NODE_H) / 2
     width = (right_x + _NODE_W + _PAD) if companions else (center_x + _NODE_W + _PAD)
     marker = f"change-impact-{index}"
     parts = [
@@ -133,12 +123,42 @@ def _strip(path: str, block: dict[str, object], issues: Sequence[object], index:
             stroke=_border(issues, path),
             role="changed",
         ),
+        *_left_marks(left, center_x, center_y, marker),
+        *_companion_marks(companions, center_x, center_y, right_x, marker),
+        "</svg></figure>",
     ]
+    return "".join(parts)
+
+
+def _strip_columns(
+    block: dict[str, object], path: str
+) -> tuple[list[tuple[str, str]], list[dict[str, object]]]:
+    callers = _matched(block, "callers", "changed", path)[:_CALLER_LIMIT]
+    tests = _matched(block, "tests", "changed", path)[:_TEST_LIMIT]
+    companions = _matched(block, "missingCompanions", "with", path)[:_COMPANION_LIMIT]
+    while len(callers) + len(tests) + len(companions) > _NEIGHBOR_LIMIT:
+        if companions:
+            companions.pop()
+        elif callers:
+            callers.pop()
+        else:
+            tests.pop()
+    left: list[tuple[str, str]] = [("caller", str(row["path"])) for row in callers]
+    left.extend(("test", str(row["path"])) for row in tests)
+    if not tests:
+        left.append(("gap", "0 tests"))
+    return left, companions
+
+
+def _left_marks(
+    left: list[tuple[str, str]], center_x: float, center_y: float, marker: str
+) -> list[str]:
+    parts: list[str] = []
     for row_index, (role, label) in enumerate(left):
         y_pos = _PAD + row_index * (_NODE_H + _ROW_GAP)
         if role == "gap":
             parts.append(
-                f'<text class="gap" x="{_PAD}" y="{y_pos + 18}" fill="{FILL_GAP}">'
+                f'<text class="gap" x="{_PAD}" y="{y_pos + _NODE_H - 10}" fill="{FILL_GAP}">'
                 "0 tests</text>"
             )
             continue
@@ -151,9 +171,20 @@ def _strip(path: str, block: dict[str, object], issues: Sequence[object], index:
                 (center_x, center_y),
                 marker,
                 _arrow_label(role),
-                origin=role,
+                ends=(role, "changed"),
             )
         )
+    return parts
+
+
+def _companion_marks(
+    companions: list[dict[str, object]],
+    center_x: float,
+    center_y: float,
+    right_x: float,
+    marker: str,
+) -> list[str]:
+    parts: list[str] = []
     for row_index, row in enumerate(companions):
         y_pos = _PAD + row_index * (_NODE_H + _ROW_GAP)
         parts.append(
@@ -173,12 +204,10 @@ def _strip(path: str, block: dict[str, object], issues: Sequence[object], index:
                 marker,
                 f"co-change {row.get('sharedCommits', '')}",
                 dashed=True,
-                origin="changed",
-                dest="companion",
+                ends=("changed", "companion"),
             )
         )
-    parts.append("</svg></figure>")
-    return "".join(parts)
+    return parts
 
 
 def _matched(
@@ -201,12 +230,12 @@ def _border(issues: Sequence[object], path: str) -> str:
             continue
         priority = getattr(issue, "priority", "")
         if priority == "P1":
-            rank = max(rank, 2)
+            rank = max(rank, _RANK_P1)
         elif priority == "P2":
-            rank = max(rank, 1)
-    if rank == 2:
+            rank = max(rank, _RANK_P2)
+    if rank == _RANK_P1:
         return STROKE_P1
-    if rank == 1:
+    if rank == _RANK_P2:
         return STROKE_P2
     return STROKE_CHANGED
 
@@ -230,6 +259,10 @@ def _box(path: str, x_pos: float, y_pos: float, *, fill: str, stroke: str, role:
     )
 
 
+def _half(value: float) -> float:
+    return value / 2
+
+
 def _arrow(
     start: tuple[float, float],
     end: tuple[float, float],
@@ -237,16 +270,16 @@ def _arrow(
     label: str,
     *,
     dashed: bool = False,
-    origin: str = "caller",
-    dest: str = "changed",
+    ends: tuple[str, str] = ("caller", "changed"),
 ) -> str:
-    x1, y1 = start[0], start[1] + _NODE_H / 2
-    x2, y2 = end[0], end[1] + _NODE_H / 2
+    origin, dest = ends
+    x1, y1 = start[0], start[1] + _half(_NODE_H)
+    x2, y2 = end[0], end[1] + _half(_NODE_H)
     dash = ' stroke-dasharray="6 4"' if dashed else ""
     text = ""
     if label:
         text = (
-            f'<text x="{(x1 + x2) / 2:.0f}" y="{(y1 + y2) / 2 - 4:.0f}" '
+            f'<text x="{_half(x1 + x2):.0f}" y="{_half(y1 + y2) - 4:.0f}" '
             f'font-size="11" text-anchor="middle">{escape(label)}</text>'
         )
     return (

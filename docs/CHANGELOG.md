@@ -22,6 +22,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- When the release gate has passed and nothing is confirmed, the opening says the gate passed and that the model’s notes are a reading list. Those notes do not hold the release. High and Medium on a note are labeled as the model’s rank.
+- Checklist types live in their own module, so coverage and coverage evaluation no longer import each other.
+- Long modules and long functions in the report writer, coverage check, and change-set picture are split so they sit under the existing Fast Brain limits. An expected path check logs the error it handles. A repeated layout number has a name. The limits themselves are unchanged.
+- A SARIF path step is stored as one line, so a newline in the tool's message cannot split the path list.
 - The leadership sentence names each area once, as in "5 items in P2 Reliability and 4 in P3 Architecture." Model notes that share a title gain the function name at that line.
 - Near-duplicate findings keep a confirmed measurement over a model note. Source order is scanner, then graph, then architecture, then Fast Brain, then the model. A higher model severity does not replace the measurement.
 - The selfdog menu asks for a choice from 1 to 7, including `whole`.

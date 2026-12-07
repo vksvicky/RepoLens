@@ -64,6 +64,17 @@ def _beat_line(beat: _Beat) -> None:
         beat.progress._print(f"[dim]… {clock} — {beat.message} — {extra}[/dim]")
 
 
+def _start_heartbeat(beat: _Beat) -> threading.Thread:
+    thread = threading.Thread(
+        target=_beat_line,
+        args=(beat,),
+        name="repolens-heartbeat",
+        daemon=True,
+    )
+    thread.start()
+    return thread
+
+
 def _elapsed_label(seconds: int) -> str:
     if seconds < _SECONDS_PER_MINUTE:
         return f"{seconds}s"
@@ -164,6 +175,17 @@ class ReviewProgress:
             self.detail(hint)
         stop = threading.Event()
         started = time.monotonic()
+        beat = _Beat(
+            progress=self,
+            message=message,
+            hint=hint,
+            live=live,
+            status=None,
+            status_fn=status_fn,
+            started=started,
+            base=max(0.05, float(self.heartbeat_seconds)),
+            stop=stop,
+        )
         status_cm = (
             self.console.status(message, spinner="dots")
             if self.console.is_terminal
@@ -172,26 +194,9 @@ class ReviewProgress:
         thread: threading.Thread | None = None
         try:
             with status_cm as status:
+                beat.status = status
                 if float(self.heartbeat_seconds) > 0:
-                    thread = threading.Thread(
-                        target=_beat_line,
-                        args=(
-                            _Beat(
-                                progress=self,
-                                message=message,
-                                hint=hint,
-                                live=live,
-                                status=status,
-                                status_fn=status_fn,
-                                started=started,
-                                base=max(0.05, float(self.heartbeat_seconds)),
-                                stop=stop,
-                            ),
-                        ),
-                        name="repolens-heartbeat",
-                        daemon=True,
-                    )
-                    thread.start()
+                    thread = _start_heartbeat(beat)
                 yield
         finally:
             stop.set()

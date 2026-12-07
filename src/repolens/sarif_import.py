@@ -149,7 +149,8 @@ def _step_message(item: dict[str, Any], location: dict[str, Any]) -> str:
         else:
             text = ""
         if text:
-            return text[:_STEP_MESSAGE_CHARS]
+            flat = " ".join(text.split())
+            return flat[:_STEP_MESSAGE_CHARS]
     return ""
 
 

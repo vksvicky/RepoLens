@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 
 from repolens.disclaimer import disclaimer_markdown_lines
 from repolens.report_blocks import markdown_blocks
-from repolens.report_brief import brief_markdown, brief_payload, review_brief
+from repolens.report_brief import brief_markdown, brief_payload
 from repolens.report_checklist import (
     _render_coverage_section,
     _render_durability_gaps_section,
@@ -19,17 +19,23 @@ from repolens.report_metrics import (
     _render_metrics_section,
     format_collapsed_duplicates,
 )
+from repolens.report_provenance import _render_provenance_section
 from repolens.report_sections import (
     _render_change_set_section,
     _render_complexity_section,
     _render_import_graph_section,
     _render_issue,
-    _render_provenance_section,
     _render_quality_scorecard_section,
     _render_supply_chain_section,
     _render_suppressed_section,
     _render_testing_inventory_section,
     _render_verification_section,
+)
+from repolens.report_time import (
+    format_duration,
+    format_two_lane_headline,
+    report_heading_time,
+    report_stamp,
 )
 from repolens.schema import FindingReport
 from repolens.what_breaks import what_breaks_markdown
@@ -57,65 +63,6 @@ GATE_CONFIDENCE_TABLE_NOTE = (
     "It counts checklist answers and open severity. "
     "It is not a measure of how safe the project is."
 )
-
-
-def report_timestamp(when: datetime | None = None) -> datetime:
-    """UTC clock used for report filenames and headings (all formats share this)."""
-    if when is None:
-        return datetime.now(UTC)
-    if when.tzinfo is None:
-        return when.replace(tzinfo=UTC)
-    return when.astimezone(UTC)
-
-
-def report_stamp(when: datetime | None = None) -> str:
-    """Filesystem-safe UTC stamp: ``YYYY-MM-DD_HHMM`` (avoids same-day overwrites)."""
-    return report_timestamp(when).strftime("%Y-%m-%d_%H%M")
-
-
-def report_heading_time(when: datetime | None = None) -> str:
-    """Human-readable UTC time for the report title: ``YYYY-MM-DD HH:MM UTC``."""
-    return report_timestamp(when).strftime("%Y-%m-%d %H:%M UTC")
-
-
-def format_duration(seconds: float | None) -> str | None:
-    """Human-readable wall-clock duration for report headers."""
-    if seconds is None:
-        return None
-    total = max(0, int(round(seconds)))
-    hours, rem = divmod(total, 3600)
-    minutes, secs = divmod(rem, 60)
-    if hours:
-        return f"{hours}h {minutes}m {secs}s ({total}s)"
-    if minutes:
-        return f"{minutes}m {secs}s ({total}s)"
-    return f"{secs}s"
-
-
-def format_two_lane_headline(report: FindingReport) -> str:
-    """Punchy SecureVibes-style opener — provenance-honest."""
-    prov = report.provenance
-    fb = prov.fastBrainFiles if prov else None
-    llm = prov.llmPackFiles if prov else None
-    dur = format_duration(report.durationSeconds)
-    parts: list[str] = []
-    if fb is not None:
-        fb_bit = f"Fast Brain: {fb} file(s)"
-        if prov and prov.fastBrainSeconds is not None:
-            fb_bit += f" in {prov.fastBrainSeconds:.1f}s"
-        parts.append(fb_bit)
-    if llm is not None:
-        if prov and prov.llmBypassed:
-            parts.append("Slow Brain: bypassed (triage clean)")
-        else:
-            sb_bit = f"Slow Brain: {llm} file(s)"
-            if prov and prov.llmSeconds is not None:
-                sb_bit += f" in {prov.llmSeconds:.1f}s"
-            parts.append(sb_bit)
-    if dur:
-        parts.append(dur)
-    parts.append(f"Release gate {review_brief(report).release_gate.lower()}")
-    return " · ".join(parts)
 
 
 def report_basename(mode: str, when: datetime | None = None) -> str:
