@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import ast
+import logging
 from collections.abc import Iterable
 
 from repolens.schema import ButterflyBlock, ButterflyCall, Issue
 
 _LIMIT = 4
+logger = logging.getLogger(__name__)
 
 
 def _enclosing(tree: ast.AST, line: int) -> ast.FunctionDef | ast.AsyncFunctionDef | None:
@@ -69,47 +71,76 @@ def _fill(
     return chosen
 
 
+def _parse(source: str) -> ast.AST | None:
+    try:
+        return ast.parse(source)
+    except SyntaxError:
+        logger.debug("butterfly source did not parse", exc_info=True)
+        return None
+
+
+def _sorted_rows(rows: list[tuple[str, int, int]]) -> list[tuple[str, int, int]]:
+    return sorted(rows, key=lambda row: (row[1], row[0]))
+
+
+def _caller_rows(
+    calls: dict[str, list[tuple[str, int]]],
+    defined: dict[str, int],
+    owner: str,
+) -> list[tuple[str, int, int]]:
+    depth1 = _sorted_rows(
+        [
+            (name, defined[name], 1)
+            for name, pairs in calls.items()
+            if name != owner and any(called == owner for called, _line in pairs)
+        ]
+    )
+    known = {name for name, _line, _depth in depth1}
+    depth2 = _sorted_rows(
+        [
+            (name, defined[name], 2)
+            for name, pairs in calls.items()
+            if name not in known
+            and name != owner
+            and any(called in known for called, _line in pairs)
+        ]
+    )
+    return [*depth1, *depth2]
+
+
+def _callee_rows(
+    calls: dict[str, list[tuple[str, int]]],
+    defined: dict[str, int],
+    owner: str,
+) -> list[tuple[str, int, int]]:
+    depth1 = _sorted_rows(
+        [
+            (name, call_line, 1)
+            for name, call_line in calls.get(owner, [])
+            if name in defined and name != owner
+        ]
+    )
+    known = {name for name, _line, _depth in depth1}
+    depth2: list[tuple[str, int, int]] = []
+    for callee, _line, _depth in depth1:
+        for name, call_line in calls.get(callee, []):
+            if name in defined and name not in known and name != owner:
+                depth2.append((name, call_line, 2))
+    return [*depth1, *_sorted_rows(depth2)]
+
+
 def resolve_butterfly(source: str, file: str, line: int) -> ButterflyBlock | None:
     """Name the function at this line and its direct calls. Unresolved calls stay out."""
-    try:
-        tree = ast.parse(source)
-    except SyntaxError:
+    tree = _parse(source)
+    if tree is None:
         return None
     owner = _enclosing(tree, line)
     if owner is None:
         return None
     defined = _defined(tree)
     calls = _calls_by_function(tree)
-    callees_1 = [
-        (name, call_line, 1)
-        for name, call_line in calls.get(owner.name, [])
-        if name in defined and name != owner.name
-    ]
-    callers_1 = [
-        (name, defined[name], 1)
-        for name, pairs in calls.items()
-        if name != owner.name and any(called == owner.name for called, _line in pairs)
-    ]
-    callers_1.sort(key=lambda row: (row[1], row[0]))
-    callees_1.sort(key=lambda row: (row[1], row[0]))
-    caller_names = {name for name, _line, _depth in callers_1}
-    callee_names = {name for name, _line, _depth in callees_1}
-    callers_2 = [
-        (name, defined[name], 2)
-        for name, pairs in calls.items()
-        if name not in caller_names
-        and name != owner.name
-        and any(called in caller_names for called, _line in pairs)
-    ]
-    callees_2 = []
-    for callee, _line, _depth in callees_1:
-        for name, call_line in calls.get(callee, []):
-            if name in defined and name not in callee_names and name != owner.name:
-                callees_2.append((name, call_line, 2))
-    callers_2.sort(key=lambda row: (row[1], row[0]))
-    callees_2.sort(key=lambda row: (row[1], row[0]))
-    callers = _fill([*callers_1, *callers_2], file=file)
-    callees = _fill([*callees_1, *callees_2], file=file)
+    callers = _fill(_caller_rows(calls, defined, owner.name), file=file)
+    callees = _fill(_callee_rows(calls, defined, owner.name), file=file)
     if not callers and not callees:
         return None
     return ButterflyBlock(function=owner.name, callers=callers, callees=callees)

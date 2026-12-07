@@ -191,6 +191,9 @@ def test_ci_docs_import_ast_grep_kics_nuclei_and_zap() -> None:
     assert "zap.sh -cmd -autorun" in text
     assert 'import-sarif "$TARGET/reports/zap.sarif.json"' in text
     assert "RepoLens does not run Nuclei or ZAP" in text
+
+
+def test_sibling_docs_name_the_wave_facts() -> None:
     root = Path(__file__).resolve().parents[1]
     scanners = (root / "docs" / "scanners.md").read_text(encoding="utf-8")
     which = (root / "docs" / "which-command.md").read_text(encoding="utf-8")

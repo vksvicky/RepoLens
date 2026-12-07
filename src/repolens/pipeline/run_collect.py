@@ -328,6 +328,6 @@ def _run_fast_brain_phase(state: ReviewRun) -> None:
             f"ratio {tb.testsPerProductionFunction} tests/prod fn"
         )
 
-    from repolens.pipeline.run_support import _run_graph_phase
+    from repolens.pipeline.run_graph import _run_graph_phase
 
     _run_graph_phase(state)
