@@ -116,3 +116,5 @@ Durable record of dual-review gate confidence over time.
 | 2026-12-07 | v1.3.1→push | 90% | 0/0/0/0 | Logo, banner, badge, and the eleven cyclomatic splits ship as 1.3.1. schemaVersion stays 1.0. Do not move v1.3.0 | chat |
 | 2026-12-07 | v1.3.1→pypi | 90% | 0/0/0/0 | Tag v1.3.1 published. Smoke install printed 1.3.1. schemaVersion stays 1.0. v1.3.0 stays | chat |
 | 2026-12-07 | compare-export→push | 92% | 0/0/0/0 | Compare note records one Understand export of 1,008,838 lines. Docs only. No version bump | chat |
+| 2026-12-07 | graph-map-docs→commit | 93% | 0/0/0/0 | Command docs name graph map and breaks. A review still does not write that map. schemaVersion stays 1.0. Branch 2.0. Not pushed | chat |
+| 2026-12-07 | overlap-notes→commit | 90% | 0/0/0/0 | Prefix titles on one line keep the checklist model note. Identical titles stay. A model note still cannot replace a confirmed finding. schemaVersion stays 1.0. Branch 2.0. Not pushed | chat |

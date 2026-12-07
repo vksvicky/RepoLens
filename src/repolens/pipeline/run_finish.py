@@ -131,6 +131,7 @@ def _align_finished_issues(state: ReviewRun) -> None:
     from repolens.issue_hygiene import (
         disambiguate_repeated_titles,
         drop_llm_echoes,
+        drop_overlapping_llm_notes,
         drop_phantom_files,
         drop_testing_denials,
         drop_unmeasured_mega_claims,
@@ -146,6 +147,7 @@ def _align_finished_issues(state: ReviewRun) -> None:
     issues = drop_testing_denials(issues, test_case_count=count)
     issues = drop_unmeasured_mega_claims(issues, mega_file_count=mega)
     issues = drop_llm_echoes(issues)
+    issues = drop_overlapping_llm_notes(issues)
     issues = disambiguate_repeated_titles(issues, root=state.root)
     state.report.issues = coerce_issue_bands(issues)
     state.report.summary = state.report.recount_summary()

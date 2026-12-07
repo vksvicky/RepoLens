@@ -145,6 +145,77 @@ def _innermost_function(source: str, line: int) -> str:
     return best_name
 
 
+_CHECKLIST_PREFIXES = ("sec.", "rel.", "arch.")
+
+
+def _checklist_category(category: str) -> bool:
+    return category.startswith(_CHECKLIST_PREFIXES)
+
+
+def _proper_title_prefix(left: str, right: str) -> bool:
+    shorter = left.strip()
+    longer = right.strip()
+    if not shorter or not longer or shorter == longer:
+        return False
+    return longer.startswith(shorter)
+
+
+def _find_root(parent: dict[int, int], node: int) -> int:
+    while parent[node] != node:
+        parent[node] = parent[parent[node]]
+        node = parent[node]
+    return node
+
+
+def _unite(parent: dict[int, int], left: int, right: int) -> None:
+    root_left = _find_root(parent, left)
+    root_right = _find_root(parent, right)
+    if root_left != root_right:
+        parent[root_right] = root_left
+
+
+def drop_overlapping_llm_notes(issues: list[Issue]) -> list[Issue]:
+    """Keep one model note when two titles on the same line repeat each other.
+
+    A proper prefix is a shorter stripped title that starts the longer one.
+    Identical titles stay, so the later rename can still tell them apart.
+    A checklist category (`sec.`, `rel.`, `arch.`) wins over an invented one.
+    When both or neither are checklist ids, the earlier note stays.
+    """
+    groups: dict[tuple[str, int], list[int]] = {}
+    for index, issue in enumerate(issues):
+        if issue.source != "llm":
+            continue
+        key = (issue.file.replace("\\", "/"), issue.line)
+        groups.setdefault(key, []).append(index)
+
+    drop: set[int] = set()
+    for indexes in groups.values():
+        parent = {index: index for index in indexes}
+        for left_at, left in enumerate(indexes):
+            for right in indexes[left_at + 1 :]:
+                left_title = issues[left].title
+                right_title = issues[right].title
+                overlaps = _proper_title_prefix(left_title, right_title) or _proper_title_prefix(
+                    right_title, left_title
+                )
+                if overlaps:
+                    _unite(parent, left, right)
+
+        components: dict[int, list[int]] = {}
+        for index in indexes:
+            components.setdefault(_find_root(parent, index), []).append(index)
+        for members in components.values():
+            if len(members) < 2:
+                continue
+            checklist = [index for index in members if _checklist_category(issues[index].category)]
+            pool = checklist or members
+            winner = min(pool)
+            drop.update(index for index in members if index != winner)
+
+    return [issue for index, issue in enumerate(issues) if index not in drop]
+
+
 def drop_llm_echoes(issues: list[Issue]) -> list[Issue]:
     """Remove a model note that repeats a confirmed finding on the same file and line.
 

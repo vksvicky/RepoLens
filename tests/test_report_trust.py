@@ -12,6 +12,7 @@ from repolens.coverage import (
 )
 from repolens.issue_hygiene import (
     drop_llm_echoes,
+    drop_overlapping_llm_notes,
     drop_testing_denials,
     drop_unmeasured_mega_claims,
 )
@@ -37,16 +38,21 @@ def _issue(
     title: str = "Note",
     category: str = "arch.kiss",
     explanation: str = "A note.",
+    priority: str = "P3",
+    impact: str = "",
+    code_example: str = "",
 ) -> Issue:
     return Issue(
         severity=severity,  # type: ignore[arg-type]
-        priority="P3",
+        priority=priority,  # type: ignore[arg-type]
         category=category,
         file=file,
         line=line,
         title=title,
         explanation=explanation,
         recommendedFix="Read it.",
+        impact=impact,
+        codeExample=code_example,
         source=source,  # type: ignore[arg-type]
     )
 
@@ -112,6 +118,57 @@ def test_llm_echo_on_the_same_line_is_dropped_and_cannot_raise_severity() -> Non
     kept = drop_llm_echoes([measured, echo, other])
     assert kept == [measured, other]
     assert kept[0].severity == Severity.LOW
+
+
+def test_overlapping_llm_titles_on_one_line_keep_the_checklist_category() -> None:
+    checklist = _issue(
+        source="llm",
+        file="src/repolens/llm/bedrock.py",
+        line=262,
+        severity="HIGH",
+        priority="P2",
+        category="rel.error_recovery",
+        title="Lack of Error Handling for HTTP Response Content",
+        impact="A caller can miss a failed response.",
+        code_example="if response.status_code >= 400: raise RuntimeError(response.text)",
+    )
+    invented = _issue(
+        source="llm",
+        file="src/repolens/llm/bedrock.py",
+        line=262,
+        severity="CRITICAL",
+        priority="P1",
+        category="security.vulnerability",
+        title="Lack of Error Handling for HTTP Response Content in analyze_bedrock",
+        impact="A caller can miss a failed response.",
+        code_example="if response.status_code >= 400: raise RuntimeError(response.text)",
+    )
+    kept = drop_overlapping_llm_notes([invented, checklist])
+    assert kept == [checklist]
+
+
+def test_exact_llm_titles_and_other_lines_stay_for_the_later_rename() -> None:
+    same_a = _issue(
+        source="llm",
+        title="Same title",
+        line=1,
+        category="rel.error_recovery",
+    )
+    same_b = _issue(
+        source="llm",
+        title="Same title",
+        line=1,
+        category="security.vulnerability",
+    )
+    other_line = _issue(
+        source="llm",
+        title="Same title extra",
+        line=2,
+        category="security.vulnerability",
+    )
+    measured = _issue(source="heuristic", title="Same title", line=1)
+    kept = drop_overlapping_llm_notes([same_a, same_b, other_line, measured])
+    assert kept == [same_a, same_b, other_line, measured]
 
 
 def test_testing_denial_is_dropped_only_when_cases_were_counted() -> None:

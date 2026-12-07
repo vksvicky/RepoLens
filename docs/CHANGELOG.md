@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Two model notes on the same file and line collapse to one when one title is a prefix of the other. The checklist category (`sec.`, `rel.`, or `arch.`) stays. An invented category does not replace it. Identical titles stay so the later rename can still tell them apart. A model note still cannot replace a confirmed finding.
+
 ### Changed
 
 - The command atlas, the which-command page, and the README command table name `repolens graph map`. The README table also names `repolens breaks`. A review does not write that map.
