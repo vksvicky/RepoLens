@@ -77,8 +77,11 @@ def _render_complexity_section(report: FindingReport) -> list[str]:
             ]
         )
         for h in block.hotspots:
+            file_cell = f"`{h.file}`"
+            if h.importerCount is not None:
+                file_cell = f"{file_cell} (imported by {h.importerCount})"
             lines.append(
-                f"| `{h.file}` | `{h.function}` | {h.line} | {h.cyclomatic} | {h.cognitive} |"
+                f"| {file_cell} | `{h.function}` | {h.line} | {h.cyclomatic} | {h.cognitive} |"
             )
         lines.append("")
     for note in block.notes:

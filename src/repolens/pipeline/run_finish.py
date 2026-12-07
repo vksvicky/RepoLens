@@ -16,6 +16,7 @@ from repolens.pipeline.run_support import (
     _attach_quality,
     _attach_testing,
     _build_finished_provenance,
+    stamp_hotspot_importers,
 )
 from repolens.pipeline.types import ReviewResult
 from repolens.triage import (
@@ -167,6 +168,7 @@ def _write_finished_report(state: ReviewRun) -> ReviewResult:
             paths,
         )
     _attach_complexity(state.report, state.complexity_result)
+    stamp_hotspot_importers(state.report, state.graph_result, state.root)
     _attach_testing(state.report, state.testing_result)
     _align_finished_issues(state)
     _build_finished_provenance(state)

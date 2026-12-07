@@ -47,6 +47,28 @@ def _attach_complexity(report: FindingReport, complexity_result) -> None:
     report.complexity = complexity_result.block
 
 
+def stamp_hotspot_importers(report: FindingReport, graph, root: Path) -> None:
+    """Count modules that import each hotspot file. Callers of the function stay out."""
+    block = report.complexity
+    if block is None or graph is None or not block.hotspots:
+        return
+    from repolens.graph.query import direct_dependents
+    from repolens.graph.types import GraphStatus
+    from repolens.module_paths import path_to_module
+
+    if getattr(graph, "status", None) not in (GraphStatus.OK, GraphStatus.PARTIAL):
+        return
+    updated = []
+    for hotspot in block.hotspots:
+        module = path_to_module(root, hotspot.file)
+        if module is None:
+            updated.append(hotspot)
+            continue
+        others = [name for name in direct_dependents(graph, module) if name != module]
+        updated.append(hotspot.model_copy(update={"importerCount": len(others)}))
+    report.complexity = block.model_copy(update={"hotspots": updated})
+
+
 def _attach_testing(report: FindingReport, testing_result) -> None:
     if testing_result is None:
         return

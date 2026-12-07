@@ -118,3 +118,4 @@ Durable record of dual-review gate confidence over time.
 | 2026-12-07 | compare-export→push | 92% | 0/0/0/0 | Compare note records one Understand export of 1,008,838 lines. Docs only. No version bump | chat |
 | 2026-12-07 | graph-map-docs→commit | 93% | 0/0/0/0 | Command docs name graph map and breaks. A review still does not write that map. schemaVersion stays 1.0. Branch 2.0. Not pushed | chat |
 | 2026-12-07 | overlap-notes→commit | 90% | 0/0/0/0 | Prefix titles on one line keep the checklist model note. Identical titles stay. A model note still cannot replace a confirmed finding. schemaVersion stays 1.0. Branch 2.0. Not pushed | chat |
+| 2026-12-07 | hotspot-importers→commit | 90% | 0/0/0/0 | Hotspot row names how many other modules import that file. Function callers stay out. Unmeasured files omit the phrase. schemaVersion stays 1.0. Branch 2.0. Not pushed | chat |

@@ -163,6 +163,8 @@ class ComplexityHotspot(BaseModel):
     line: int = Field(ge=1)
     cyclomatic: int = Field(ge=0)
     cognitive: int = Field(ge=0)
+    # Modules that import this file. None when the import graph did not measure it.
+    importerCount: int | None = Field(default=None, ge=0)
 
 
 class ComplexityBlock(BaseModel):
