@@ -144,7 +144,7 @@ Two settings stay in the user config. The script does not turn them on. A projec
 | Flag | Adds |
 | --- | --- |
 | `--sarif` | A `.sarif` file next to the Markdown |
-| `--import-sarif <path>` | Merge external SARIF (ESLint, CodeQL, Sonar, …) into the same report; repeat the flag for multiple files |
+| `--import-sarif <path>` | Merge external SARIF (ESLint, CodeQL, Sonar, Nuclei, ZAP, …) into the same report; repeat the flag for multiple files. RepoLens does not run Nuclei or ZAP. Recipes: [ci.md](./ci.md#companion-recipes-sonar--qodana--brakeman--pmd--bearer--nuclei--zap) |
 | `--require-sarif-import` | Fail (exit 2) if any `--import-sarif` path is missing or unreadable (default: soft-fail and continue) |
 | `--ratchet` | Fail if cycle-debt rose (needs `repolens baseline set --path .` once first) |
 | `--format both` | Markdown and JSON reports in one run |
@@ -220,7 +220,7 @@ repolens review \
   --verbose
 ```
 
-Add the same `--import-sarif` / `--require-sarif-import` lines to command 1 when you want those findings in the deep combined report. Details: [ci.md — Import external SARIF](./ci.md#import-external-sarif-companion-gate).
+Add the same `--import-sarif` / `--require-sarif-import` lines to command 1 when you want those findings in the deep combined report. Nuclei and OWASP ZAP are the same import. RepoLens does not run them. Details: [ci.md — Import external SARIF](./ci.md#import-external-sarif-companion-gate).
 
 ---
 
@@ -394,12 +394,12 @@ A plugin would not embed a second scanner. It would run the CLI and show the res
 | Architecture | Import cycles, and either boundary rules or a model write-up of structure |
 | Clean code | Very long files, repeated code, and functions that are hard to follow (complexity) |
 | SARIF file | A `.sarif` file next to the report, for GitHub or another tool to read |
-| Imported SARIF | External findings (ESLint, CodeQL, Sonar, …) merged into the same report via `--import-sarif` |
-| Graph queries | A command that lists what a module imports, and what imports it |
+| Imported SARIF | External findings (ESLint, CodeQL, Sonar, Nuclei, ZAP, …) merged into the same report via `--import-sarif`. RepoLens does not run Nuclei or ZAP |
+| Graph queries | A command that lists what a module imports, and what imports it. `repolens graph map` prints the outline. A review does not write that map |
 | Break-up preview | A list of imports you could remove to untangle a cycle, plus a preview that does not edit your files (`--omit-edge`) |
 | Duplicate spans | Two line ranges you can open side by side |
 | Ignore | A way to record “leave this finding” so the next run stays quiet |
-| Complexity hotspots | The shortest list of the hardest functions |
+| Complexity hotspots | The shortest list of the hardest functions. The file cell says `imported by N` when the import graph measured how many other modules import that file |
 | Git hotspots | Files that change most often in git history |
 | Extra baseline | A saved snapshot of more than cycle-debt, so the build fails when those numbers get worse |
 

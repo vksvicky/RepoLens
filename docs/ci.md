@@ -735,7 +735,7 @@ repolens review --path "$TARGET" --out "$TARGET/reports" --scanners-only \
 
 Details: [scanners.md](./scanners.md#import-third-party-sarif-codeql-sonar-eslint-).
 
-### Companion recipes (Sonar / Qodana / Brakeman / PMD / Bearer)
+### Companion recipes (Sonar / Qodana / Brakeman / PMD / Bearer / Nuclei / ZAP)
 
 RepoLens **refuses native** Sonar, Qodana, Brakeman, and PMD engines. Generate SARIF upstream, then import. Optional: add `repolens check --diff` (cyclicity ratchet) and a Slow Brain executive pack on milestones.
 

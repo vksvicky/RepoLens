@@ -112,7 +112,7 @@ Set once in the shell: `TARGET=/Users/[username]/Development/[your-project]`
 | Git change-set Slow Brain | Restrict LLM pack to `git` delta | `repolens review --path "$TARGET" --out "$TARGET/reports" --git-diff auto --deep --deep-passes 1 --timeout 1800` |
 | Domain pack | Pack heuristics in `-v` detail | `repolens review --path "$TARGET" --out "$TARGET/reports" --scanners-only --pack azure-sentinel -v` |
 | SARIF export | Also writes anchored SARIF (outbound) | `repolens review --path "$TARGET" --out "$TARGET/reports" --scanners-only --sarif` |
-| SARIF import (companion gate) | Merges CodeQL/Sonar/ESLint SARIF; **Automated scanners** lists `sarif:<tool>`; no LLM | `repolens review --path "$TARGET" --out "$TARGET/reports" --scanners-only --import-sarif "$TARGET/codeql.sarif" --fail-on HIGH` |
+| SARIF import (companion gate) | Merges CodeQL, Sonar, or ESLint SARIF, and Nuclei or ZAP when that tool already wrote a file. Recipes are in ci.md. **Automated scanners** lists `sarif:<tool>`; no LLM | `repolens review --path "$TARGET" --out "$TARGET/reports" --scanners-only --import-sarif "$TARGET/codeql.sarif" --fail-on HIGH` |
 | Verify Criticals | Location re-check (non-fatal) | `repolens review --path "$TARGET" --out "$TARGET/reports" --verify-findings` |
 | Sentinel (P1) | Security-focused report name | `repolens sentinel --path "$TARGET" --out "$TARGET/reports" --scanners-only` |
 | Architecture | Architecture playbook path | `repolens architecture --path "$TARGET" --out "$TARGET/reports" --dry-run` |

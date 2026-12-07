@@ -117,7 +117,7 @@ repolens review --path "$TARGET" --out "$TARGET/reports" --scanners-only \
   --format both --fail-on HIGH
 ```
 
-Copy-paste recipes for Sonar, Qodana, Brakeman, PMD, and Bearer: [ci.md companion recipes](./ci.md#companion-recipes-sonar--qodana--brakeman--pmd--bearer).  
+Copy-paste recipes for Sonar, Qodana, Brakeman, PMD, Bearer, Nuclei, and OWASP ZAP: [ci.md companion recipes](./ci.md#companion-recipes-sonar--qodana--brakeman--pmd--bearer--nuclei--zap). RepoLens does not run Nuclei or ZAP. A result whose location is not a file inside the repository is dropped on import.  
 See also [ci.md import gate](./ci.md#import-external-sarif-companion-gate) · export (outbound) SARIF: [faq](./faq.md#does-repolens-export-sarif-for-github--sonar).
 
 ## Cache location

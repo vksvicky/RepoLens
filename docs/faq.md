@@ -170,11 +170,11 @@ RepoLens does **not** run a Sonar-style OOP rule engine or claim “SOLID certif
 
 ## Do we measure complexity and test coverage?
 
-**Complexity (Fast Brain, Python MVP):** cyclomatic (McCabe) + cognitive complexity via stdlib `ast` (zero extra deps). Clean functions stay on the scorecard only; Issues start at cyclo ≥ 11 or cognitive ≥ 16. Markdown always shows a **Top-10 hotspots** table; Slow Brain gets detailed refactor help for at most **`top_n_ai_explanations`** (default **5**, max 10). See complexity-and-cognitive-ai.md.
+**Complexity (Fast Brain, Python MVP):** cyclomatic (McCabe) + cognitive complexity via stdlib `ast` (zero extra deps). Clean functions stay on the scorecard only; Issues start at cyclo ≥ 11 or cognitive ≥ 16. Markdown always shows a **Top-10 hotspots** table. The file cell says `imported by N` when the import graph measured how many other modules import that file. Slow Brain gets detailed refactor help for at most **`top_n_ai_explanations`** (default **5**, max 10). See complexity-and-cognitive-ai.md. A model note on the same file and line as a confirmed finding is dropped. Two model notes on that line collapse to one when one title is a prefix of the other, and a checklist category (`sec.`, `rel.`, or `arch.`) stays.
 
 **Test inventory (Fast Brain):** counts **test files and test cases** (Python `def test_*` / `unittest.TestCase` methods), not a misleading file-only ratio. Scorecard: `Test files | Test cases | Ratio (tests/production function)`.
 
-**Line/branch coverage %:** import artifacts from **coverage.py**, Istanbul/nyc (LCOV), JaCoCo, etc. (v1 `--import-coverage`) — RepoLens does **not** reimplement tracers. Companion complexity tools (radon, ESLint `complexity`) → SARIF → `--import-sarif` ([ci.md recipes](./ci.md#companion-recipes-sonar--qodana--brakeman--pmd--bearer)).
+**Line/branch coverage %:** import artifacts from **coverage.py**, Istanbul/nyc (LCOV), JaCoCo, etc. (v1 `--import-coverage`) — RepoLens does **not** reimplement tracers. Companion complexity tools (radon, ESLint `complexity`) → SARIF → `--import-sarif` ([ci.md recipes](./ci.md#companion-recipes-sonar--qodana--brakeman--pmd--bearer--nuclei--zap)).
 
 **Scenario adequacy (Slow Brain):** Right-BICEP-style gaps emphasise **B / E / Negative** paths; playbooks forbid speculative **P** (performance) lectures without evidence. **Line coverage ≠ scenario adequacy.**
 

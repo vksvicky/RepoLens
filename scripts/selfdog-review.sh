@@ -81,6 +81,8 @@ RepoLens selfdog
 Choice [1-7]:
 TARGET sets the tree under review. The report still lands in reports/selfdog-deep here.
 --dry-run counts files and does not write HTML. Extra flags after a choice are added to that review.
+--import-sarif merges a SARIF file. Recipes for Nuclei, ZAP, ast-grep, and KICS are in docs/ci.md. RepoLens does not run those tools.
+The repository map is repolens graph map. A review does not write that map.
 EOF
 }
 

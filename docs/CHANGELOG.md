@@ -17,7 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - The command atlas, the which-command page, and the README command table name `repolens graph map`. The README table also names `repolens breaks`. A review does not write that map.
-- CI docs show Nuclei and OWASP ZAP as imported SARIF. RepoLens does not run either tool. The scanner catalog stays Gitleaks, Semgrep, OSV, Trivy, and Checkov.
+- CI docs show Nuclei and OWASP ZAP as imported SARIF. RepoLens does not run either tool. The scanner catalog stays Gitleaks, Semgrep, OSV, Trivy, and Checkov. The same fact is on the scanner page, the command atlas, the which-command page, the FAQ, the sample report, and the selfdog menu.
 - The compare note records one Understand export of this repo: 1,008,838 lines, with project totals that include generated reports and vendor JavaScript. The terminal states the gate and the blocker count. The report holds the evidence.
 
 ## [1.3.1] — 2026-12-07

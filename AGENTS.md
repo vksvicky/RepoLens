@@ -49,3 +49,4 @@ All other external tools or signals enter as imported SARIF (`--import-sarif`), 
   - `1`: Gate failure (`--fail-on` triggered or ratchet budget breached).
   - `2`: Bad input or CLI argument failure (unknown preset, invalid scenario name).
 - **Fast Brain Heuristics**: Modules in `src/repolens/heuristics/` must be pure stdlib (regex/stat/line checks, no heavy external dependencies), executed concurrently via `ThreadPoolExecutor` (8 threads).
+- **Docs, commands, and scripts move with the change**: A user-visible behavior or command change updates `docs/CHANGELOG.md` and the page a reader opens for that command: the README command table, `docs/command-atlas.md`, and `docs/which-command.md`. A scanner or SARIF import also updates `docs/scanners.md` and `docs/ci.md`. A printed command in `scripts/selfdog-review.sh` updates with that command. A Markdown report shape change updates `reports/samples/sample_audit_report.md`.

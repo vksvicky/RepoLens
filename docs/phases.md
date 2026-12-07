@@ -622,6 +622,7 @@ For release notes aimed at users, also update [CHANGELOG.md](./CHANGELOG.md).
 | 2026-11-19 | `v1.2.0` | Full gate report as one HTML file. The evidence zip can hold the board summary. ast-grep and KICS stay imported SARIF. `./scripts/selfdog-review.sh` opens a menu and writes the HTML after a review. Benchmark [#146](https://github.com/vksvicky/RepoLens/issues/146), [#147](https://github.com/vksvicky/RepoLens/issues/147), and [#153](https://github.com/vksvicky/RepoLens/issues/153) stay deferred |
 | 2026-12-07 | `v1.3.0` | Report pictures, change-set reach, the graph-map command, agent-rule and MCP checks, and an imported SARIF path on the issue. The release gate still fails only on a confirmed critical or high. The icon is on the README. Benchmark [#146](https://github.com/vksvicky/RepoLens/issues/146), [#147](https://github.com/vksvicky/RepoLens/issues/147), and [#153](https://github.com/vksvicky/RepoLens/issues/153) stay deferred |
 | 2026-12-07 | `v1.3.1` | The README mark is the stacked-plate logo, banner, and badge. Eleven functions over the cyclomatic high band are split. The limits are unchanged. `v1.3.0` stays published |
+| 2026-12-07 | Wave 1 on branch `2.0` | Command docs name `repolens graph map`. Overlapping model notes keep the checklist category. A hotspot row names file importers. Nuclei and ZAP stay imported SARIF. Not released. `schemaVersion` stays 1.0 |
 
 ---
 

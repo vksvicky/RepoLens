@@ -191,6 +191,21 @@ def test_ci_docs_import_ast_grep_kics_nuclei_and_zap() -> None:
     assert "zap.sh -cmd -autorun" in text
     assert 'import-sarif "$TARGET/reports/zap.sarif.json"' in text
     assert "RepoLens does not run Nuclei or ZAP" in text
+    root = Path(__file__).resolve().parents[1]
+    scanners = (root / "docs" / "scanners.md").read_text(encoding="utf-8")
+    which = (root / "docs" / "which-command.md").read_text(encoding="utf-8")
+    atlas = (root / "docs" / "command-atlas.md").read_text(encoding="utf-8")
+    faq = (root / "docs" / "faq.md").read_text(encoding="utf-8")
+    sample = (root / "reports" / "samples" / "sample_audit_report.md").read_text(encoding="utf-8")
+    menu = (root / "scripts" / "selfdog-review.sh").read_text(encoding="utf-8")
+    for page in (scanners, which, atlas):
+        assert "Nuclei" in page
+        assert "ZAP" in page
+    assert "imported by" in faq
+    assert "one title is a prefix of the other" in faq
+    assert "(imported by 3)" in sample
+    assert "docs/ci.md" in menu
+    assert "repolens graph map" in menu
 
 
 def test_import_codeql_absolute_file_uri(tmp_path: Path) -> None:

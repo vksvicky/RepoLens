@@ -173,7 +173,7 @@ The model wrote these. They do not change Critical, High, Medium, or Low.
 
 | File | Function | Line | Cyclomatic | Cognitive |
 |------|----------|-----:|----------:|----------:|
-| `src/acmeledger/billing/reconcile.py` | `reconcile_day` | 40 | 18 | 24 |
+| `src/acmeledger/billing/reconcile.py` (imported by 3) | `reconcile_day` | 40 | 18 | 24 |
 | `src/acmeledger/webhooks/stripe_receiver.py` | `dispatch` | 120 | 14 | 19 |
 
 ## Import graph
