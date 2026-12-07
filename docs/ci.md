@@ -801,6 +801,52 @@ repolens review --path "$TARGET" --out "$TARGET/reports" --scanners-only \
   --format both --fail-on HIGH
 ```
 
+**Nuclei** and **OWASP ZAP** (dynamic scans of a running URL; not RepoLens scanners). RepoLens does not run Nuclei or ZAP. The scanner catalog stays Gitleaks, Semgrep, OSV, Trivy, and Checkov. A result whose location is not a file inside `$TARGET` is dropped on import.
+
+Nuclei writes SARIF with `-sarif-export`:
+
+```bash
+nuclei -u "$TARGET_URL" -sarif-export "$TARGET/reports/nuclei.sarif"
+repolens review --path "$TARGET" --out "$TARGET/reports" --scanners-only \
+  --import-sarif "$TARGET/reports/nuclei.sarif" --require-sarif-import \
+  --format both --fail-on HIGH
+```
+
+`zap-baseline.py` writes ZAP JSON, not SARIF. Use an automation plan with the `sarif-json` template. ZAP appends `.json`, so `reportFile: zap.sarif` becomes `zap.sarif.json`:
+
+```bash
+mkdir -p "$TARGET/reports"
+cat > "$TARGET/reports/zap-plan.yaml" <<YAML
+env:
+  contexts:
+    - name: target
+      urls:
+        - ${TARGET_URL}
+  parameters:
+    failOnError: false
+jobs:
+  - type: spider
+    parameters:
+      context: target
+      url: ${TARGET_URL}
+      maxDuration: 1
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 2
+  - type: report
+    parameters:
+      template: sarif-json
+      reportDir: /zap/wrk
+      reportFile: zap.sarif
+      reportTitle: ZAP baseline
+YAML
+docker run --rm -v "$TARGET/reports:/zap/wrk:rw" -t ghcr.io/zaproxy/zaproxy:stable \
+  zap.sh -cmd -autorun /zap/wrk/zap-plan.yaml
+repolens review --path "$TARGET" --out "$TARGET/reports" --scanners-only \
+  --import-sarif "$TARGET/reports/zap.sarif.json" --require-sarif-import \
+  --format both --fail-on HIGH
+```
+
 ASPM portals (Aikido, Snyk AppRisk, …): keep RepoLens local; feed them RepoLens **`--sarif`** export + CycloneDX SBOM — do not expect a hosted RepoLens ASPM UI.
 
 ### Companion recipes (radon / ESLint complexity)

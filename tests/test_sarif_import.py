@@ -177,13 +177,20 @@ def test_import_kics_fixture_keeps_high_and_drops_outside_path(tmp_path: Path) -
     assert result.skipped >= 1
 
 
-def test_ci_docs_import_ast_grep_and_kics() -> None:
+def test_ci_docs_import_ast_grep_kics_nuclei_and_zap() -> None:
     text = (Path(__file__).resolve().parents[1] / "docs" / "ci.md").read_text(encoding="utf-8")
     assert "ast-grep scan --format sarif" in text
     assert "kics scan -p" in text
     assert "--report-formats sarif" in text
     assert 'import-sarif "$TARGET/reports/ast-grep.sarif.json"' in text
     assert 'import-sarif "$TARGET/reports/results.sarif"' in text
+    assert "nuclei -u" in text
+    assert "-sarif-export" in text
+    assert 'import-sarif "$TARGET/reports/nuclei.sarif"' in text
+    assert "template: sarif-json" in text
+    assert "zap.sh -cmd -autorun" in text
+    assert 'import-sarif "$TARGET/reports/zap.sarif.json"' in text
+    assert "RepoLens does not run Nuclei or ZAP" in text
 
 
 def test_import_codeql_absolute_file_uri(tmp_path: Path) -> None:
