@@ -151,7 +151,23 @@ def _align_finished_issues(state: ReviewRun) -> None:
     issues = drop_overlapping_llm_notes(issues)
     issues = disambiguate_repeated_titles(issues, root=state.root)
     state.report.issues = coerce_issue_bands(issues)
+    state.report.issues = _attach_butterflies(state.report.issues, state.root)
     state.report.summary = state.report.recount_summary()
+
+
+def _attach_butterflies(issues: list, root) -> list:
+    from repolens.graph.butterfly import butterfly_for_issue
+
+    attached = []
+    for issue in issues:
+        path = root / issue.file
+        try:
+            source = path.read_text(encoding="utf-8")
+        except OSError:
+            attached.append(issue)
+            continue
+        attached.append(butterfly_for_issue(issue, source))
+    return attached
 
 
 def _write_finished_report(state: ReviewRun) -> ReviewResult:

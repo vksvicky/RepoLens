@@ -82,6 +82,87 @@ def cycle_figure(cut: dict[str, object]) -> str:
     return "".join(parts)
 
 
+def butterfly_figure(block: object) -> str:
+    """One strip: callers, the function, callees. Depth 2 is labeled."""
+    function = str(getattr(block, "function", "") or "")
+    callers = list(getattr(block, "callers", []) or [])[:_CALLER_LIMIT]
+    callees = list(getattr(block, "callees", []) or [])[:_CALLER_LIMIT]
+    if not function or (not callers and not callees):
+        return ""
+    rows = max(len(callers), len(callees), 1)
+    center_x = _PAD + _NODE_W + _COL_GAP
+    right_x = center_x + _NODE_W + _COL_GAP
+    height = _PAD + _PAD + rows * _NODE_H + max(0, rows - 1) * _ROW_GAP
+    center_y = _PAD + (height - _PAD - _PAD - _NODE_H) / 2
+    width = right_x + _NODE_W + _PAD if callees else center_x + _NODE_W + _PAD
+    if not callers:
+        center_x = _PAD
+        right_x = center_x + _NODE_W + _COL_GAP
+        width = right_x + _NODE_W + _PAD if callees else center_x + _NODE_W + _PAD
+    parts = [
+        '<figure class="butterfly">',
+        (
+            f'<svg viewBox="0 0 {width:.0f} {height:.0f}" width="{width:.0f}" '
+            f'height="{height:.0f}" role="img">'
+        ),
+        _MARKER.format(marker="butterfly"),
+        _box(
+            function,
+            center_x,
+            center_y,
+            fill=FILL_CHANGED,
+            stroke=STROKE_CHANGED,
+            role="function",
+        ),
+    ]
+    for index, row in enumerate(callers):
+        y_pos = _PAD + index * (_NODE_H + _ROW_GAP)
+        label = _depth_label(row)
+        parts.append(
+            _box(
+                label,
+                _PAD,
+                y_pos,
+                fill=FILL_CALLER,
+                stroke=STROKE_CALLER,
+                role="caller",
+            )
+        )
+        parts.append(
+            _arrow(
+                (_PAD + _NODE_W, y_pos),
+                (center_x, center_y),
+                "butterfly",
+                "",
+                ends=("caller", "function"),
+            )
+        )
+    for index, row in enumerate(callees):
+        y_pos = _PAD + index * (_NODE_H + _ROW_GAP)
+        label = _depth_label(row)
+        parts.append(
+            _box(label, right_x, y_pos, fill="#f8fafc", stroke=STROKE_CHANGED, role="callee")
+        )
+        parts.append(
+            _arrow(
+                (center_x + _NODE_W, center_y),
+                (right_x, y_pos),
+                "butterfly",
+                "",
+                ends=("function", "callee"),
+            )
+        )
+    parts.append("</svg></figure>")
+    return "".join(parts)
+
+
+def _depth_label(row: object) -> str:
+    name = str(getattr(row, "name", ""))
+    if getattr(row, "depth", 1) == 2:
+        return f"{name} (2)"
+    return name
+
+
 def _diagram_paths(block: dict[str, object]) -> list[str]:
     callout = [str(path) for path in block.get("callersWithoutTests") or []]
     if callout:

@@ -294,6 +294,7 @@ Deterministic **Python import-cycle** detection runs automatically when the matc
 | Scope | Sibling lane to Fast Brain — **not** inside regex-only heuristics; **idle** when zero `.py` in inventory |
 | Findings | One **High** (or **Critical** for large SCCs) finding **per cycle group** — category `arch.import_cycle` |
 | Census | A module nothing else imports, and a module still imported after a removed import, are lines under Module dependencies. They are not findings and they do not change exit code 1 |
+| Function butterfly | A confirmed P1 or P2 issue lists up to four callers and four callees. A note, a P3 issue, and an unresolved line omit it. It does not change exit code 1 |
 | `--scanners-only` | Graph lane still runs when `.py` is present; no LLM required |
 | `--ci --fail-on HIGH` | **Graph** counts like **scanner** under triage (`scanner_only`); heuristic/LLM rows do not fail the gate |
 | Config | `[graph]` in `.repolens.toml` — `packages`, `type_only`, `local_imports`, `critical_scc_size` (see `.repolens.example.toml`) |

@@ -41,6 +41,23 @@ class CodeFlowStep(BaseModel):
         return self
 
 
+class ButterflyCall(BaseModel):
+    """One caller or callee on an issue-scoped strip."""
+
+    name: str
+    file: str
+    line: int = Field(ge=1)
+    depth: int = Field(ge=1, le=2)
+
+
+class ButterflyBlock(BaseModel):
+    """Callers and callees of the function that contains an issue. Not a finding."""
+
+    function: str
+    callers: list[ButterflyCall] = Field(default_factory=list)
+    callees: list[ButterflyCall] = Field(default_factory=list)
+
+
 class Issue(BaseModel):
     severity: Severity
     priority: Priority
@@ -82,6 +99,8 @@ class Issue(BaseModel):
     evidenceSources: list[str] = Field(default_factory=list)
     # Imported SARIF path. Empty when the result has no in-repo code flow.
     codeFlow: list[CodeFlowStep] = Field(default_factory=list)
+    # Callers and callees at this line. Absent for a note, P3, or an unresolved line.
+    butterfly: ButterflyBlock | None = None
 
     @model_validator(mode="after")
     def require_impact_and_example_for_high(self) -> Issue:

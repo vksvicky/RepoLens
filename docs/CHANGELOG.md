@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - A complexity hotspot row names how many other modules import that file (`imported by N`). The count is the file, not the function's callers. An unmeasured file omits the phrase. `schemaVersion` stays `1.0`.
 - The module census names modules nothing else imports, and a module that a changed file stopped importing when another module still imports it. Those lines are facts. They do not add a finding and they do not change exit code 1.
+- A confirmed P1 or P2 issue lists the function's callers and callees, at most four on each side. Depth 2 is labeled. A review note, a P3 issue, an unresolved line, and a function with neither a caller nor a callee omit the list. `getattr` is not guessed. The HTML page draws the same names on that issue. Exit code 1 is unchanged. `schemaVersion` stays `1.0`.
 
 ### Fixed
 

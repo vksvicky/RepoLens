@@ -366,6 +366,29 @@ def _path_lines(issue: Issue) -> list[str]:
     return lines
 
 
+def _butterfly_lines(issue: Issue) -> list[str]:
+    block = issue.butterfly
+    if block is None:
+        return []
+    lines: list[str] = []
+    if block.callers:
+        lines.append("- **Callers:** " + ", ".join(_call_label(row) for row in block.callers))
+    if block.callees:
+        lines.append("- **Callees:** " + ", ".join(_call_label(row) for row in block.callees))
+    return lines
+
+
+def _call_label(row: object) -> str:
+    name = getattr(row, "name", "")
+    file = getattr(row, "file", "")
+    line = getattr(row, "line", 1)
+    depth = getattr(row, "depth", 1)
+    label = f"`{name}` (`{file}:{line}`)"
+    if depth == 2:
+        label = f"`{name}` (`{file}:{line}`, depth 2)"
+    return label
+
+
 def _render_issue(issue: Issue) -> list[str]:
     from repolens.report_brief import area_name
 
@@ -389,6 +412,8 @@ def _render_issue(issue: Issue) -> list[str]:
         )
     if issue.source:
         block.append(f"- **Source:** {issue.source}")
+    if issue.butterfly is not None:
+        block.extend(_butterfly_lines(issue))
     if issue.locationVerified is False:
         block.append(
             "- **Location:** unverified — omitted from SARIF "

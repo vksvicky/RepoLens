@@ -399,7 +399,7 @@ A plugin would not embed a second scanner. It would run the CLI and show the res
 | Break-up preview | A list of imports you could remove to untangle a cycle, plus a preview that does not edit your files (`--omit-edge`) |
 | Duplicate spans | Two line ranges you can open side by side |
 | Ignore | A way to record “leave this finding” so the next run stays quiet |
-| Complexity hotspots | The shortest list of the hardest functions. The file cell says `imported by N` when the import graph measured how many other modules import that file |
+| Complexity hotspots | The shortest list of the hardest functions. The file cell says `imported by N` when the import graph measured how many other modules import that file. A confirmed P1 or P2 issue lists that function's callers and callees |
 | Git hotspots | Files that change most often in git history |
 | Extra baseline | A saved snapshot of more than cycle-debt, so the build fails when those numbers get worse |
 

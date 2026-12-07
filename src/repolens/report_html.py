@@ -445,6 +445,26 @@ def _draw_cycle(body: str, report: FindingReport) -> str:
     return body[:nxt] + figure + body[nxt:]
 
 
+def _draw_butterflies(body: str, report: FindingReport) -> str:
+    from repolens.graph.change_svg import butterfly_figure
+
+    cursor = 0
+    for issue in report.issues:
+        if issue.butterfly is None:
+            continue
+        figure = butterfly_figure(issue.butterfly)
+        if not figure:
+            continue
+        at = body.find("<strong>Callers:</strong>", cursor)
+        if at < 0:
+            at = body.find("<strong>Callees:</strong>", cursor)
+        if at < 0:
+            continue
+        body = body[:at] + figure + body[at:]
+        cursor = at + len(figure)
+    return body
+
+
 def render_full_report_html(
     report: FindingReport,
     *,
@@ -457,6 +477,7 @@ def render_full_report_html(
         _draw_cycle(_draw_change_impact(_markdown_to_html(source), report), report),
         report,
     )
+    body = _draw_butterflies(body, report)
     if "<main>" in body:
         body = body.replace("<main>", f"<main>{_TAG_SECTION}", 1)
         body = body.replace(
