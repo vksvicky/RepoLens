@@ -20,8 +20,13 @@ def band_rows(report: FindingReport) -> list[tuple[str, Issue]]:
     return rows
 
 
+_BAND_LABEL = {"P1": "Security", "P2": "Reliability", "P3": "Architecture"}
+
+
 def render_lines(rows: list[tuple[str, Issue]]) -> list[str]:
-    return [f"{band} {issue.file}:{issue.line} {issue.title}" for band, issue in rows]
+    return [
+        f"{_BAND_LABEL[band]} {issue.file}:{issue.line} {issue.title}" for band, issue in rows
+    ]
 
 
 def open_argv(issue: Issue, *, editor: str, root: Path) -> list[str]:

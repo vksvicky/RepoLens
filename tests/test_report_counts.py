@@ -126,7 +126,7 @@ def _assert_note_counts(report, md: str) -> None:
     assert report.summary.medium == 1
     assert report.summary.low == 0
     assert "Function is overly complex" in md
-    p2 = md.split("## P2 —", 1)[1].split("## P3 —", 1)[0]
+    p2 = md.split("## Reliability", 1)[1].split("## Architecture", 1)[0]
     assert "def smaller():" in p2
     assert "_No findings in this band._" not in p2
     assert "## Review notes" not in md
@@ -139,7 +139,7 @@ def _assert_note_counts(report, md: str) -> None:
 def _assert_note_sections(md: str) -> None:
     assert "| Model notes |" not in md
     assert "| Gate medium |" not in md
-    assert "| P2 Reliability | 1 | 1 | Fix the confirmed items and read the notes |" in md
+    assert "| Reliability | 1 | 1 | Fix the confirmed items and read the notes |" in md
     assert "confirmed item ·" not in md
     assert "### Issues identified" not in md
     assert "### For leadership" in md
@@ -148,11 +148,11 @@ def _assert_note_sections(md: str) -> None:
     assert "### For developers" in md
     assert "Confirmed: 1 Medium. Review notes, ranked by the model: 1 High." in md
     assert md.count("Confirmed: 1 Medium.") == 1
-    assert "Function is overly complex" not in md.split("## P2 —", 1)[0]
+    assert "Function is overly complex" not in md.split("## Reliability", 1)[0]
     verdict = "Gate passed — 0 blockers (1 confirmed item, 1 AI review note)."
     assert verdict in md
     assert md.index(verdict) < md.index("### For everyone")
-    assert md.index("### For everyone") < md.index("## P2 —")
+    assert md.index("### For everyone") < md.index("## Reliability")
 
 
 def _assert_note_brief(report, md: str) -> None:
@@ -160,7 +160,7 @@ def _assert_note_brief(report, md: str) -> None:
 
     payload = brief_payload(report)
     assert payload["forEveryone"] in md
-    reliability = next(row for row in payload["forProduct"] if row["area"] == "P2 Reliability")
+    reliability = next(row for row in payload["forProduct"] if row["area"] == "Reliability")
     assert reliability["confirmed"] == 1
     assert reliability["reviewNotes"] == 1
     assert reliability["nextStep"] == "Fix the confirmed items and read the notes"
@@ -193,20 +193,20 @@ def test_fewer_than_ten_issues_are_named_and_ten_are_counted() -> None:
         commit_go="n/a",
         push_go="n/a",
     )
-    named_opening = named.split("## P2 —", 1)[0]
+    named_opening = named.split("## Reliability", 1)[0]
     assert "Gate passed — 0 blockers (0 confirmed items, 9 AI review notes)." in named_opening
-    assert "| P2 Reliability | 0 | 9 |" in named_opening
+    assert "| Reliability | 0 | 9 |" in named_opening
     assert "Review notes, ranked by the model: 9 Low." in named_opening
     assert "Listed note 0" not in named_opening
-    assert "Listed note 0" in named.split("## P2 —", 1)[1]
+    assert "Listed note 0" in named.split("## Reliability", 1)[1]
 
     counted_report = FindingReport(confidence=90, summary=Summary(), issues=_listed_notes(10))
     counted = render_markdown(counted_report, mode="review", commit_go="n/a", push_go="n/a")
-    opening = counted.split("## P2 —", 1)[0]
-    band = counted.split("## P2 —", 1)[1]
+    opening = counted.split("## Reliability", 1)[0]
+    band = counted.split("## Reliability", 1)[1]
     counted_verdict = "Gate passed — 0 blockers (0 confirmed items, 10 AI review notes)."
     assert counted_verdict in opening
-    assert "| P2 Reliability | 0 | 10 |" in opening
+    assert "| Reliability | 0 | 10 |" in opening
     assert "Review notes, ranked by the model: 10 Low." in opening
     assert opening.count("Review notes, ranked by the model: 10 Low.") == 1
     assert opening.count(counted_verdict) == 1
@@ -298,8 +298,8 @@ def test_leadership_names_each_area_once() -> None:
     markdown = render_markdown(report, mode="review", commit_go="n/a", push_go="n/a")
     leadership = _between(markdown, "### For leadership", "### For product")
     assert (
-        "Scanners and Fast Brain confirmed 5 items in P2 Reliability "
-        "and 4 in P3 Architecture."
+        "Scanners and Fast Brain confirmed 5 items in Reliability "
+        "and 4 in Architecture."
     ) in leadership
     assert "confirmed items" not in leadership
     assert "p2 reliability" not in leadership

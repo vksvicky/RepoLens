@@ -175,19 +175,19 @@ def test_summary_and_report_keep_each_activity_time() -> None:
     )
     rows = activity_time_rows(report)
     assert ("Fast Brain time", "2.4s") in rows
-    assert ("P1 Security time", "5m 19s before the first word · 2m 7s writing") in rows
-    assert ("P3 Architecture time", "saved, not run again") in rows
-    assert ("Checklist time", "8.9s before the first word · 3m 26s writing") in rows
+    assert ("Security time", "5m 19s before the first word · 2m 7s writing") in rows
+    assert ("Architecture time", "saved, not run again") in rows
+    assert ("Review questions time", "8.9s before the first word · 3m 26s writing") in rows
     markdown = render_markdown(report, mode="review", commit_go="n/a", push_go="n/a")
-    assert "| P1 Security time | 5m 19s before the first word · 2m 7s writing |" in markdown
-    assert "| P3 Architecture time | saved, not run again |" in markdown
+    assert "| Security time | 5m 19s before the first word · 2m 7s writing |" in markdown
+    assert "| Architecture time | saved, not run again |" in markdown
     assert markdown.count("5m 19s before the first word") == 1
     buf = StringIO()
     fake = Console(file=buf, force_terminal=False, width=160)
     with patch.object(export_mod, "console", fake):
         export_mod._print_summary(95, 10, report, dry_run=False)
     text = buf.getvalue()
-    assert "P1 Security" in text
+    assert "Security time" in text
     assert "5m 19s before the first word · 2m 7s writing" in text
     assert "saved, not run again" in text
-    assert "Checklist" in text
+    assert "Review questions" in text

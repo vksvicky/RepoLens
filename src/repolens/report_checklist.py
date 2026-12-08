@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 
 from repolens.coverage import (
     checklist_title,
-    explain_answered,
-    explain_missed_id,
     parse_coverage_notes,
 )
+from repolens.coverage_explain import _finding_for
+from repolens.report_brief import SERIOUSNESS, area_name
 from repolens.schema import FindingReport, Issue
 
 
@@ -28,7 +29,7 @@ def _render_durability_gaps_section(report: FindingReport) -> list[str]:
         "",
         "A durability gap is a hole in the next review: a missing test, check, or log. "
         "A line that starts with `coverage:` is a checklist answer, and the same answer "
-        "is written under Checklist.",
+        "is written under Review questions.",
         "",
     ]
     if real_gaps:
@@ -61,86 +62,155 @@ def _checklist_counts(
     return covered, na, missed
 
 
-def _not_answered_lines(report: FindingReport, missed: list[str]) -> list[str]:
-    if not missed:
-        return []
-    cov = report.coverage
-    stored = dict(cov.missedNotes) if cov is not None else {}
-    lines = ["### Not answered", ""]
+_CLEAN_BILL = re.compile(
+    r"^no\b.*\b(?:issues?|vulnerabilit(?:y|ies)|problems?|bugs?|defects?|risks?)\b"
+    r".*\b(?:found|detected|identified|observed)\b",
+    re.IGNORECASE,
+)
+
+_GROUPS = (
+    ("open", "Open", "{n} open"),
+    ("tied", "Tied to a finding", "{n} tied to a finding"),
+    ("measured", "Closed by a measurement", "{n} closed by a measurement"),
+    ("note", "Closed by a review note", "{n} closed by a review note"),
+    ("out_of_scope", "Out of scope", "{n} marked out of scope"),
+)
+
+
+@dataclass(frozen=True)
+class QuestionRow:
+    id: str
+    title: str
+    text: str
+
+
+@dataclass(frozen=True)
+class ReviewQuestions:
+    open: tuple[QuestionRow, ...]
+    tied: tuple[QuestionRow, ...]
+    measured: tuple[QuestionRow, ...]
+    note: tuple[QuestionRow, ...]
+    out_of_scope: tuple[QuestionRow, ...]
+
+
+def _is_clean_bill(issue: Issue) -> bool:
+    return issue.source == "llm" and _CLEAN_BILL.search(issue.title) is not None
+
+
+def group_review_questions(report: FindingReport) -> ReviewQuestions | None:
+    counted = _checklist_counts(report)
+    if counted is None:
+        return None
+    covered, na, missed = counted
+    notes = dict(report.coverage.coveredNotes) if report.coverage is not None else {}
+    open_rows: list[QuestionRow] = []
+    tied_rows: list[QuestionRow] = []
+    measured_rows: list[QuestionRow] = []
+    note_rows: list[QuestionRow] = []
+    scope_rows: list[QuestionRow] = []
     for cid in missed:
-        sentence = stored.get(cid) or explain_missed_id(cid, report.durabilityGaps)
-        lines.append(f"- {sentence}")
-    lines.append("")
-    return lines
-
-
-def _answered_lines(report: FindingReport, covered: list[str]) -> list[str]:
-    if not covered:
-        return []
-    cov = report.coverage
-    notes = dict(cov.coveredNotes) if cov is not None else {}
-    lines = ["### Answered", ""]
+        title = checklist_title(cid)
+        open_rows.append(
+            QuestionRow(
+                cid,
+                title,
+                f"{title} ({cid}). No finding and no measured fact closed this question.",
+            )
+        )
     for cid in covered:
+        title = checklist_title(cid)
         if cid in notes:
-            title = checklist_title(cid)
-            label = cid if title == cid else f"{title} ({cid})"
-            lines.append(f"- {label}. {notes[cid]}")
-        else:
-            lines.append(f"- {explain_answered(cid, report.issues)}")
-    lines.append("")
-    return lines
+            measured_rows.append(QuestionRow(cid, title, f"{title} ({cid}). {notes[cid]}"))
+            continue
+        issue = _finding_for(cid, report.issues)
+        if issue is not None and _is_clean_bill(issue):
+            note_rows.append(
+                QuestionRow(
+                    cid,
+                    title,
+                    (
+                        f"{title} ({cid}). The model wrote “{issue.title}”. "
+                        "The note does not ask for a fix."
+                    ),
+                )
+            )
+            continue
+        if issue is None:
+            tied_rows.append(
+                QuestionRow(
+                    cid,
+                    title,
+                    f"{title} ({cid}). A finding in this report covers this question.",
+                )
+            )
+            continue
+        band = area_name(issue.priority)
+        seriousness = SERIOUSNESS[issue.severity.value]
+        tied_rows.append(
+            QuestionRow(
+                cid,
+                title,
+                f"{title} ({cid}). Finding: “{issue.title}” · {band} · {seriousness}.",
+            )
+        )
+    for cid, reason in na.items():
+        title = checklist_title(cid)
+        if cid == "arch.scores":
+            scope_rows.append(QuestionRow(cid, title, f"{title} ({cid}). Measured: {reason}"))
+            continue
+        scope_rows.append(QuestionRow(cid, title, f"{title} ({cid}). Model: {reason}"))
+    return ReviewQuestions(
+        tuple(open_rows),
+        tuple(tied_rows),
+        tuple(measured_rows),
+        tuple(note_rows),
+        tuple(scope_rows),
+    )
 
 
-def _does_not_apply_lines(report: FindingReport, na: dict[str, str]) -> list[str]:
-    if not na:
+def _render_coverage_section(report: FindingReport) -> list[str]:
+    """Render review questions when deep-mode coverage or coverage gaps exist."""
+    grouped = group_review_questions(report)
+    if grouped is None:
         return []
     floored = any(
         gap.startswith("metrics.vacuous_pass_confidence_floored:")
         for gap in report.durabilityGaps
     )
-    if floored:
-        lines = [
-            "### Model said these do not apply",
-            "",
-            "The confidence floor did not accept these lines as facts from the repository.",
-            "",
-        ]
-    else:
-        lines = ["### Does not apply", ""]
-    for cid, reason in na.items():
-        title = checklist_title(cid)
-        label = cid if title == cid else f"{title} ({cid})"
-        lines.append(f"- {label}. {reason}")
-    lines.append("")
-    return lines
-
-
-def _render_coverage_section(report: FindingReport) -> list[str]:
-    """Render checklist coverage when deep-mode coverage or coverage gaps exist."""
-    counted = _checklist_counts(report)
-    if counted is None:
-        return []
-    covered, na, missed = counted
+    parts = []
+    for key, label, phrase in _GROUPS:
+        rows = getattr(grouped, key)
+        if not rows:
+            continue
+        if key == "out_of_scope" and floored:
+            label = "Model said these do not apply"
+        parts.append((label, phrase, rows))
+    count = " · ".join(phrase.format(n=len(rows)) for _, phrase, rows in parts)
     lines = [
-        "## Checklist",
+        "## Review questions",
         "",
         (
-            "These questions check security, reliability, and architecture. "
-            "An answered question points at a finding: apply its recommended fix. "
-            "A question that does not apply is closed by a fact from this repository. "
-            "A question that was not answered is unfinished review work: follow the "
-            "step on that question. One unanswered question lowers its band by 4 points."
+            "Open questions are the remaining checklist. Each other group records "
+            "how a question was closed. The id in parentheses is the row in the "
+            "coverage list. One unanswered question lowers its band by 4 points."
         ),
         "",
-        (
-            f"- **Answered:** {len(covered)} · **Does not apply:** {len(na)} · "
-            f"**Not answered:** {len(missed)}"
-        ),
+        f"- **{count}**",
         "",
     ]
-    lines.extend(_not_answered_lines(report, missed))
-    lines.extend(_answered_lines(report, covered))
-    lines.extend(_does_not_apply_lines(report, na))
+    if floored:
+        lines.extend(
+            [
+                "The confidence floor did not accept these lines as facts from the repository.",
+                "",
+            ]
+        )
+    for label, _, rows in parts:
+        lines.extend([f"### {label}", ""])
+        for row in rows:
+            prefix = "- [ ] " if label == "Open" else "- "
+            lines.append(f"{prefix}{row.text}")
+        lines.append("")
     return lines
 
 

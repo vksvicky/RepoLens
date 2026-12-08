@@ -9,10 +9,17 @@ from repolens.schema import FindingReport
 _SEVERITY_ORDER = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
 
 _AREAS = (
-    ("P1", "Security", "P1 Security"),
-    ("P2", "Reliability", "P2 Reliability"),
-    ("P3", "Architecture", "P3 Architecture"),
+    ("P1", "Security", "Security"),
+    ("P2", "Reliability", "Reliability"),
+    ("P3", "Architecture", "Architecture"),
 )
+
+SERIOUSNESS = {
+    "CRITICAL": "Critical",
+    "HIGH": "High",
+    "MEDIUM": "Medium",
+    "LOW": "Low",
+}
 
 
 @dataclass(frozen=True)

@@ -24,14 +24,36 @@ _ITALIC = re.compile(r"(?<![A-Za-z0-9])_(.+?)_(?![A-Za-z0-9])")
 _ANCHOR = re.compile(r"\[([^\]]+)\]\(#([A-Za-z0-9-]+)\)")
 _HEADING = re.compile(r"^(#{1,3}) (.+)$")
 _H2 = 2
-_SEV = re.compile(
+_SEV_OLD = re.compile(
     r"^### (?:\[(P[123])\] )?\[(CRITICAL|HIGH|MEDIUM|LOW)\] (.+)$"
 )
+_SEV_NEW = re.compile(
+    r"^### (Security|Reliability|Architecture) · (Critical|High|Medium|Low) · (.+)$"
+)
+_NAME_TO_PRIORITY = {
+    "Security": "P1",
+    "Reliability": "P2",
+    "Architecture": "P3",
+}
+_WORD_TO_SEVERITY = {
+    "Critical": "CRITICAL",
+    "High": "HIGH",
+    "Medium": "MEDIUM",
+    "Low": "LOW",
+}
+_H2_IDS = {
+    "Security": "p1-security",
+    "Reliability": "p2-bugs-reliability-performance",
+    "Architecture": "p3-architecture-quality",
+    "P1 — Security": "p1-security",
+    "P2 — Bugs, reliability, performance": "p2-bugs-reliability-performance",
+    "P3 — Architecture & quality": "p3-architecture-quality",
+}
 _LEGEND = (
     '<p class="legend">'
-    '<a class="key p1" href="#p1-security">P1 Security</a> '
-    '<a class="key p2" href="#p2-bugs-reliability-performance">P2 Reliability</a> '
-    '<a class="key p3" href="#p3-architecture-quality">P3 Architecture</a> '
+    '<a class="key p1" href="#p1-security">Security</a> '
+    '<a class="key p2" href="#p2-bugs-reliability-performance">Reliability</a> '
+    '<a class="key p3" href="#p3-architecture-quality">Architecture</a> '
     '<a class="key sev-critical" href="#p1-security">Critical</a> '
     '<a class="key sev-high" href="#p1-security">High</a> '
     '<a class="key sev-medium" href="#p3-architecture-quality">Medium</a> '
@@ -41,7 +63,7 @@ _LEGEND = (
 _TAG_SECTION = (
     '<section id="tags"><h2>Tags</h2>'
     "<p>Click a tag to open that part of the report. "
-    "Security, Reliability, and Architecture are the P1, P2, and P3 sections. "
+    "Security, Reliability, and Architecture are the three bands. "
     "Critical and High on a confirmed item can fail the release gate.</p>"
     f"{_LEGEND}</section>"
 )
@@ -86,7 +108,7 @@ def _heading(line: str) -> tuple[str, tuple[str, str] | None]:
         return f"<p>{_inline(line)}</p>", None
     level = len(match.group(1))
     label = match.group(_H2)
-    slug = _slug(label)
+    slug = _H2_IDS.get(label, _slug(label))
     html = f'<h{level} id="{escape(slug)}">{_inline(label)}</h{level}>'
     if level == _H2:
         return html, (slug, label)
@@ -183,11 +205,23 @@ def _list(lines: list[str], start: int) -> tuple[int, str]:
     return index, f"<{tag}>{''.join(items)}</{tag}>"
 
 
+def _finding_match(line: str) -> tuple[str | None, str, str] | None:
+    old = _SEV_OLD.match(line)
+    if old:
+        priority, severity, title = old.groups()
+        return priority, severity, title
+    new = _SEV_NEW.match(line)
+    if new is None:
+        return None
+    band, word, title = new.groups()
+    return _NAME_TO_PRIORITY[band], _WORD_TO_SEVERITY[word], title
+
+
 def _finding_tags(priority: str | None, severity: str) -> str:
     areas = {
-        "P1": ("P1 Security", "p1-security"),
-        "P2": ("P2 Reliability", "p2-bugs-reliability-performance"),
-        "P3": ("P3 Architecture", "p3-architecture-quality"),
+        "P1": ("Security", "p1-security"),
+        "P2": ("Reliability", "p2-bugs-reliability-performance"),
+        "P3": ("Architecture", "p3-architecture-quality"),
     }
     name, slug = areas.get(priority or "", ("", "tags"))
     area_tag = ""
@@ -200,7 +234,7 @@ def _finding_tags(priority: str | None, severity: str) -> str:
 
 
 def _finding(lines: list[str], start: int) -> tuple[int, str]:
-    match = _SEV.match(lines[start])
+    match = _finding_match(lines[start])
     assert match is not None
     index = start + 1
     inner: list[str] = []
@@ -214,14 +248,13 @@ def _finding(lines: list[str], start: int) -> tuple[int, str]:
         inner.append(line)
         index += 1
     body = _markdown_to_html("\n".join(inner))
-    priority = match.group(1)
-    severity = match.group(2)
+    priority, severity, title = match
     pri = f" pri-{priority.lower()}" if priority else ""
     tags = _finding_tags(priority, severity)
     return index, (
         f'<article class="finding sev-{severity.lower()}{pri}">'
         f"{tags}<p class=\"sev\">{escape(severity)}</p>"
-        f"<h3>{_inline(match.group(3))}</h3>{body}</article>"
+        f"<h3>{_inline(title)}</h3>{body}</article>"
     )
 
 
@@ -233,7 +266,7 @@ def _take_markdown_block(
 ) -> int:
     line = lines[index]
     block = ""
-    if _SEV.match(line):
+    if _finding_match(line):
         index, block = _finding(lines, index)
     elif line.startswith("```"):
         index, block = _fence(lines, index)

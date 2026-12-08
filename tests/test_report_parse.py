@@ -61,6 +61,29 @@ def test_parse_markdown_report_extracts_issues() -> None:
     assert report.issues[1].impact == ""
 
 
+def test_parse_named_band_heading_keeps_the_stored_priority() -> None:
+    text = """# Gate review report
+**Gate confidence:** 40%
+- **Counts:** Critical 0 · High 0 · Medium 1 · Low 0
+## Security
+### Security · Medium · Hardcoded API key
+- **Band:** Security
+- **Seriousness:** Medium
+- **File:** `ci.yml`
+- **Line:** 4
+- **Category:** heuristic.gitignore_secrets
+- **Explanation:** A key is in the file.
+- **Recommended fix:** Remove it.
+## Review questions
+- LLM skipped appears in an older durability note, not as the whole report.
+"""
+    report = parse_markdown_report(text)
+    assert report is not None
+    assert report.issues[0].title == "Hardcoded API key"
+    assert report.issues[0].priority == "P1"
+    assert report.issues[0].severity.value == "MEDIUM"
+
+
 def test_parse_skips_empty_skip_reports() -> None:
     text = """# Gate review report
 **Gate confidence:** 55%

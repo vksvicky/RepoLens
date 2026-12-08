@@ -119,4 +119,6 @@ def test_saved_pass_reloads_the_findings(tmp_path: Path) -> None:
     loaded = load_pass(tmp_path, key)
     assert loaded is not None
     assert loaded.issues[0].title == "shell call"
-    assert pass_label("p1") == "P1 Security"
+    assert pass_label("p1") == "Security"
+    assert pass_label("p2") == "Reliability"
+    assert pass_label("p3") == "Architecture"

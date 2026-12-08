@@ -247,7 +247,7 @@ def test_closed_checklist_id_leaves_durability_gaps() -> None:
         ),
     )
     section = render_markdown(report, mode="review", commit_go="n/a", push_go="n/a")
-    durability = section.split("## Durability gaps", 1)[1].split("## Checklist", 1)[0]
+    durability = section.split("## Durability gaps", 1)[1].split("## Review questions", 1)[0]
     assert "arch.scores" not in durability
     assert "ci missing a log" in durability
 
@@ -331,7 +331,7 @@ def test_low_score_points_at_the_checklist_section() -> None:
         coverage=CoverageBlock(missed=["arch.kiss", "arch.dry"]),
     )
     text = "\n".join(low_audit_explanations(report))
-    assert "See Checklist." in text
+    assert "See Review questions." in text
     assert "See Coverage." not in text
 
 
@@ -412,7 +412,7 @@ def test_why_link_is_omitted_when_no_score_is_low() -> None:
     assert "## Metrics" in md
     assert "[Why](#why-a-score-is-low)" not in md
     assert "### Why a score is low" not in md
-    assert "[Checklist](#checklist)" in md
+    assert "[Review questions](#review-questions)" in md
 
 
 def test_diff_status_is_stored_on_the_issue() -> None:

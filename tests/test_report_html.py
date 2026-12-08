@@ -115,7 +115,7 @@ def _assert_html_page(html: str) -> None:
     assert "Gate verdict" in html
     assert 'class="finding sev-medium pri-p1"' in html
     assert 'class="flow"' in html
-    assert "P2 Reliability" in html
+    assert 'href="#p2-bugs-reliability-performance">Reliability' in html
     assert "Detail for developers" in html
     assert 'class="legend"' in html
     assert 'class="key p1"' in html
@@ -165,8 +165,8 @@ def test_full_report_html_shows_two_priorities_without_network() -> None:
     from repolens.report_html import render_full_report_html
 
     html = render_full_report_html(_report())
-    assert "P1 — Security" in html
-    assert "P2 — Bugs, reliability, performance" in html
+    assert '<h2 id="p1-security">Security</h2>' in html
+    assert '<h2 id="p2-bugs-reliability-performance">Reliability</h2>' in html
     assert "Secret in a log line" in html
     assert "Unchecked return value" in html
     assert "<style>" in html
@@ -376,3 +376,15 @@ def test_report_html_cannot_combine_with_evidence_pack(tmp_path: Path) -> None:
     assert result.exit_code == 2
     assert "cannot be combined" in result.output
     assert not (tmp_path / "gate.html").exists()
+
+
+def test_band_headings_keep_the_pinned_html_ids() -> None:
+    from repolens.report_html import _markdown_to_html
+
+    html = _markdown_to_html("## Security\n\n## Reliability\n\n## Architecture\n")
+    assert '<h2 id="p1-security">' in html
+    assert '<h2 id="p2-bugs-reliability-performance">' in html
+    assert '<h2 id="p3-architecture-quality">' in html
+    assert 'id="security"' not in html
+    assert 'id="reliability"' not in html
+    assert 'id="architecture"' not in html

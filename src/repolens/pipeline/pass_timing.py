@@ -74,10 +74,10 @@ def resumed_pass_timing(pass_name: str) -> PassTiming:
 
 
 _ACTIVITY = {
-    "p1": "P1 Security",
-    "p2": "P2 Reliability",
-    "p3": "P3 Architecture",
-    "coverage": "Checklist",
+    "p1": "Security",
+    "p2": "Reliability",
+    "p3": "Architecture",
+    "coverage": "Review questions",
 }
 
 

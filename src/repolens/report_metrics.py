@@ -151,7 +151,7 @@ def _metrics_band_rows(report: FindingReport, reasons: list[str]) -> list[str]:
 def _metrics_why_low_section(reasons: list[str]) -> list[str]:
     lines = [
         (
-            "| Checklist | (below) | [Checklist](#checklist): answered, "
+            "| Review questions | (below) | [Review questions](#review-questions): answered, "
             "does not apply, or not answered |"
         ),
         "",
@@ -161,7 +161,7 @@ def _metrics_why_low_section(reasons: list[str]) -> list[str]:
         "- **Security, reliability, and architecture** drop when that band has "
         "a missed checklist id or a Critical/High finding.",
         "- Medium and Low findings do not change these percentages.",
-        "- Each unanswered question is explained under [Checklist](#checklist).",
+        "- Each unanswered question is explained under [Review questions](#review-questions).",
         "- Full arithmetic: RepoLens `docs/faq.md` → *What do report metrics mean?*",
         "",
     ]
@@ -172,7 +172,7 @@ def _metrics_why_low_section(reasons: list[str]) -> list[str]:
                 "",
                 "Shown when a band or the gate is under 70%. Medium and Low findings "
                 "do not change these percentages. Each unanswered question is "
-                "explained under [Checklist](#checklist).",
+                "explained under [Review questions](#review-questions).",
                 "",
             ]
         )
@@ -215,9 +215,9 @@ def _render_metrics_section(report: FindingReport) -> list[str]:
             f"| Gate confidence | {report.confidence}% | Lowest band. "
             "A missed checklist id lowers that band once. "
             + (
-                "[Why](#why-a-score-is-low) · [Checklist](#checklist) |"
+                "[Why](#why-a-score-is-low) · [Review questions](#review-questions) |"
                 if reasons
-                else "[Checklist](#checklist) |"
+                else "[Review questions](#review-questions) |"
             )
         ),
     ]

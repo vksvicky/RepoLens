@@ -342,9 +342,9 @@ def _add_place_rows(table: Table, prov) -> None:
 def _add_audit_rows(table: Table, report: FindingReport, confidence: int) -> None:
     table.add_row("Gate confidence", f"{confidence}%")
     audits = (
-        ("P1 Security audit", report.securityAuditConfidence),
-        ("P2 Reliability audit", report.reliabilityAuditConfidence),
-        ("P3 Architecture audit", report.architectureAuditConfidence),
+        ("Security audit", report.securityAuditConfidence),
+        ("Reliability audit", report.reliabilityAuditConfidence),
+        ("Architecture audit", report.architectureAuditConfidence),
     )
     for label, value in audits:
         table.add_row(label, "not run" if value is None else f"{value}%")
@@ -429,7 +429,7 @@ def _print_extra_lines(report: FindingReport) -> None:
         verb = "was" if len(missed) == 1 else "were"
         console.print(
             f"{len(missed)} checklist {noun} {verb} not finished. "
-            "Each one is explained under Checklist in the report."
+            "Each one is explained under Review questions in the report."
         )
 
 

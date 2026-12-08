@@ -265,7 +265,7 @@ def _markdown_finding_fields() -> list[str]:
     return [
         "## Finding fields",
         "",
-        "- **Priority:** Security (P1) · Reliability (P2) · Architecture (P3).",
+        "- **Band:** Security, Reliability, or Architecture. The JSON field stays `priority`.",
         "- **Kind:** Confirmed, measured by a scanner or Fast Brain. "
         "Review note, written by the model until a person checks it.",
         "- **Fingerprint:** identity of the issue across runs — **prefer this** for "
@@ -283,21 +283,21 @@ def _markdown_finding_fields() -> list[str]:
 _BANDS = (
     (
         "P1",
-        "P1 — Security",
+        "Security",
         "securityAuditConfidence",
         "Security is what can fail the release gate. A confirmed item was measured "
         "by a scanner or Fast Brain. A review note was written by the model.",
     ),
     (
         "P2",
-        "P2 — Bugs, reliability, performance",
+        "Reliability",
         "reliabilityAuditConfidence",
         "Reliability is bugs, failures, and performance. On a review note, "
         "Critical, High, Medium, and Low are the model's ranking until a person checks it.",
     ),
     (
         "P3",
-        "P3 — Architecture & quality",
+        "Architecture",
         "architectureAuditConfidence",
         "Architecture is structure and quality. A long function or a similar Fast Brain "
         "measurement is a confirmed item.",

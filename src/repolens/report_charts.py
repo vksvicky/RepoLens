@@ -143,9 +143,9 @@ def _segments(answered: int, skipped: int, missed: int, total: int) -> list[str]
 
 def _legend() -> list[str]:
     items = (
-        ("Answered", _ANSWERED),
+        ("Closed", _ANSWERED),
         ("Out of scope", _SCOPE),
-        ("Not answered", _OPEN),
+        ("Open", _OPEN),
     )
     parts: list[str] = []
     cursor = _PAD

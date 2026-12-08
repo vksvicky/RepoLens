@@ -95,7 +95,7 @@ def test_deep_mode_merges_three_passes_heuristics_and_lists_coverage(
     md = render_markdown(
         result.report, mode="review", commit_go="n/a", push_go="n/a"
     )
-    assert "## Checklist" in md
+    assert "## Review questions" in md
     assert "sec.injection" in md or "N/A" in md
 
 

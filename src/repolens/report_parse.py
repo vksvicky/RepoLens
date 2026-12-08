@@ -17,9 +17,13 @@ _COUNTS_RE = re.compile(
 _CONF_RE = re.compile(
     r"\*\*(?:Gate confidence|Checklist coverage):\*\*\s*(\d+)%"
 )
-_ISSUE_HEAD_RE = re.compile(r"^### \[(CRITICAL|HIGH|MEDIUM|LOW)\] (.+)$", re.MULTILINE)
+_ISSUE_HEAD_RE = re.compile(
+    r"^### (?:\[P[123]\] )?\[(CRITICAL|HIGH|MEDIUM|LOW)\] (.+)$"
+    r"|^### (?:Security|Reliability|Architecture) · (Critical|High|Medium|Low) · (.+)$",
+    re.MULTILINE,
+)
 _FIELD_RE = re.compile(
-    r"^- \*\*(Priority|File|Line|Category|Explanation|Impact|"
+    r"^- \*\*(Priority|Band|File|Line|Category|Explanation|Impact|"
     r"Recommended fix|Fix timing|OWASP|CWE|Code example):\*\*\s*(.*)$",
     re.MULTILINE,
 )
@@ -65,14 +69,23 @@ _SECTION_STOPPERS = (
     "\n## P1",
     "\n## P2",
     "\n## P3",
+    "\n## Security",
+    "\n## Reliability",
+    "\n## Architecture",
     "\n## Automated scanners",
     "\n## Plan to fix",
     "\n## Durability",
     "\n## Coverage",
     "\n## Checklist",
+    "\n## Review questions",
     "\n## Theme",
     "\n## Disclaimer",
 )
+_BAND_TO_PRIORITY = {
+    "security": "P1",
+    "reliability": "P2",
+    "architecture": "P3",
+}
 _PRIORITIES = {"P1", "P2", "P3"}
 _FIX_TIMINGS = {
     "immediately",
@@ -116,9 +129,9 @@ def _normalized_impact_and_code(sev: Severity, impact: str, code: str) -> tuple[
 
 def _imported_issue(sev: Severity, title: str, section: str) -> Issue | None:
     fields = _field_map(section)
-    priority = fields.get("priority", "P3")
+    priority = fields.get("priority", "")
     if priority not in _PRIORITIES:
-        priority = "P3"
+        priority = _BAND_TO_PRIORITY.get(fields.get("band", "").strip().lower(), "P3")
     timing = fields.get("fix timing", "before launch")
     if timing not in _FIX_TIMINGS:
         timing = "before launch"
@@ -149,7 +162,7 @@ def _imported_issue(sev: Severity, title: str, section: str) -> Issue | None:
 
 def parse_markdown_report(text: str) -> FindingReport | None:
     """Best-effort parse of a RepoLens markdown report. None if unusable."""
-    if any(m in text for m in _SKIP_MARKERS) and "### [" not in text:
+    if any(m in text for m in _SKIP_MARKERS) and _ISSUE_HEAD_RE.search(text) is None:
         return None
 
     conf_m = _CONF_RE.search(text)
@@ -161,7 +174,13 @@ def parse_markdown_report(text: str) -> FindingReport | None:
         start = head.end()
         end = heads[i + 1].start() if i + 1 < len(heads) else len(text)
         section = _section_until_stopper(text[start:end])
-        issue = _imported_issue(Severity(head.group(1)), head.group(2).strip(), section)
+        if head.group(1) is not None:
+            severity = Severity(head.group(1))
+            title = head.group(2).strip()
+        else:
+            severity = Severity(head.group(3).upper())
+            title = head.group(4).strip()
+        issue = _imported_issue(severity, title, section)
         if issue is not None:
             issues.append(issue)
 

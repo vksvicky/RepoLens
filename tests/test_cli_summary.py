@@ -128,9 +128,9 @@ def _assert_notes_stay_out_of_the_gate(text: str) -> None:
 
 
 def _assert_notes_name_the_three_areas(text: str) -> None:
-    assert "P2 Reliability" in text
-    assert "P1 Security" in text
-    assert "P3 Architecture" in text
+    assert "Reliability" in text
+    assert "Security" in text
+    assert "Architecture" in text
     assert "Gate confidence" in text
     assert "Summary" in text
     assert "Read the notes. They do not hold the release." in text
@@ -286,7 +286,7 @@ def test_print_summary_points_at_the_checklist_instead_of_repeating_it() -> None
         export_mod._print_summary(19, 10, report, dry_run=False)
     out = buf.getvalue()
     assert "1 checklist question was not finished" in out
-    assert "explained under Checklist in the report" in out
+    assert "explained under Review questions in the report" in out
     assert out.index("Gate confidence in the table") < out.index(
         "checklist question was not finished"
     )

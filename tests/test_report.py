@@ -29,6 +29,28 @@ from repolens.schema import (
 )
 
 
+def test_issue_heading_names_the_band_and_the_seriousness() -> None:
+    issue = Issue(
+        severity="MEDIUM",
+        priority="P1",
+        category="heuristic.gitignore_secrets",
+        file="ci.yml",
+        line=4,
+        title="Hardcoded API key",
+        explanation="A key is written in the workflow.",
+        recommendedFix="Read the key from the CI secret store.",
+        source="heuristic",
+    )
+    report = FindingReport(confidence=80, summary=Summary(), issues=[issue])
+    text = render_markdown(report, mode="review", commit_go="n/a", push_go="n/a")
+    assert "### Security · Medium · Hardcoded API key" in text
+    assert "## Security" in text
+    assert "## P1" not in text
+    assert "- **Band:** Security" in text
+    assert "- **Seriousness:** Medium" in text
+    assert "**Priority:**" not in text
+
+
 def test_report_stamp_includes_date_and_time() -> None:
     when = datetime(2026, 8, 5, 14, 30, 45, tzinfo=ZoneInfo("UTC"))
     assert report_stamp(when) == "2026-08-05_1430"
@@ -259,7 +281,7 @@ def _assert_formula_scores(text: str) -> None:
     assert "How these % are calculated" in text
     assert "Why a score is low" in text
     assert "[Why](#why-a-score-is-low)" in text
-    assert "[Checklist](#checklist)" in text
+    assert "[Review questions](#review-questions)" in text
     assert "Reliability audit 55%" in text
     assert "Medium and Low findings do not change" in text
     assert "**Deterministic gate:** failed" in text
@@ -273,14 +295,14 @@ def _assert_formula_scores(text: str) -> None:
 def _assert_formula_checklist(text: str) -> None:
     assert "| Duration | 1h 12m 17s |" in text
     assert "| Duration | 4337" not in text
-    assert "### Answered" in text
+    assert "### Tied to a finding" in text
     assert "Injection & unsafe code (sec.injection)" in text
-    assert "### Does not apply" in text
+    assert "### Out of scope" in text
     assert "XSS / CSRF / web surface (sec.xss_csrf)" in text
-    assert "No web surface" in text
-    assert "### Not answered" in text
+    assert "Model: No web surface" in text
+    assert "### Open" in text
     assert "Scoped change blast radius" in text
-    assert "Re-run" in text
+    assert "Re-run so it is answered" not in text
     assert "### N/A" not in text
     assert "### Missed" not in text
 
@@ -365,10 +387,9 @@ def test_markdown_durability_section_checkboxes_only_real_gaps(tmp_path: Path) -
     assert "- [ ] Add Dependabot / SCA to CI" in text
     assert "- [ ] llm.schema_invalid:p2" in text
     # Coverage transport stays out of the checkbox list
-    assert "coverage:sec.xss_csrf" not in text.split("## Checklist")[0]
-    assert "coverage:arch.testing: missed" not in text.split("## Checklist")[0]
-    # Still visible under Coverage
-    assert "## Checklist" in text
+    assert "coverage:sec.xss_csrf" not in text.split("## Review questions")[0]
+    assert "coverage:arch.testing: missed" not in text.split("## Review questions")[0]
+    assert "## Review questions" in text
     assert "sec.xss_csrf" in text
 
 
@@ -425,5 +446,5 @@ def test_floored_pass_labels_na_as_the_models_claim() -> None:
 
     plain = report.model_copy(update={"durabilityGaps": []})
     plain_text = render_markdown(plain, mode="review", commit_go="n/a", push_go="n/a")
-    assert "### Does not apply" in plain_text
+    assert "### Out of scope" in plain_text
     assert "### Model said these do not apply" not in plain_text

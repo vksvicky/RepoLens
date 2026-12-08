@@ -69,7 +69,7 @@ def _pass_failure_note(report: FindingReport, prefix: str) -> str | None:
     marker = f"(pass: {band})"
     for gap in report.durabilityGaps:
         if marker in gap and "timed out" in gap.lower():
-            return "the checklist pass timed out before it could answer"
+            return "the Review questions pass timed out before it could answer"
     return None
 
 
@@ -114,7 +114,7 @@ def _band_sentence(job: BandSentence) -> str:
         return sentence
     extras: list[str] = []
     if missed:
-        extras.append("Each unanswered question is explained under Checklist.")
+        extras.append("Each unanswered question is explained under Review questions.")
     named = critical + high
     if named:
         shown = "; ".join(named[:8])
@@ -153,7 +153,7 @@ def _gate_sentence(report: FindingReport, bands: list[tuple[str, str, int]]) -> 
         return (
             f"Gate {report.confidence}%: {label.lower()} is the lowest band at "
             f"{lowest}%, and checklist ids that were not counted lower it further. "
-            "See Checklist."
+            "See Review questions."
         )
     if report.confidence == lowest:
         return f"Gate {report.confidence}% matches the lowest band, {label.lower()}."

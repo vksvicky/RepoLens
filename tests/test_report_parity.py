@@ -8,7 +8,7 @@ from pathlib import Path
 
 from repolens.issue_ids import stable_id
 from repolens.report import render_markdown, write_json_report
-from repolens.report_html import render_full_report_html
+from repolens.report_html import _H2_IDS, render_full_report_html
 from repolens.schema import (
     ChangeSetBlock,
     CoverageBlock,
@@ -99,7 +99,11 @@ def _sample() -> FindingReport:
 
 
 def _markdown_headings(markdown: str) -> list[str]:
-    return [_slug(match.group(1)) for match in _H2.finditer(markdown)]
+    headings: list[str] = []
+    for match in _H2.finditer(markdown):
+        label = match.group(1).strip()
+        headings.append(_H2_IDS.get(label, _slug(label)))
+    return headings
 
 
 def _html_headings(page: str) -> list[str]:

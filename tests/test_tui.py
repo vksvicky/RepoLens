@@ -57,7 +57,8 @@ def _report() -> FindingReport:
 
 def test_browser_lists_p1_then_p2_then_p3() -> None:
     lines = render_lines(band_rows(_report()))
-    assert [line.split()[0] for line in lines] == ["P1", "P2", "P3"]
+    assert [line.split()[0] for line in lines] == ["Security", "Reliability", "Architecture"]
+    assert not lines[0].startswith("P1 ")
     assert "src/a.py:4" in lines[0]
     assert "src/b.py:2" in lines[1]
     assert "src/c.py:9" in lines[2]

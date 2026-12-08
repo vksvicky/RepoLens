@@ -77,8 +77,8 @@ def test_timed_out_pass_is_retried_and_names_finished_passes(tmp_path: Path) -> 
             deep=True,
         ))
     assert any(
-        g.startswith("The P3 Architecture pass timed out.")
-        and "P1 Security" in g
+        g.startswith("The Architecture pass timed out.")
+        and "Security" in g
         and "Finished passes are kept." in g
         for g in result.report.durabilityGaps
     )

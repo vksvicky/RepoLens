@@ -15,10 +15,10 @@ from repolens.schema import FindingReport
 PROMPT_TEMPLATE_VERSION = "2026-09-29-checklist"
 
 _PASS_LABELS = {
-    "p1": "P1 Security",
-    "p2": "P2 Reliability",
-    "p3": "P3 Architecture",
-    "coverage": "Coverage closure",
+    "p1": "Security",
+    "p2": "Reliability",
+    "p3": "Architecture",
+    "coverage": "Review questions",
 }
 
 

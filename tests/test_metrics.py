@@ -372,7 +372,7 @@ def test_low_audit_notes_name_misses_and_highs() -> None:
     assert "mega-file" not in text
     assert "Architecture audit 35%" in text
     assert "14 checklist ids were not counted" in text
-    assert "Each unanswered question is explained under Checklist." in text
+    assert "Each unanswered question is explained under Review questions." in text
     assert "2 High findings" in text
     assert "find_near_clones is complex" in text
     assert "Gate 0%" in text
@@ -397,7 +397,7 @@ def test_zero_architecture_names_a_timed_out_pass() -> None:
         issues=[],
     )
     text = "\n".join(low_audit_explanations(report))
-    assert "Architecture audit 0%: the checklist pass timed out" in text
+    assert "Architecture audit 0%: the Review questions pass timed out" in text
     assert "1 checklist id was not counted" in text
     assert "Architecture audit 0%: 1 checklist id was not counted" not in text
 

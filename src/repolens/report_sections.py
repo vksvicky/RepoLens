@@ -390,12 +390,15 @@ def _call_label(row: object) -> str:
 
 
 def _render_issue(issue: Issue) -> list[str]:
-    from repolens.report_brief import area_name
+    from repolens.report_brief import SERIOUSNESS, area_name
 
+    band = area_name(issue.priority)
+    seriousness = SERIOUSNESS[issue.severity.value]
     block = [
-        f"### [{issue.priority}] [{issue.severity.value}] {issue.title}{_diff_suffix(issue)}",
+        f"### {band} · {seriousness} · {issue.title}{_diff_suffix(issue)}",
         f"- **Kind:** {_kind_label(issue)}",
-        f"- **Priority:** {issue.priority} ({area_name(issue.priority)})",
+        f"- **Band:** {band}",
+        f"- **Seriousness:** {seriousness}",
         f"- **File:** `{issue.file}`",
         f"- **Line:** {issue.line}",
         f"- **Category:** {issue.category}",
