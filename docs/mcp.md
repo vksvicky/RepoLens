@@ -10,6 +10,14 @@ pip install 'repolens-audit[mcp]'
 
 Entry point: `repolens-mcp`.
 
+The registry record is [`server.json`](../server.json). It names `io.github.vksvicky/repolens` and the PyPI package `repolens-audit` at `1.3.1`. The transport is stdio. Run the same server with the extra installed:
+
+```bash
+uvx --from 'repolens-audit[mcp]==1.3.1' repolens-mcp
+```
+
+This checkout records that entry and does not publish it. Details: [publishing.md](./publishing.md#mcp-registry).
+
 ## Cursor / Claude config
 
 Print the entry. This does not change an editor file:

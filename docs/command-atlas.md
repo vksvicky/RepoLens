@@ -386,7 +386,10 @@ Optional secondary query surface for agents. **Primary gate remains CLI/CI.**
 ```bash
 pip install 'repolens-audit[mcp]'
 repolens-mcp --path /absolute/path/to/repo
+uvx --from 'repolens-audit[mcp]==1.3.1' repolens-mcp
 ```
+
+`server.json` records that server for the MCP registry. This checkout does not publish the registry entry.
 
 Docs: [mcp.md](./mcp.md). `repolens mcp config` prints the server entry and writes an editor file only with `--write cursor`, `--write claude`, or `--write both`. Tools: `repolens_check_dependency`, `repolens_would_create_cycle`, `repolens_query_dependencies` / `_dependents`, `repolens_get_legal_imports` (with a G4 DSL), and `repolens_what_breaks`.
 

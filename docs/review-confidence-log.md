@@ -130,3 +130,4 @@ Durable record of dual-review gate confidence over time.
 | 2026-12-07 | due-diligence→commit | 90% | 0/0/0/0 | --due-diligence adds four lists from existing findings. A missing list is named. No invented CVE or license. schemaVersion stays 1.0. Branch 2.0. Not pushed | chat |
 | 2026-12-07 | tui→commit | 89% | 0/0/0/0 | Stdlib curses lists P1, P2, and P3. Open records file and line. Suppress appends .repolens-ignore. Exit 0. Windows exits 2. schemaVersion stays 1.0. Branch 2.0. Not pushed | chat |
 | 2026-12-07 | due-diligence-split→commit | 90% | 0/0/0/0 | Due diligence is its own pack function. The evidence zip is unchanged. schemaVersion stays 1.0. Branch 2.0. Not pushed | chat |
+| 2026-12-08 | mcp-registry→commit | 91% | 0/0/0/0 | server.json names the existing stdio server. No remote URL and no secret. The registry entry is recorded and not published. schemaVersion stays 1.0. Branch 2.0. Not pushed | chat |

@@ -178,6 +178,16 @@ The listing uses the existing root [`action.yml`](../action.yml). Do not rewrite
 
 This checkout records those steps and does not publish the listing.
 
+## MCP registry
+
+[`server.json`](../server.json) names the existing server `io.github.vksvicky/repolens`. The package is `repolens-audit` at `1.3.1` on `https://pypi.org`. The transport is stdio. There is no remote URL. The command is the entry point that already ships:
+
+```bash
+uvx --from 'repolens-audit[mcp]==1.3.1' repolens-mcp
+```
+
+The README carries `mcp-name: io.github.vksvicky/repolens` so a later publish can prove the package. This checkout records the entry and does not publish the registry entry.
+
 ## Related
 
 - [ci.md](./ci.md) — GitHub Action  

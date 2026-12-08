@@ -1,5 +1,7 @@
 # RepoLens
 
+<!-- mcp-name: io.github.vksvicky/repolens -->
+
 <p align="center"><img src="https://raw.githubusercontent.com/vksvicky/RepoLens/v1.3.1/docs/assets/repolens-logo.svg" alt="RepoLens" width="128"></p>
 
 <p align="center"><img src="https://raw.githubusercontent.com/vksvicky/RepoLens/v1.3.1/docs/assets/repolens-banner.svg" alt="RepoLens" width="640"></p>
