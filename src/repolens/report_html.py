@@ -10,9 +10,9 @@ from repolens.graph.change_svg import change_figures, cycle_figure
 from repolens.report import render_markdown
 from repolens.report_charts import complexity_figure, coverage_figure
 from repolens.report_html_cards import (
-    _fold_developer_detail,
     _splice_diagrams,
     collect_explanations,
+    fold_reference_lists,
 )
 
 __all__ = ["collect_explanations", "render_full_report_html", "write_full_report_html"]
@@ -520,7 +520,7 @@ def render_full_report_html(
         )
     else:
         body = f"{_TAG_SECTION}{body}"
-    body = _fold_developer_detail(_splice_diagrams(body, report))
+    body = fold_reference_lists(_splice_diagrams(body, report))
     explanations = _ensure_explanations(report, explanations)
     if explanations:
         item = '<li><a href="#explanations">Explanations</a></li>'

@@ -268,50 +268,78 @@ def _splice_diagrams(body: str, report: FindingReport) -> str:
     return "".join(rebuilt)
 
 
-_H2 = re.compile(r'<h2 id="([^"]*)">')
-# Empty on purpose. Lifting a heading would put HTML in a different order from Markdown.
-_OPEN_SECTIONS: tuple[str, ...] = ()
+_NEXT_HEAD = re.compile(r"<h[23] ")
+_WHAT_BREAKS = ("callers", "missing-companions", "tests")
+_WHAT_BREAKS_LABELS = {
+    "callers": "Callers",
+    "missing-companions": "Missing companions",
+    "tests": "Tests",
+}
+_SCOPE_LABELS = {
+    "out-of-scope": "Out of scope",
+    "model-said-these-do-not-apply": "Model said these do not apply",
+}
 
 
-def _h2_parts(html: str) -> list[tuple[str | None, str]]:
-    matches = list(_H2.finditer(html))
-    if not matches:
-        return [(None, html)]
-    parts: list[tuple[str | None, str]] = []
-    if matches[0].start():
-        parts.append((None, html[: matches[0].start()]))
-    for index, match in enumerate(matches):
-        end = matches[index + 1].start() if index + 1 < len(matches) else len(html)
-        parts.append((match.group(1), html[match.start() : end]))
-    return parts
+def _details(summary: str, inner: str) -> str:
+    return f"<details><summary>{summary}</summary>{inner}</details>"
 
 
-def _lift_sections(html: str, ids: tuple[str, ...]) -> tuple[str, str]:
-    wanted = set(ids)
-    order = {slug: index for index, slug in enumerate(ids)}
-    lifted: list[tuple[int, str]] = []
-    rest: list[str] = []
-    for slug, chunk in _h2_parts(html):
-        if slug in wanted:
-            lifted.append((order[slug], chunk))
-            continue
-        rest.append(chunk)
-    lifted.sort(key=lambda item: item[0])
-    return "".join(chunk for _index, chunk in lifted), "".join(rest)
+def _peel_omitted(block: str) -> tuple[str, str]:
+    """Keep test rows in the block. Leave `Omitted …` list items after it."""
+    marker = block.find("Omitted ")
+    if marker < 0:
+        return block, ""
+    li = block.rfind("<li>", 0, marker)
+    if li < 0:
+        return block, ""
+    ul = block.rfind("<ul>", 0, li)
+    if ul >= 0 and block[ul + len("<ul>") : li].strip() == "":
+        return block[:ul], block[ul:]
+    if ul >= 0:
+        return block[:li] + "</ul>", "<ul>" + block[li:]
+    return block[:li], block[li:]
 
 
-def _fold_developer_detail(body: str) -> str:
-    marker = '<h2 id="review-notes">'
-    if marker not in body:
-        marker = '<h2 id="automated-scanners">'
-    if marker not in body or "</main>" not in body:
-        return body
-    before, rest = body.split(marker, 1)
-    detail, after = rest.split("</main>", 1)
-    lifted, remaining = _lift_sections(marker + detail, _OPEN_SECTIONS)
-    folded = (
-        '<details class="more"><summary>Detail for developers</summary>'
-        f"{remaining}</details>"
-    )
-    return f"{before}{lifted}{folded}</main>{after}"
+def _wrap_h3(html: str, slug: str, summary: str, *, peel_omitted: bool) -> str:
+    open_tag = f'<h3 id="{slug}">'
+    start = html.find(open_tag)
+    if start < 0:
+        return html
+    rest = html[start + len(open_tag) :]
+    nxt = _NEXT_HEAD.search(rest)
+    end = start + len(open_tag) + (nxt.start() if nxt else len(rest))
+    block = html[start:end]
+    tail = ""
+    if peel_omitted:
+        block, tail = _peel_omitted(block)
+    return html[:start] + _details(summary, block) + tail + html[end:]
+
+
+def _wrap_paths(html: str) -> str:
+    label = "<p>Paths (capped list):</p>"
+    start = html.find(label)
+    if start < 0:
+        return html
+    ul = html.find("<ul>", start)
+    if ul < 0:
+        return html
+    close = html.find("</ul>", ul)
+    if close < 0:
+        return html
+    end = close + len("</ul>")
+    return html[:start] + _details("Paths", html[start:end]) + html[end:]
+
+
+def fold_reference_lists(body: str) -> str:
+    for slug in _WHAT_BREAKS:
+        body = _wrap_h3(
+            body,
+            slug,
+            _WHAT_BREAKS_LABELS[slug],
+            peel_omitted=slug == "tests",
+        )
+    for slug, label in _SCOPE_LABELS.items():
+        body = _wrap_h3(body, slug, label, peel_omitted=False)
+    return _wrap_paths(body)
 

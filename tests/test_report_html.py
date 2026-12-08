@@ -116,7 +116,7 @@ def _assert_html_page(html: str) -> None:
     assert 'class="finding sev-medium pri-p1"' in html
     assert 'class="flow"' in html
     assert 'href="#p2-bugs-reliability-performance">Reliability' in html
-    assert "Detail for developers" in html
+    assert "Detail for developers" not in html
     assert 'class="legend"' in html
     assert 'class="key p1"' in html
     assert 'href="#p1-security"' in html
@@ -356,10 +356,10 @@ def test_html_module_dependencies_follow_the_markdown_order() -> None:
     )
     markdown = render_markdown(report, mode="review", commit_go="n/a", push_go="n/a")
     page = render_full_report_html(report)
-    assert markdown.index("## Change-set scope") < markdown.index("## Module dependencies")
-    assert markdown.index("## Module dependencies") < markdown.index("## Provenance")
-    assert page.index('id="change-set-scope"') < page.index('id="module-dependencies"')
-    assert page.index('id="module-dependencies"') < page.index('id="provenance"')
+    assert markdown.index("## Module dependencies") < markdown.index("## Change-set scope")
+    assert markdown.index("## Change-set scope") < markdown.index("## Provenance")
+    assert page.index('id="module-dependencies"') < page.index('id="change-set-scope"')
+    assert page.index('id="change-set-scope"') < page.index('id="provenance"')
     assert page.index('id="automated-scanners"') < page.index('id="module-dependencies"')
 
 
