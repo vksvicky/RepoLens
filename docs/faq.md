@@ -310,7 +310,7 @@ Post-parse **FP calibrations** (default on) demote patterns such as list-form `s
 | **Same issue, counted once** | Shown when scanners reported a Critical or High issue more than once, e.g. `2 extra reports of issues already counted above` | Model notes, ignored findings, or a second severity total |
 | **Suppressed** | Findings excluded by `.repolens-ignore` or an inline disable, kept for the audit trail | A finding that still blocks the gate or appears in Plan to fix |
 | **Why a score is low** | For a band or the gate under 70%: the missed checklist ids and the Critical/High findings that were subtracted | Medium/Low findings, or a “% well architected” grade |
-| **Checklist** answered / does not apply / not answered | Each security, reliability, and architecture question, and what to do next | Treating an unanswered question as a defect in the code |
+| **Review questions** open / tied / measured / review note / out of scope | Each security, reliability, and architecture question, and how it was closed | Treating an open question as a defect in the code |
 | **Theme breakdown** | The same three results per product theme, plus finding counts | “% clean” per theme |
 | **Duration** | Wall-clock for the whole command | Per-pass LLM time alone |
 
@@ -322,17 +322,19 @@ Post-parse **FP calibrations** (default on) demote patterns such as list-form `s
 - **Do findings from packaging, not code, zero the gate?** They should not. A null `codeExample`/`impact` on a High finding is filled with a “verify manually” placeholder instead of degrading the pass; only genuinely unparseable output degrades. 
 - **Which preset do I want?** `--preset pr` = scanners-only, no LLM (add `--ci --fail-on HIGH` yourself); `--preset changed` = `--git-diff auto --deep`, 900 s; `--preset release` = `--full --full-audit --deep`, 3600 s. Explicit flags override the preset. Recipes: [Two-Lane speed FAQ](#what-is-a-fair-dogfood-recipe-for-two-lane-speed).
 
-### Checklist: answered, does not apply, not answered
+### Review questions
 
-Deep mode asks the model (plus heuristics) to close each question (`sec.*`, `rel.*`, `arch.*`). The Markdown section **Checklist** uses three results:
+Deep mode asks the model (plus heuristics) to close each question (`sec.*`, `rel.*`, `arch.*`). The Markdown section **Review questions** lists only the open rows as a checklist. The other groups name how a question was closed:
 
 | Result | Meaning | What you do |
 |--------|---------|-------------|
-| **Answered** | A finding covers the question | Open that finding and apply its recommended fix |
-| **Does not apply** | A fact from this repository closes the question | Nothing. The score stays up |
-| **Not answered** | No finding and no fact. The review asks once more, then leaves the question open | Follow the step on that question. A timed-out pass needs a longer `--timeout` or `[deep] skip_paths` |
+| **Open** | No finding and no measured fact | This is the remaining checklist. One open question lowers its band by 4 points |
+| **Tied to a finding** | A finding covers the question | Open that finding. The line names the title, the band, and the seriousness |
+| **Closed by a measurement** | A scanner or Fast Brain fact closes the question | Nothing. The stored note is the fact |
+| **Closed by a review note** | The model wrote a clean bill, such as “No concurrency issues detected” | The note does not ask for a fix. It still appears as a review-note card |
+| **Out of scope** | The model wrote that the question does not apply to this repository | Read the `Model:` line. `arch.scores` is the one row that starts `Measured:` |
 
-One unanswered question lowers its band by 4 points. Findings under P1, P2, and P3 are the changes that make the product more secure and stable. The model still writes `coverage:<id>: N/A — <fact>` for “does not apply.” “Not reviewed” leaves the question open.
+The stored field `priority` stays `P1`, `P2`, or `P3`. The report prints Security, Reliability, and Architecture. The model still writes `coverage:<id>: N/A — <fact>` for out of scope. “Not reviewed” leaves the question open.
 
 ### Declarative coverage seeds (`[coverage]`)
 

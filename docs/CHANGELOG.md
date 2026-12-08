@@ -24,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- A report names the bands Security, Reliability, and Architecture. An issue heading reads `Security · Medium`. The stored field `priority` stays `P1`, `P2`, or `P3`, and `schemaVersion` stays `1.0`. The Review questions section lists open questions as the checklist. A question tied to a finding, closed by a measurement, closed by a review note, or marked out of scope names that source. The id in parentheses is the coverage row.
 - The command atlas, the which-command page, and the README command table name `repolens graph map`. The README table also names `repolens breaks`. A review does not write that map.
 - CI docs show Nuclei and OWASP ZAP as imported SARIF. RepoLens does not run either tool. The scanner catalog stays Gitleaks, Semgrep, OSV, Trivy, and Checkov. The same fact is on the scanner page, the command atlas, the which-command page, the FAQ, the sample report, and the selfdog menu.
 - The compare note records one Understand export of this repo: 1,008,838 lines, with project totals that include generated reports and vendor JavaScript. The terminal states the gate and the blocker count. The report holds the evidence.

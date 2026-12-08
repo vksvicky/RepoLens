@@ -137,7 +137,7 @@ Two settings stay in the user config. The script does not turn them on. A projec
 | Scanner findings (secrets, vulns, risky patterns) | Graph query CLI (`graph deps`, `would-cycle`) |
 | Clean-code measurements (long files, duplicates, complexity) | Break-up preview with `--omit-edge` |
 | Import-cycle findings and complexity hotspots | Duplicate side-by-side as its own command |
-| Model write-up for security, reliability, and architecture (`--full` packs the whole tree; `--full-audit` adds checklist questions; `--deep` runs multi-pass) | Git change-hotspots CLI |
+| Model write-up for security, reliability, and architecture (`--full` packs the whole tree; `--full-audit` adds Review questions; `--deep` runs multi-pass) | Git change-hotspots CLI |
 | Markdown report under `--out` | Extra baseline fields beyond cycle-debt |
 
 **Optional flags on the same command** (add any you need):

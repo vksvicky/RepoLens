@@ -66,13 +66,14 @@ changes the gate verdict._
 
 ---
 
-## P1 — Security
+## Security
 
-### HIGH — Webhook HMAC comparison uses `==` (timing-leak risk)
+### Security · High · Webhook HMAC comparison uses `==` (timing-leak risk)
 
 | Field | Value |
 |-------|-------|
-| **Priority** | P1 |
+| **Band** | Security |
+| **Seriousness** | High |
 | **Fingerprint** | `a1b2c3d4e5f67890` |
 | **Occurrence** | `occ-sample-001` |
 | **Source** | `llm` (verified location) |
@@ -106,19 +107,20 @@ handle_event(payload)
 
 ---
 
-## P2 — Bugs, reliability, performance
+## Reliability
 
 _No findings in this band._
 
 ---
 
-## P3 — Architecture & quality
+## Architecture
 
-### LOW — Import cycle between billing and notifications
+### Architecture · Low · Import cycle between billing and notifications
 
 | Field | Value |
 |-------|-------|
-| **Priority** | P3 |
+| **Band** | Architecture |
+| **Seriousness** | Low |
 | **Fingerprint** | `f0e1d2c3b4a59687` |
 | **Occurrence** | `occ-sample-002` |
 | **Source** | `graph` |
@@ -199,8 +201,8 @@ _Deterministic Python import cycles (grimp) — DIP / module-boundary layering s
 
 ## Plan to fix
 
-1. **P1:** Replace `==` HMAC compare with `hmac.compare_digest` (or Stripe SDK) in `stripe_receiver.py`; add a unit test that rejects a mutated signature.
-2. **P3:** Break the billing ↔ notifications import cycle via a shared `money` helper; re-run `repolens baseline set` only after cyclicity drops or stays flat.
+1. **Security:** Replace `==` HMAC compare with `hmac.compare_digest` (or Stripe SDK) in `stripe_receiver.py`; add a unit test that rejects a mutated signature.
+2. **Architecture:** Break the billing ↔ notifications import cycle via a shared `money` helper; re-run `repolens baseline set` only after cyclicity drops or stays flat.
 3. **Complexity:** Split `reconcile_day` before the next tax-region feature lands.
 
 ## Durability gaps
@@ -209,22 +211,22 @@ _Deterministic Python import cycles (grimp) — DIP / module-boundary layering s
 - [ ] Keep CodeQL + Semgrep in CI; RepoLens complements — does not displace — those engines.
 - [ ] Two-Lane: Fast Brain sees 186 file(s); LLM sample pool is 120.
 
-## Checklist
+## Review questions
 
-These questions check security, reliability, and architecture. An answered question points
-at a finding. A question that does not apply is closed by a fact from this repository. A
-question that was not answered is unfinished review work.
+Open questions are the remaining checklist. Each other group records how a question was
+closed. The id in parentheses is the row in the coverage list. One unanswered question
+lowers its band by 4 points.
 
-- **Answered:** 4 · **Does not apply:** 47 · **Not answered:** 1
+- **1 open · 2 tied to a finding**
 
-### Answered
+### Open
 
-- Webhook / callback authenticity (sec.authn_authz). See “Webhook HMAC comparison uses `==`” under P1.
-- Import layering / DIP (arch.import_cycles). See “Import cycle between billing and notifications” under P3.
+- [ ] Multi-tenant data isolation (sec.tenant_isolation). No finding and no measured fact closed this question.
 
-### Not answered
+### Tied to a finding
 
-- Multi-tenant data isolation (sec.tenant_isolation) — inventory shows shared DB schemas; no finding closed this question. **Follow-up:** confirm row-level filters on `org_id` or mark N/A with evidence.
+- Webhook / callback authenticity (sec.authn_authz). Finding: “Webhook HMAC comparison uses `==`” · Security · High.
+- Import layering / DIP (arch.import_cycles). Finding: “Import cycle between billing and notifications” · Architecture · Low.
 
 ---
 
