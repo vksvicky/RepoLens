@@ -11,7 +11,7 @@ from repolens.coverage import (
 )
 from repolens.coverage_explain import _finding_for
 from repolens.report_brief import SERIOUSNESS, area_name
-from repolens.schema import FindingReport, Issue
+from repolens.schema import FindingReport, Issue, Severity
 
 
 def _render_durability_gaps_section(report: FindingReport) -> list[str]:
@@ -252,15 +252,32 @@ def _echoes_suppressed(issue: Issue, report: FindingReport) -> bool:
     return False
 
 
+_BEFORE_LAUNCH = frozenset({"immediately", "before launch"})
+_IF_TIME = frozenset({"after launch", "if time permits"})
+
+
+def _plan_bucket(issue: Issue) -> str:
+    timing = issue.fixTiming
+    if timing in _BEFORE_LAUNCH:
+        return "before"
+    if timing in _IF_TIME:
+        return "later"
+    if issue.severity in {Severity.CRITICAL, Severity.HIGH}:
+        return "before"
+    return "later"
+
+
 def plan_to_fix_lines(report: FindingReport) -> list[str]:
     from repolens.complexity.thresholds import COGNITIVE_MEDIUM_MAX, CYCLO_MEDIUM_MAX
     from repolens.plan_tiers import render_plan_tiers
 
-    immediate = [
+    confirmed = [
         issue
         for issue in report.issues
-        if issue.fixTiming == "immediately" and not _echoes_suppressed(issue, report)
+        if issue.source != "llm" and not _echoes_suppressed(issue, report)
     ]
+    before = [issue for issue in confirmed if _plan_bucket(issue) == "before"]
+    later = [issue for issue in confirmed if _plan_bucket(issue) == "later"]
     block = report.complexity
     hot = []
     if block is not None:
@@ -269,4 +286,4 @@ def plan_to_fix_lines(report: FindingReport) -> list[str]:
             for row in block.hotspots
             if row.cyclomatic > CYCLO_MEDIUM_MAX or row.cognitive > COGNITIVE_MEDIUM_MAX
         ]
-    return render_plan_tiers(immediate, hot)
+    return render_plan_tiers(before, later, hot)

@@ -327,9 +327,18 @@ def _markdown_priority_bands(report: FindingReport) -> list[str]:
         if not band_issues:
             lines.extend(["_No findings in this band._", ""])
             continue
-        for issue in band_issues:
-            lines.extend(_render_issue(issue))
-            lines.append("")
+        confirmed = [issue for issue in band_issues if issue.source != "llm"]
+        notes = [issue for issue in band_issues if issue.source == "llm"]
+        if confirmed:
+            lines.extend(["**Confirmed**", ""])
+            for issue in confirmed:
+                lines.extend(_render_issue(issue))
+                lines.append("")
+        if notes:
+            lines.extend(["**Review notes**", ""])
+            for issue in notes:
+                lines.extend(_render_issue(issue))
+                lines.append("")
     return lines
 
 
@@ -362,9 +371,9 @@ def _markdown_plan(report: FindingReport) -> list[str]:
     return [
         "## Plan to fix",
         "",
-        "Work to do next. Quick wins are marked fix now. Structural rows are shape "
-        "problems, such as a file that is too large. Complexity rows are functions "
-        "Fast Brain measured above its threshold.",
+        "Work to do next. Fix before launch is the confirmed work for this release. "
+        "If time permits is confirmed work that can wait. "
+        "Complexity rows are functions Fast Brain measured above its threshold.",
         "",
         *plan_to_fix_lines(report),
     ]
@@ -401,27 +410,27 @@ def render_markdown(
         report, mode=mode, commit_go=commit_go, push_go=push_go, when=when
     )
     lines.extend(_markdown_verdict(report))
-    lines.extend(what_breaks_markdown(report))
     lines.extend(markdown_blocks(report))
-    lines.extend(_render_metrics_section(report))
-    lines.extend(_markdown_finding_fields())
+    lines.extend(_markdown_plan(report))
+    lines.extend(what_breaks_markdown(report))
     lines.extend(_markdown_priority_bands(report))
     lines.extend(_markdown_model_notes(report))
     lines.extend(_markdown_scanners(report))
-    lines.extend(_render_quality_scorecard_section(report))
-    lines.extend(_render_complexity_section(report))
-    lines.extend(_render_testing_inventory_section(report))
     lines.extend(_render_supply_chain_section(report))
-    lines.extend(_render_change_set_section(report))
     lines.extend(_render_import_graph_section(report))
+    lines.extend(_render_complexity_section(report))
+    lines.extend(_render_quality_scorecard_section(report))
+    lines.extend(_render_testing_inventory_section(report))
+    lines.extend(_markdown_scores(report))
+    lines.extend(_render_coverage_section(report))
+    lines.extend(_render_metrics_section(report))
+    lines.extend(_render_change_set_section(report))
+    lines.extend(_render_durability_gaps_section(report))
     lines.extend(_render_provenance_section(report))
     lines.extend(_render_verification_section(report))
     lines.extend(_render_suppressed_section(report))
-    lines.extend(_markdown_plan(report))
-    lines.extend(_render_durability_gaps_section(report))
-    lines.extend(_render_coverage_section(report))
-    lines.extend(_markdown_scores(report))
     lines.extend(_render_audit_ledger(report))
+    lines.extend(_markdown_finding_fields())
     lines.extend(disclaimer_markdown_lines())
     return "\n".join(lines)
 

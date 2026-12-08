@@ -343,7 +343,8 @@ def test_plan_omits_an_empty_structural_heading_and_numbers_hotspots() -> None:
         cyclomatic = 30
         cognitive = 31
 
-    text = "\n".join(render_plan_tiers([], [Hotspot(), Hotspot()]))
+    text = "\n".join(render_plan_tiers([], [], [Hotspot(), Hotspot()]))
+    assert "### Complexity to simplify" in text
     assert "Structural:" not in text
     assert "1. `merge_graph_results`" in text
     assert "2. `merge_graph_results`" in text

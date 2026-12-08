@@ -44,7 +44,7 @@ def test_plan_to_fix_names_high_complexity_when_nothing_is_immediate() -> None:
         ),
     )
     text = render_markdown(report, mode="review", commit_go="n/a", push_go="n/a")
-    plan = text.split("## Plan to fix", 1)[1].split("##", 1)[0]
+    plan = text.split("## Plan to fix", 1)[1].split("\n## ", 1)[0]
     assert "_render_issue" in plan
     assert "src/repolens/report.py:429" in plan
     assert "init_cmd" not in plan
@@ -165,7 +165,7 @@ def test_plan_to_fix_omits_a_suppressed_advisory() -> None:
         securityAuditConfidence=40,
     )
     text = render_markdown(report, mode="review", commit_go="n/a", push_go="n/a")
-    plan = text.split("## Plan to fix", 1)[1].split("##", 1)[0]
+    plan = text.split("## Plan to fix", 1)[1].split("\n## ", 1)[0]
     assert "ttf-parser" not in plan
     assert "left-pad" not in plan
     assert "Bare except" in plan
@@ -311,9 +311,10 @@ def test_plan_to_fix_splits_quick_wins_from_structural_work() -> None:
         issues=[secret, mega],
     )
     text = "\n".join(plan_to_fix_lines(report))
-    assert text.index("Quick wins:") < text.index("Gitignore is missing")
-    assert text.index("Structural:") < text.index("Mega file")
-    assert text.index("Quick wins:") < text.index("Structural:")
+    assert "### Fix before launch" in text
+    assert text.index("Gitignore is missing") < text.index("Mega file")
+    assert "Quick wins:" not in text
+    assert "Structural:" not in text
     assert "< 1 hour" not in text
     assert "1–3 days" not in text
 
