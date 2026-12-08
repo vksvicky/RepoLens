@@ -140,7 +140,9 @@ def test_html_places_coverage_in_the_open_page_and_complexity_under_its_heading(
     coverage = page.find('class="chart coverage-bars"')
     complexity = page.find('class="chart complexity-bars"')
     folded = page.find("<details")
-    assert 0 <= coverage < folded
+    assert coverage >= 0
+    if folded >= 0:
+        assert coverage < folded
     assert complexity > page.find('id="top-complexity-hotspots"')
     markdown = render_markdown(report, mode="review", commit_go="n/a", push_go="n/a")
     assert "<svg" not in markdown

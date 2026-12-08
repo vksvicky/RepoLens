@@ -101,5 +101,8 @@ def test_sample_report_uses_the_band_names_and_review_questions() -> None:
     sample = (root / "reports/samples/sample_audit_report.md").read_text(encoding="utf-8")
     assert "## Security" in sample
     assert "## Review questions" in sample
+    assert sample.index("## Plan to fix") < sample.index("## Security")
+    assert sample.index("## Review questions") < sample.index("## Metrics")
+    assert "### Fix before launch" in sample
     assert "## Checklist" not in sample
     assert "## P1 —" not in sample

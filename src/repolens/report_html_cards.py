@@ -269,7 +269,6 @@ def _splice_diagrams(body: str, report: FindingReport) -> str:
 
 
 _NEXT_HEAD = re.compile(r"<h[23] ")
-_WHAT_BREAKS = ("callers", "missing-companions", "tests")
 _WHAT_BREAKS_LABELS = {
     "callers": "Callers",
     "missing-companions": "Missing companions",
@@ -301,19 +300,32 @@ def _peel_omitted(block: str) -> tuple[str, str]:
     return block[:li], block[li:]
 
 
-def _wrap_h3(html: str, slug: str, summary: str, *, peel_omitted: bool) -> str:
+def _h3_span(html: str, slug: str) -> tuple[int, int] | None:
     open_tag = f'<h3 id="{slug}">'
     start = html.find(open_tag)
     if start < 0:
-        return html
+        return None
     rest = html[start + len(open_tag) :]
     nxt = _NEXT_HEAD.search(rest)
     end = start + len(open_tag) + (nxt.start() if nxt else len(rest))
-    block = html[start:end]
-    tail = ""
-    if peel_omitted:
-        block, tail = _peel_omitted(block)
-    return html[:start] + _details(summary, block) + tail + html[end:]
+    return start, end
+
+
+def _wrap_h3(html: str, slug: str, summary: str) -> str:
+    span = _h3_span(html, slug)
+    if span is None:
+        return html
+    start, end = span
+    return html[:start] + _details(summary, html[start:end]) + html[end:]
+
+
+def _wrap_tests(html: str) -> str:
+    span = _h3_span(html, "tests")
+    if span is None:
+        return html
+    start, end = span
+    block, tail = _peel_omitted(html[start:end])
+    return html[:start] + _details("Tests", block) + tail + html[end:]
 
 
 def _wrap_paths(html: str) -> str:
@@ -381,14 +393,10 @@ def flow_bar(body: str) -> str:
 
 
 def fold_reference_lists(body: str) -> str:
-    for slug in _WHAT_BREAKS:
-        body = _wrap_h3(
-            body,
-            slug,
-            _WHAT_BREAKS_LABELS[slug],
-            peel_omitted=slug == "tests",
-        )
+    for slug in ("callers", "missing-companions"):
+        body = _wrap_h3(body, slug, _WHAT_BREAKS_LABELS[slug])
+    body = _wrap_tests(body)
     for slug, label in _SCOPE_LABELS.items():
-        body = _wrap_h3(body, slug, label, peel_omitted=False)
+        body = _wrap_h3(body, slug, label)
     return _wrap_paths(body)
 
