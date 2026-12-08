@@ -331,6 +331,55 @@ def _wrap_paths(html: str) -> str:
     return html[:start] + _details("Paths", html[start:end]) + html[end:]
 
 
+_ACT3 = (
+    "automated-scanners",
+    "supply-chain",
+    "module-dependencies",
+    "complexity-fast-brain",
+    "quality-scorecard-fast-brain",
+    "testing-inventory-fast-brain",
+    "architecture-scores",
+)
+_ACT4 = (
+    "review-questions",
+    "metrics",
+    "change-set-scope",
+    "durability-gaps",
+    "provenance",
+    "verification",
+    "suppressed",
+    "finding-fields",
+    "about",
+    "disclaimer",
+)
+
+
+def _first_id(body: str, slugs: tuple[str, ...]) -> str | None:
+    for slug in slugs:
+        if f'id="{slug}"' in body:
+            return slug
+    return None
+
+
+def flow_bar(body: str) -> str:
+    """Four stage links. A stage with no target id is left out."""
+    links: list[str] = []
+    if 'id="gate-verdict"' in body:
+        links.append('<a href="#gate-verdict">1. Verdict &amp; Plan</a>')
+    change = _first_id(body, ("what-breaks", "p1-security"))
+    if change is not None:
+        links.append(f'<a href="#{change}">2. Change &amp; Findings</a>')
+    health = _first_id(body, _ACT3)
+    if health is not None:
+        links.append(f'<a href="#{health}">3. Health &amp; Scanners</a>')
+    trail = _first_id(body, _ACT4)
+    if trail is not None:
+        links.append(f'<a href="#{trail}">4. Review questions &amp; Audit trail</a>')
+    if not links:
+        return ""
+    return '<nav id="flow" class="acts">' + "".join(links) + "</nav>"
+
+
 def fold_reference_lists(body: str) -> str:
     for slug in _WHAT_BREAKS:
         body = _wrap_h3(

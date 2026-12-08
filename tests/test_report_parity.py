@@ -110,8 +110,6 @@ def _html_headings(page: str) -> list[str]:
     headings: list[str] = []
     for match in _HTML_H2.finditer(page):
         slug = match.group(1) or _slug(re.sub(r"<[^>]+>", "", match.group(2)))
-        if slug == "tags":
-            continue
         headings.append(slug)
     return headings
 

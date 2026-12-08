@@ -12,6 +12,7 @@ from repolens.report_charts import complexity_figure, coverage_figure
 from repolens.report_html_cards import (
     _splice_diagrams,
     collect_explanations,
+    flow_bar,
     fold_reference_lists,
 )
 
@@ -49,24 +50,6 @@ _H2_IDS = {
     "P2 — Bugs, reliability, performance": "p2-bugs-reliability-performance",
     "P3 — Architecture & quality": "p3-architecture-quality",
 }
-_LEGEND = (
-    '<p class="legend">'
-    '<a class="key p1" href="#p1-security">Security</a> '
-    '<a class="key p2" href="#p2-bugs-reliability-performance">Reliability</a> '
-    '<a class="key p3" href="#p3-architecture-quality">Architecture</a> '
-    '<a class="key sev-critical" href="#p1-security">Critical</a> '
-    '<a class="key sev-high" href="#p1-security">High</a> '
-    '<a class="key sev-medium" href="#p3-architecture-quality">Medium</a> '
-    '<a class="key sev-low" href="#p3-architecture-quality">Low</a>'
-    "</p>"
-)
-_TAG_SECTION = (
-    '<section id="tags"><h2>Tags</h2>'
-    "<p>Click a tag to open that part of the report. "
-    "Security, Reliability, and Architecture are the three bands. "
-    "Critical and High on a confirmed item can fail the release gate.</p>"
-    f"{_LEGEND}</section>"
-)
 _ORDERED = re.compile(r"^\d+\. (.+)$")
 _OMITTED_STEP = re.compile(r"^\d+ steps? omitted$")
 _FENCE = re.compile(r"^```")
@@ -250,10 +233,13 @@ def _finding(lines: list[str], start: int) -> tuple[int, str]:
     body = _markdown_to_html("\n".join(inner))
     priority, severity, title = match
     pri = f" pri-{priority.lower()}" if priority else ""
+    kind = "kind-note" if "- **Kind:** Review note" in inner else "kind-confirmed"
+    label = "Review note" if kind == "kind-note" else "Confirmed"
     tags = _finding_tags(priority, severity)
     return index, (
-        f'<article class="finding sev-{severity.lower()}{pri}">'
-        f"{tags}<p class=\"sev\">{escape(severity)}</p>"
+        f'<article class="finding sev-{severity.lower()}{pri} {kind}">'
+        f'{tags}<p class="kind {kind}">{label}</p>'
+        f"<p class=\"sev\">{escape(severity)}</p>"
         f"<h3>{_inline(title)}</h3>{body}</article>"
     )
 
@@ -373,6 +359,10 @@ table { border-collapse: collapse; width: 100%; margin: 1.1rem 0; }
 th, td { border-bottom: 1px solid #ccc; text-align: left; vertical-align: top;
          padding: 0.45rem 0.6rem; }
 blockquote { border-left: 3px solid #888; margin: 1rem 0; padding-left: 1rem; }
+p.kind { display: inline-block; margin: 0.4rem 0 0; border-radius: 999px;
+         padding: 0.1rem 0.55rem; font-size: 0.75rem; font-weight: 700; }
+p.kind-confirmed { background: #1d4e89; color: #fff; }
+p.kind-note { background: transparent; color: #5c564e; border: 1px solid #c8c2b8; }
 article.finding { border: 1px solid #ccc; border-left-width: 8px; border-radius: 6px;
                   padding: 0.4rem 1.1rem 1rem; margin: 1.25rem 0; }
 article.sev-critical { border-left-color: #b00020; }
@@ -388,6 +378,8 @@ article.sev-low p.sev { background: #2f6f4e; }
 article.pri-p1 { border-left-color: #b00020; }
 article.pri-p2 { border-left-color: #c45c00; }
 article.pri-p3 { border-left-color: #1d4e89; }
+article.kind-confirmed { border-left-style: solid; }
+article.kind-note { border-left-style: dashed; }
 article.explain { border: 1px solid #ccc; border-radius: 8px; padding: 0.4rem 1.1rem 1.1rem;
                   margin: 1.6rem 0; }
 details.more, article.finding details { margin: 1rem 0; }
@@ -511,16 +503,17 @@ def render_full_report_html(
         report,
     )
     body = _draw_butterflies(body, report)
-    if "<main>" in body:
-        body = body.replace("<main>", f"<main>{_TAG_SECTION}", 1)
+    body = fold_reference_lists(_splice_diagrams(body, report))
+    bar = flow_bar(body)
+    if bar and "<main>" in body:
+        body = body.replace("<main>", f"<main>{bar}", 1)
         body = body.replace(
             "<ol>",
-            '<ol><li><a href="#tags">Tags</a></li>',
+            '<ol><li><a href="#flow">Flow</a></li>',
             1,
         )
-    else:
-        body = f"{_TAG_SECTION}{body}"
-    body = fold_reference_lists(_splice_diagrams(body, report))
+    elif bar:
+        body = f"{bar}{body}"
     explanations = _ensure_explanations(report, explanations)
     if explanations:
         item = '<li><a href="#explanations">Explanations</a></li>'

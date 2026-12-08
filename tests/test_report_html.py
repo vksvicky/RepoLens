@@ -113,15 +113,14 @@ def _assert_html_page(html: str) -> None:
     assert "Automated scanners" in html
     assert "gitleaks" in html
     assert "Gate verdict" in html
-    assert 'class="finding sev-medium pri-p1"' in html
+    assert 'class="finding sev-medium pri-p1 kind-note"' in html
     assert 'class="flow"' in html
     assert 'href="#p2-bugs-reliability-performance">Reliability' in html
     assert "Detail for developers" not in html
-    assert 'class="legend"' in html
-    assert 'class="key p1"' in html
     assert 'href="#p1-security"' in html
     assert 'class="contents"' in html
-    assert 'id="tags"' in html
+    assert 'id="flow"' in html
+    assert 'href="#flow">Flow' in html
 
 
 def _assert_html_card(card: str, html: str) -> None:
