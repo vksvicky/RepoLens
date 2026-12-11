@@ -101,20 +101,18 @@ def ai_audit_lines(report: FindingReport) -> list[str]:
     return [f"AI DEEP AUDIT: {_headline_value(report)}", "  " + " · ".join(labels)]
 
 
+def ai_audit_sentence(report: FindingReport) -> str:
+    """The one AI line that is not already in the gate header."""
+    headline, detail = ai_audit_lines(report)
+    value = headline.removeprefix("AI DEEP AUDIT: ").strip()
+    shown = {"NOT RUN": "not run", "INCOMPLETE": "incomplete"}.get(value, value)
+    return f"AI deep audit: {shown} — {detail.strip()}."
+
+
 def markdown_blocks(report: FindingReport) -> list[str]:
-    """Markdown lines placed before the metrics glossary."""
-    gate = deterministic_gate_lines(report)
-    ai = ai_audit_lines(report)
+    """The AI audit line. It sits under Gate verdict. The scanner gate is not repeated."""
     return [
-        "## Gate and AI audit",
-        "",
-        f"**{gate[0]}**",
-        "",
-        f"- {gate[1].strip()}",
-        "",
-        f"**{ai[0]}**",
-        "",
-        f"- {ai[1].strip()}",
+        ai_audit_sentence(report),
         "",
         "_The gate uses scanners and Fast Brain only. The AI audit is scored "
         "separately and never changes the gate verdict._",

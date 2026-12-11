@@ -19,8 +19,24 @@ _CONF_RE = re.compile(
 )
 _ISSUE_HEAD_RE = re.compile(
     r"^### (?:\[P[123]\] )?\[(CRITICAL|HIGH|MEDIUM|LOW)\] (.+)$"
-    r"|^### (?:Security|Reliability|Architecture) · (Critical|High|Medium|Low) · (.+)$",
+    r"|^### (Security|Reliability|Architecture) · (Critical|High|Medium|Low) · (.+)$",
     re.MULTILINE,
+)
+_META_RE = re.compile(
+    r"^`(?P<file>[^`]+):(?P<line>\d+)` · (?:Review note|Confirmed)"
+    r"(?: \([^)]+\))? · (?P<category>\S+)(?: · `[^`]+`)?",
+    re.MULTILINE,
+)
+_WHY_RE = re.compile(r"^Why: (?P<text>.*)$", re.MULTILINE)
+_IMPACT_LINE_RE = re.compile(r"^Impact: (?P<text>.*)$", re.MULTILINE)
+_FIX_LINE_RE = re.compile(
+    r"^Fix: (?P<fix>.*?)(?: \((?P<timing>immediately|before launch|"
+    r"after launch|if time permits)\))?\.?$",
+    re.MULTILINE,
+)
+_TITLE_SUFFIXES = (
+    " — New / touched in this diff",
+    " — Pre-existing baseline",
 )
 _FIELD_RE = re.compile(
     r"^- \*\*(Priority|Band|File|Line|Category|Explanation|Impact|"
@@ -49,6 +65,35 @@ def _extract_code_example(block: str) -> str:
     if not close:
         return after.strip()
     return after[: close.start()].strip()
+
+
+def _plain_title(title: str) -> str:
+    for suffix in _TITLE_SUFFIXES:
+        if title.endswith(suffix):
+            return title[: -len(suffix)].strip()
+    return title.strip()
+
+
+def _compact_fields(section: str) -> dict[str, str]:
+    fields: dict[str, str] = {}
+    meta = _META_RE.search(section)
+    if meta:
+        fields["file"] = meta.group("file")
+        fields["line"] = meta.group("line")
+        fields["category"] = meta.group("category")
+    why = _WHY_RE.search(section)
+    if why:
+        fields["explanation"] = why.group("text").strip()
+    impact = _IMPACT_LINE_RE.search(section)
+    if impact:
+        fields["impact"] = impact.group("text").strip()
+    fix = _FIX_LINE_RE.search(section)
+    if fix:
+        fields["recommended fix"] = fix.group("fix").strip()
+        timing = fix.group("timing")
+        if timing:
+            fields["fix timing"] = timing
+    return fields
 
 
 def _field_map(block: str) -> dict[str, str]:
@@ -127,11 +172,19 @@ def _normalized_impact_and_code(sev: Severity, impact: str, code: str) -> tuple[
     return impact, code
 
 
-def _imported_issue(sev: Severity, title: str, section: str) -> Issue | None:
-    fields = _field_map(section)
+def _imported_issue(
+    sev: Severity,
+    title: str,
+    section: str,
+    *,
+    band: str = "",
+) -> Issue | None:
+    fields = _compact_fields(section)
+    fields.update(_field_map(section))
     priority = fields.get("priority", "")
     if priority not in _PRIORITIES:
-        priority = _BAND_TO_PRIORITY.get(fields.get("band", "").strip().lower(), "P3")
+        named = band or fields.get("band", "")
+        priority = _BAND_TO_PRIORITY.get(named.strip().lower(), "P3")
     timing = fields.get("fix timing", "before launch")
     if timing not in _FIX_TIMINGS:
         timing = "before launch"
@@ -176,11 +229,13 @@ def parse_markdown_report(text: str) -> FindingReport | None:
         section = _section_until_stopper(text[start:end])
         if head.group(1) is not None:
             severity = Severity(head.group(1))
-            title = head.group(2).strip()
+            title = _plain_title(head.group(2))
+            band = ""
         else:
-            severity = Severity(head.group(3).upper())
-            title = head.group(4).strip()
-        issue = _imported_issue(severity, title, section)
+            band = head.group(3)
+            severity = Severity(head.group(4).upper())
+            title = _plain_title(head.group(5))
+        issue = _imported_issue(severity, title, section, band=band)
         if issue is not None:
             issues.append(issue)
 

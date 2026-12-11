@@ -12,6 +12,25 @@ _NA_RE = re.compile(
     r"(?:coverage:)?(?P<id>[^\s:]+)\s*:\s*N/A\s*[—\-]\s*(?P<reason>.+)$",
     re.IGNORECASE,
 )
+_CLEAN_BILL = re.compile(r"no evidence of\b.{0,80}\bvulnerabilit", re.IGNORECASE)
+
+_LICENSE_NAMES = frozenset(
+    {
+        "license",
+        "license.md",
+        "license.txt",
+        "license.rst",
+        "copying",
+        "copying.md",
+        "copying.txt",
+    }
+)
+_README_NAMES = frozenset({"readme", "readme.md", "readme.rst", "readme.txt"})
+_CONFIG_NAMES = frozenset(
+    {"pyproject.toml", "config.py", ".env.example", ".repolens.toml"}
+)
+_BUILD_NAMES = frozenset({"pyproject.toml", "setup.py", "setup.cfg"})
+_ACTION_NAMES = frozenset({"action.yml", "action.yaml"})
 
 # Checklist id → path/content keywords that contradict "absent" N/A reasons.
 _ABSENCE_HINTS: dict[str, tuple[str, ...]] = {
@@ -22,13 +41,56 @@ _ABSENCE_HINTS: dict[str, tuple[str, ...]] = {
     "arch.testing": ("test_", "/tests/", "pytest", "unittest"),
 }
 
-
-def _inventory_blob(entries: Sequence[FileEntry], *, sample: int = 80) -> str:
-    parts = [e.relative.lower() for e in entries[:sample]]
-    return "\n".join(parts)
-
-
 _ABSENCE_TOKENS = ("no ", "none", "absent", "not present", "does not", "don't", "without")
+
+
+def _paths(entries: Sequence[FileEntry]) -> list[str]:
+    return [entry.relative.replace("\\", "/").lower() for entry in entries]
+
+
+def _base(path: str) -> str:
+    return path.rsplit("/", 1)[-1]
+
+
+def _named(paths: Sequence[str], names: frozenset[str]) -> bool:
+    return any(_base(path) in names for path in paths)
+
+
+def _is_docker(path: str) -> bool:
+    name = _base(path)
+    return name == "dockerfile" or name.startswith("dockerfile.")
+
+
+def _has_iac(paths: Sequence[str]) -> bool:
+    if any(path.startswith(".github/workflows/") for path in paths):
+        return True
+    if any(_is_docker(path) for path in paths):
+        return True
+    if _named(paths, _ACTION_NAMES):
+        return True
+    return any(path.endswith(".tf") for path in paths)
+
+
+def _has_docs(paths: Sequence[str]) -> bool:
+    if _named(paths, _README_NAMES):
+        return True
+    return any(path == "docs" or path.startswith("docs/") for path in paths)
+
+
+def _inventory_rejects(paths: Sequence[str]) -> set[str]:
+    """Checklist ids a path in the inventory already proves are in scope."""
+    rejected: set[str] = set()
+    if _named(paths, _LICENSE_NAMES):
+        rejected.add("arch.licensing")
+    if _has_docs(paths):
+        rejected.add("arch.documentation")
+    if _has_iac(paths):
+        rejected.update(("arch.iac_cloud", "sec.build_release"))
+    if _named(paths, _BUILD_NAMES):
+        rejected.add("sec.build_release")
+    if _named(paths, _CONFIG_NAMES):
+        rejected.add("sec.config_env")
+    return rejected
 
 
 def _claims_absence(reason: str) -> bool:
@@ -57,32 +119,44 @@ def _path_residual(cid: str, hints: tuple[str, ...], root: Path) -> str | None:
     return None
 
 
+def _hint_hit(cid: str, reason: str, blob: str, root: Path | None) -> bool:
+    hints = _hints_for(cid) if _claims_absence(reason) else None
+    if not hints:
+        return False
+    if any(hint in blob for hint in hints):
+        return True
+    return root is not None and _path_residual(cid, hints, root) is not None
+
+
+def _residual(cid: str, reason: str, note: str) -> str:
+    return f"hallucination_residual:{cid}: {note} ({reason.lower()[:80]})"
+
+
 def reject_false_na_claims(
     gaps: list[str],
     entries: Sequence[FileEntry],
     *,
     root: Path | None = None,
 ) -> list[str]:
-    """Append hallucination_residual when N/A claims absence but inventory contradicts."""
-    blob = _inventory_blob(entries)
+    """Drop an N/A the inventory contradicts. Keep a residual for the audit trail."""
+    paths = _paths(entries)
+    rejected = _inventory_rejects(paths)
+    blob = "\n".join(paths)
+    kept: list[str] = []
     extra: list[str] = []
     for gap in gaps:
         match = _NA_RE.match(gap.strip())
         if not match:
+            kept.append(gap)
             continue
         cid = match.group("id").strip()
-        reason = match.group("reason").strip().lower()
-        hints = _hints_for(cid) if _claims_absence(reason) else None
-        if not hints:
+        reason = match.group("reason").strip()
+        if _CLEAN_BILL.search(reason):
+            note = "clean-bill phrasing is not out of scope"
+            _remember(extra, kept, _residual(cid, reason, note))
             continue
-        if any(hint in blob for hint in hints):
-            _remember(
-                extra,
-                gaps,
-                f"hallucination_residual:{cid}: inventory contradicts N/A ({reason[:80]})",
-            )
-        elif root is not None:
-            residual = _path_residual(cid, hints, root)
-            if residual:
-                _remember(extra, gaps, residual)
-    return list(gaps) + extra
+        if cid in rejected or _hint_hit(cid, reason.lower(), blob, root):
+            _remember(extra, kept, _residual(cid, reason, "inventory contradicts N/A"))
+            continue
+        kept.append(gap)
+    return kept + extra

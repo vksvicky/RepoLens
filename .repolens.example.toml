@@ -196,8 +196,8 @@
 # hotspot_limit = 10
 #   Rows in the Markdown Top-N table (0–50). Recommended: 10.
 # top_n_ai_explanations = 5
-#   Hotspot slices added to the Slow Brain prompt (0–10, hard max 10).
-#   Recommended: 5. Raise toward 10 only on a release audit.
+#   High-band hotspot slices sent to the Slow Brain (cyclo > 20 or cognitive > 25).
+#   0–10, hard max 10. A Medium hotspot is not sent. Recommended: 5.
 
 [testing]
 # inventory = true

@@ -131,6 +131,7 @@ def test_na_truth_rejects_absence_when_path_hints_match(tmp_path: Path) -> None:
     ]
     gaps = ["coverage:sec.auth: N/A — no authentication code present"]
     out = reject_false_na_claims(gaps, entries)
+    assert not any(g.startswith("coverage:sec.auth:") for g in out)
     assert any(g.startswith("hallucination_residual:sec.auth") for g in out)
 
 

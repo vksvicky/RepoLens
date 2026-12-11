@@ -24,8 +24,13 @@ _H2 = re.compile(r"^## (.+)$", re.MULTILINE)
 _HTML_H2 = re.compile(r"<h2(?: id=\"([^\"]*)\")?>(.*?)</h2>")
 _HREF = re.compile(r'href="#([^"]+)"')
 _ID = re.compile(r'id="([^"]+)"')
-_MD_FP = re.compile(r"Fingerprint:\*\* `([^`]+)`")
-_HTML_FP = re.compile(r"Fingerprint:</strong> <code>([^<]+)</code>")
+_MD_FP = re.compile(
+    r"^`[^`]+` · (?:Review note|Confirmed) \([^)]+\) · \S+ · `([^`]+)`",
+    re.MULTILINE,
+)
+_HTML_FP = re.compile(
+    r"<code>[^<]+</code> · (?:Review note|Confirmed) \([^)]+\) · \S+ · <code>([^<]+)</code>"
+)
 
 
 def _slug(text: str) -> str:

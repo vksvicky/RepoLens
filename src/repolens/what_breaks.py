@@ -22,6 +22,7 @@ from repolens.graph.types import GraphResult, GraphStatus
 from repolens.inventory import IGNORE_DIR_NAMES, IGNORE_SUFFIXES, _is_ignored
 from repolens.module_paths import module_to_path, path_to_module
 from repolens.path_globs import DEFAULT_REVIEW_SKIP_GLOBS, is_skipped_path
+from repolens.report_tree import flat_name_lines, path_tree_block
 
 logger = logging.getLogger(__name__)
 
@@ -172,8 +173,12 @@ def what_breaks_markdown(report: object) -> list[str]:
     callout = [str(path) for path in block.get("callersWithoutTests") or []]
     if callout:
         lines.extend(["### Changed with callers, no importing tests", ""])
-        lines.extend(f"- `{path}`" for path in callout)
-        lines.append("")
+        drawn = path_tree_block(callout)
+        if drawn:
+            lines.extend(drawn)
+        else:
+            lines.extend(flat_name_lines(callout))
+            lines.append("")
     lines.extend(_markdown_group("Callers", block.get("callers") or []))
     lines.extend(_markdown_group("Missing companions", block.get("missingCompanions") or []))
     lines.extend(_markdown_group("Tests", block.get("tests") or []))

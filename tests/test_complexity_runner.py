@@ -40,6 +40,8 @@ def test_run_complexity_emits_issues_only_above_threshold(tmp_path: Path) -> Non
     assert not any(i.file.endswith("clean.py") for i in result.issues)
     assert any(i.file.endswith("hot.py") for i in result.issues)
     assert result.block.issueCount == len(result.issues)
+    assert result.block.mediumCount + result.block.highCount == result.block.issueCount
+    assert result.block.highCount >= 1
     assert result.block.maxCyclomatic >= 11
 
 

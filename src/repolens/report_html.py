@@ -14,7 +14,9 @@ from repolens.report_html_cards import (
     collect_explanations,
     flow_bar,
     fold_reference_lists,
+    fold_review_notes,
 )
+from repolens.report_html_sections import fold_sections
 
 __all__ = ["collect_explanations", "render_full_report_html", "write_full_report_html"]
 from repolens.schema import FindingReport
@@ -226,14 +228,20 @@ def _finding(lines: list[str], start: int) -> tuple[int, str]:
         line = lines[index]
         if line.startswith("```"):
             fenced = not fenced
-        elif not fenced and line.startswith("#"):
+        elif not fenced and (
+            line.startswith("#") or line in {"**Confirmed**", "**Review notes**"}
+        ):
             break
         inner.append(line)
         index += 1
     body = _markdown_to_html("\n".join(inner))
     priority, severity, title = match
     pri = f" pri-{priority.lower()}" if priority else ""
-    kind = "kind-note" if "- **Kind:** Review note" in inner else "kind-confirmed"
+    kind = (
+        "kind-note"
+        if any("· Review note" in line or line == "- **Kind:** Review note" for line in inner)
+        else "kind-confirmed"
+    )
     label = "Review note" if kind == "kind-note" else "Confirmed"
     tags = _finding_tags(priority, severity)
     return index, (
@@ -327,6 +335,8 @@ a.key { text-decoration: none; }
 h1, h2 { font-family: system-ui, sans-serif; }
 h1 { margin: 0 0 1rem; }
 h2 { border-bottom: 1px solid #ccc; margin-top: 2.4rem; padding-bottom: 0.3rem; }
+details.section > summary { cursor: pointer; }
+details.section > summary h2 { margin-top: 0.8rem; }
 h2#p1-security { box-shadow: inset 8px 0 0 #b00020; padding-left: 0.8rem; }
 h2#p2-bugs-reliability-performance { box-shadow: inset 8px 0 0 #c45c00; padding-left: 0.8rem; }
 h2#p3-architecture-quality { box-shadow: inset 8px 0 0 #1d4e89; padding-left: 0.8rem; }
@@ -503,7 +513,7 @@ def render_full_report_html(
         report,
     )
     body = _draw_butterflies(body, report)
-    body = fold_reference_lists(_splice_diagrams(body, report))
+    body = fold_review_notes(fold_reference_lists(_splice_diagrams(body, report)), report)
     bar = flow_bar(body)
     if bar and "<main>" in body:
         body = body.replace("<main>", f"<main>{bar}", 1)
@@ -520,7 +530,7 @@ def render_full_report_html(
         if "</ol></nav>" in body:
             body = body.replace("</ol></nav>", f"{item}</ol></nav>", 1)
         body = body.replace("</main>", f"{explanations}</main>", 1)
-    return _PAGE.replace("__BODY__", body)
+    return _PAGE.replace("__BODY__", fold_sections(body))
 
 
 def write_full_report_html(

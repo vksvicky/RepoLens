@@ -94,19 +94,54 @@ def test_render_markdown_includes_quality_scorecard_section() -> None:
         push_go="go",
     )
     assert "## Quality scorecard (Fast Brain)" in md
-    assert "| Mega-files | 3 |" in md
-    assert "| Deep nesting | 7 |" in md
-    assert "| Near-clone clusters | 12 |" in md
-    assert "| Near-clone occurrences | 40 |" in md
-    assert "| Near-clone findings emitted | 10 |" in md
-    assert "| Files scanned | 1840 |" in md
+    assert (
+        "| [Mega-files (>500 lines, KISS / SRP)](#p2-bugs-reliability-performance) | 3 | — |"
+        in md
+    )
+    assert "| [Deep nesting (KISS)](#p2-bugs-reliability-performance) | 7 | — |" in md
+    assert "| [Near-clone clusters (DRY)](#p3-architecture-quality) | 12 | — |" in md
+    assert "| Near-clone occurrences | 40 | — |" in md
+    assert "| [Near-clone findings emitted](#p3-architecture-quality) | 10 | — |" in md
+    assert "| Files scanned | 1840 | — |" in md
     assert "_40 additional clone clusters omitted from findings._" in md
     assert "Deterministic DRY/KISS signals" in md
-    assert "| Signal | Principle lens |" in md
-    assert "| Near-clone clusters | DRY |" in md
-    assert "| Mega-files | KISS / SRP proxy |" in md
-    assert "| Deep nesting | KISS |" in md
+    assert "| Signal | Principle lens |" not in md
     assert "not a SOLID/DRY/KISS certification" in md
+
+
+def test_scorecard_names_the_largest_mega_files_and_caps_the_rest() -> None:
+    def mega(path: str, lines: int) -> Issue:
+        return Issue(
+            severity=Severity.MEDIUM,
+            priority="P2",
+            category=MEGA_FILE_CATEGORY,
+            file=path,
+            line=1,
+            title=f"Mega-file: {path} has {lines} lines",
+            explanation=f"This file is {lines} lines (threshold 500).",
+            recommendedFix="Split it.",
+            source="heuristic",
+        )
+
+    report = FindingReport(
+        confidence=80,
+        summary=Summary(),
+        issues=[
+            mega("src/repolens/report_html.py", 546),
+            mega("src/repolens/report_sections.py", 512),
+            mega("tests/test_report_trust.py", 515),
+            mega("src/repolens/report.py", 501),
+            mega("src/repolens/small.py", 500),
+        ],
+        quality=QualityScorecard(megaFileCount=5, filesScanned=10),
+    )
+    md = render_markdown(report, mode="full", commit_go="go", push_go="go")
+    assert (
+        "`report_html.py` (546), `test_report_trust.py` (515), "
+        "`report_sections.py` (512) (+2 more)"
+    ) in md
+    assert "`small.py`" not in md
+    assert "`report.py`" not in md
 
 
 def test_render_markdown_omits_section_when_quality_missing() -> None:

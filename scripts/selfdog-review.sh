@@ -7,8 +7,8 @@
 #   TARGET=/path/to/other/tree ./scripts/selfdog-review.sh
 #   ./scripts/selfdog-review.sh --dry-run
 #
-# Reviews this checkout. When TARGET is set, reviews that tree instead and
-# still writes the report under reports/selfdog-deep in this checkout.
+# Reviews this checkout and writes reports/selfdog-deep here. When TARGET is
+# another tree, the review reads that tree and writes TARGET/reports there.
 # The dev install may point at another checkout. PYTHONPATH keeps this
 # checkout's src first. full reviews Security, Reliability, and Architecture
 # on the git change set. whole sends the whole tree and can take an hour or more.
@@ -29,7 +29,13 @@ trap 'rm -f "$0"' EXIT
 cd "${SELFDOG_REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
 
 review_path="${TARGET:-.}"
-out_dir="reports/selfdog-deep"
+repo_abs="$(pwd -P)"
+review_abs="$(cd "$review_path" && pwd -P)"
+if [[ "$review_abs" == "$repo_abs" ]]; then
+  out_dir="reports/selfdog-deep"
+else
+  out_dir="$review_abs/reports"
+fi
 export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
 
 if [[ -x .venv/bin/repolens ]]; then
@@ -79,7 +85,7 @@ RepoLens selfdog
      repolens review --path "$TARGET" --out reports/selfdog-deep --full --full-audit --deep --scanners gitleaks,semgrep,osv,trivy,checkov --model qwen2.5-coder:32b --timeout 7200
 
 Choice [1-7]:
-TARGET sets the tree under review. The report still lands in reports/selfdog-deep here.
+TARGET sets the tree under review. This checkout's report stays in reports/selfdog-deep. Another tree's report is written to that tree's reports folder.
 --dry-run counts files and does not write HTML. Extra flags after a choice are added to that review.
 --import-sarif merges a SARIF file. Recipes for Nuclei, ZAP, ast-grep, and KICS are in docs/ci.md. RepoLens does not run those tools.
 --changed-only with --fail-on gates only files in the git change-set. Other findings stay in the report.
@@ -218,7 +224,7 @@ print("yes" if paths else "no")
 PY
 }
 
-args=(review --path "$review_path" --out reports/selfdog-deep)
+args=(review --path "$review_path" --out "$out_dir")
 scanners=(--scanners gitleaks,semgrep,osv,trivy,checkov)
 case "$choice" in
   full)

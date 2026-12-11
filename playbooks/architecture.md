@@ -376,7 +376,9 @@ these only with an exact file and line:
 
 When the prompt includes **Complexity hotspots for AI explanation**, treat those
 as the only complexity targets for narrative (Fast Brain already scored all
-functions; Markdown lists Top-10 without LLM cost).
+functions; Markdown lists Top-10 without LLM cost). Each target is already
+above the High cutoff (cyclomatic above 20 or cognitive above 25). A Medium
+hotspot is not in this pack.
 
 For each listed hotspot:
 * Explain concrete control-flow / nesting that drives the scores (do **not** invent metrics).

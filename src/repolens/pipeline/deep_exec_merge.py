@@ -121,9 +121,10 @@ def _merge_planned_pass_results(job: DeepJob) -> FindingReport:
         report.llmRepairAttempts = repair_attempts_total
         prog.detail(f"LLM JSON micro-repair attempts: {repair_attempts_total}")
     report = _fold_scanners(report, scanner_issues, cfg, prog)
+    # Absence claims are checked against the full inventory, not the model slice.
     report.durabilityGaps = reject_false_na_claims(
         list(report.durabilityGaps),
-        llm_files or files,
+        files or llm_files,
         root=root,
     )
     return report

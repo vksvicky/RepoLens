@@ -153,8 +153,8 @@ def _checklist_category(category: str) -> bool:
 
 
 def _proper_title_prefix(left: str, right: str) -> bool:
-    shorter = left.strip()
-    longer = right.strip()
+    shorter = left.strip().lower()
+    longer = right.strip().lower()
     if not shorter or not longer or shorter == longer:
         return False
     return longer.startswith(shorter)

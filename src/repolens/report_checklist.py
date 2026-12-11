@@ -10,8 +10,9 @@ from repolens.coverage import (
     parse_coverage_notes,
 )
 from repolens.coverage_explain import _finding_for
+from repolens.plan_tiers import _plan_bucket
 from repolens.report_brief import SERIOUSNESS, area_name
-from repolens.schema import FindingReport, Issue, Severity
+from repolens.schema import FindingReport, Issue
 
 
 def _render_durability_gaps_section(report: FindingReport) -> list[str]:
@@ -27,9 +28,7 @@ def _render_durability_gaps_section(report: FindingReport) -> list[str]:
     lines: list[str] = [
         "## Durability gaps",
         "",
-        "A durability gap is a hole in the next review: a missing test, check, or log. "
-        "A line that starts with `coverage:` is a checklist answer, and the same answer "
-        "is written under Review questions.",
+        "A durability gap is a hole in the next review: a missing test, check, or log.",
         "",
     ]
     if real_gaps:
@@ -168,6 +167,33 @@ def group_review_questions(report: FindingReport) -> ReviewQuestions | None:
     )
 
 
+def _model_slice_line(report: FindingReport) -> str | None:
+    """Say when Out of scope rows were judged on a diff slice, not the tree."""
+    prov = report.provenance
+    if prov is None or prov.llmPackFiles is None:
+        return None
+    packed = prov.llmPackFiles
+    scanned = prov.fastBrainFiles
+    if scanned is None and report.quality is not None and report.quality.filesScanned:
+        scanned = report.quality.filesScanned
+    if scanned is None or packed <= 0 or packed >= scanned:
+        return None
+    noun = "file" if packed == 1 else "files"
+    return (
+        f"Model: rows reflect the {packed:,} {noun} sent to the model "
+        f"in this diff, not the whole {scanned:,}-file tree."
+    )
+
+
+def _scope_note(report: FindingReport, key: str) -> list[str]:
+    if key != "out_of_scope":
+        return []
+    note = _model_slice_line(report)
+    if not note:
+        return []
+    return [note, ""]
+
+
 def _render_coverage_section(report: FindingReport) -> list[str]:
     """Render review questions when deep-mode coverage or coverage gaps exist."""
     grouped = group_review_questions(report)
@@ -184,8 +210,8 @@ def _render_coverage_section(report: FindingReport) -> list[str]:
             continue
         if key == "out_of_scope" and floored:
             label = "Model said these do not apply"
-        parts.append((label, phrase, rows))
-    count = " · ".join(phrase.format(n=len(rows)) for _, phrase, rows in parts)
+        parts.append((key, label, phrase, rows))
+    count = " · ".join(phrase.format(n=len(rows)) for _, _, phrase, rows in parts)
     lines = [
         "## Review questions",
         "",
@@ -205,8 +231,8 @@ def _render_coverage_section(report: FindingReport) -> list[str]:
                 "",
             ]
         )
-    for label, _, rows in parts:
-        lines.extend([f"### {label}", ""])
+    for key, label, _, rows in parts:
+        lines.extend([f"### {label}", "", *_scope_note(report, key)])
         for row in rows:
             prefix = "- [ ] " if label == "Open" else "- "
             lines.append(f"{prefix}{row.text}")
@@ -250,21 +276,6 @@ def _echoes_suppressed(issue: Issue, report: FindingReport) -> bool:
         if _package_named(package, blob):
             return True
     return False
-
-
-_BEFORE_LAUNCH = frozenset({"immediately", "before launch"})
-_IF_TIME = frozenset({"after launch", "if time permits"})
-
-
-def _plan_bucket(issue: Issue) -> str:
-    timing = issue.fixTiming
-    if timing in _BEFORE_LAUNCH:
-        return "before"
-    if timing in _IF_TIME:
-        return "later"
-    if issue.severity in {Severity.CRITICAL, Severity.HIGH}:
-        return "before"
-    return "later"
 
 
 def plan_to_fix_lines(report: FindingReport) -> list[str]:

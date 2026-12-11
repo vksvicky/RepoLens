@@ -234,8 +234,13 @@ def collect_explanations(report: FindingReport, *, root: Path | None = None) -> 
 
 
 def _card_issues(report: FindingReport) -> list[Issue]:
+    """Same order as the Markdown bands: confirmed, then review notes."""
     bands = ("P1", "P2", "P3")
-    ordered = [issue for band in bands for issue in report.issues if issue.priority == band]
+    ordered: list[Issue] = []
+    for band in bands:
+        band_issues = [issue for issue in report.issues if issue.priority == band]
+        ordered.extend(issue for issue in band_issues if issue.source != "llm")
+        ordered.extend(issue for issue in band_issues if issue.source == "llm")
     return ordered + [issue for issue in report.issues if issue.priority not in bands]
 
 
@@ -250,6 +255,9 @@ def _splice_diagrams(body: str, report: FindingReport) -> str:
         return body
     rebuilt = [pieces[0]]
     for issue, piece in zip(issues, pieces[1:], strict=True):
+        if issue.source == "llm":
+            rebuilt.append('<article class="finding' + piece)
+            continue
         shown = _compare(issue, _current_code(root, issue), issue.codeExample)
         head, marker, tail = piece.partition("</h3>")
         if marker:
@@ -311,12 +319,23 @@ def _h3_span(html: str, slug: str) -> tuple[int, int] | None:
     return start, end
 
 
+def _peel_model_slice(block: str) -> tuple[str, str]:
+    marker = "<p>Model: rows reflect "
+    at = block.find(marker)
+    stop = block.find("</p>", at) if at >= 0 else -1
+    if stop < 0:
+        return "", block
+    stop += len("</p>")
+    return block[at:stop], block[:at] + block[stop:]
+
+
 def _wrap_h3(html: str, slug: str, summary: str) -> str:
     span = _h3_span(html, slug)
     if span is None:
         return html
     start, end = span
-    return html[:start] + _details(summary, html[start:end]) + html[end:]
+    note, block = _peel_model_slice(html[start:end])
+    return html[:start] + note + _details(summary, block) + html[end:]
 
 
 def _wrap_tests(html: str) -> str:
@@ -344,25 +363,14 @@ def _wrap_paths(html: str) -> str:
 
 
 _ACT3 = (
-    "automated-scanners",
-    "supply-chain",
-    "module-dependencies",
-    "complexity-fast-brain",
-    "quality-scorecard-fast-brain",
-    "testing-inventory-fast-brain",
-    "architecture-scores",
+    "automated-scanners", "supply-chain", "module-dependencies",
+    "complexity-fast-brain", "quality-scorecard-fast-brain",
+    "testing-inventory-fast-brain", "architecture-scores",
 )
 _ACT4 = (
-    "review-questions",
-    "metrics",
-    "change-set-scope",
-    "durability-gaps",
-    "provenance",
-    "verification",
-    "suppressed",
-    "finding-fields",
-    "about",
-    "disclaimer",
+    "review-questions", "metrics", "change-set-scope", "durability-gaps",
+    "provenance", "verification", "suppressed", "finding-fields",
+    "about", "disclaimer",
 )
 
 
@@ -392,11 +400,100 @@ def flow_bar(body: str) -> str:
     return '<nav id="flow" class="acts">' + "".join(links) + "</nav>"
 
 
+_NOTE_GROUP = re.compile(
+    r"<p><strong>Review notes</strong></p>"
+    r'((?:<article class="finding [^"]* kind-note".*?</article>)+)',
+    re.DOTALL,
+)
+_NOTE_BANDS = (
+    ("p1-security", "P1"),
+    ("p2-bugs-reliability-performance", "P2"),
+    ("p3-architecture-quality", "P3"),
+)
+
+
+def _band_counts(report: FindingReport, priority: str) -> tuple[int, int]:
+    issues = [issue for issue in report.issues if issue.priority == priority]
+    notes = sum(issue.source == "llm" for issue in issues)
+    return notes, len(issues) - notes
+
+
+def _fold_one_band(body: str, slug: str, notes: int) -> str:
+    marker = f'<h2 id="{slug}">'
+    start = body.find(marker)
+    if start < 0:
+        return body
+    nxt = body.find("<h2 ", start + len(marker))
+    end = nxt if nxt >= 0 else len(body)
+    chunk = body[start:end]
+    match = _NOTE_GROUP.search(chunk)
+    if match is None:
+        return body
+    noun = "note" if notes == 1 else "notes"
+    summary = f"Review notes ({notes} AI {noun} — do not hold the release)."
+    folded = f"<details><summary>{summary}</summary>{match.group(1)}</details>"
+    chunk = chunk[: match.start()] + folded + chunk[match.end() :]
+    return body[:start] + chunk + body[end:]
+
+
+def fold_review_notes(body: str, report: FindingReport) -> str:
+    """Hide a long note group. Confirmed cards and the Markdown stay open."""
+    for slug, priority in _NOTE_BANDS:
+        notes, confirmed = _band_counts(report, priority)
+        if notes == 0 or not (notes > 3 or confirmed == 0):
+            continue
+        body = _fold_one_band(body, slug, notes)
+    return body
+
+
+_UNREFERENCED = re.compile(
+    r"<p><strong>Unreferenced modules \((\d+)\)</strong></p>"
+    r"(?P<note><p>.*?</p>)?"
+    r"(?P<list><ul>.*?</ul>)",
+    re.DOTALL,
+)
+
+
+def _fold_unreferenced(body: str) -> str:
+    match = _UNREFERENCED.search(body)
+    if match is None:
+        return body
+    count = match.group(1)
+    note = match.group("note") or ""
+    listed = match.group("list")
+    summary = f"Unreferenced modules ({count})"
+    folded = f"{note}<details><summary>{summary}</summary>{listed}</details>"
+    return body[: match.start()] + folded + body[match.end() :]
+
+
+def _fold_flat_list_under(html: str, slug: str, summary: str) -> str:
+    """Fold a bullet list under a heading. A tree in that heading stays open."""
+    span = _h3_span(html, slug)
+    if span is None:
+        return html
+    start, end = span
+    chunk = html[start:end]
+    ul = chunk.find("<ul>")
+    if ul < 0:
+        return html
+    close = chunk.find("</ul>", ul)
+    if close < 0:
+        return html
+    close += len("</ul>")
+    folded = _details(summary, chunk[ul:close])
+    return html[: start + ul] + folded + html[start + close :]
+
+
 def fold_reference_lists(body: str) -> str:
     for slug in ("callers", "missing-companions"):
         body = _wrap_h3(body, slug, _WHAT_BREAKS_LABELS[slug])
     body = _wrap_tests(body)
     for slug, label in _SCOPE_LABELS.items():
         body = _wrap_h3(body, slug, label)
-    return _wrap_paths(body)
+    body = _fold_flat_list_under(
+        body,
+        "changed-with-callers-no-importing-tests",
+        "Changed with callers, no importing tests",
+    )
+    return _fold_unreferenced(_wrap_paths(body))
 

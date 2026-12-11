@@ -10,7 +10,8 @@ from repolens.report_provenance import (
     _provenance_identity_lines,
     _render_provenance_section,
 )
-from repolens.schema import FindingReport, Issue, QualityScorecard, Severity
+from repolens.report_tree import flat_name_lines, path_tree_block
+from repolens.schema import FindingReport, Issue, Severity
 
 __all__ = [
     "_provenance_identity_lines",
@@ -18,82 +19,11 @@ __all__ = [
 ]
 
 
-def _render_quality_scorecard_section(report: FindingReport) -> list[str]:
-    q: QualityScorecard | None = report.quality
-    if q is None:
-        return []
-    lines: list[str] = [
-        "## Quality scorecard (Fast Brain)",
-        "",
-        "| Signal | Count |",
-        "|--------|------:|",
-        f"| Mega-files | {q.megaFileCount} |",
-        f"| Deep nesting | {q.deepNestingCount} |",
-        f"| Near-clone clusters | {q.nearCloneClusters} |",
-        f"| Near-clone occurrences | {q.nearCloneOccurrences} |",
-        f"| Near-clone findings emitted | {q.nearCloneFindingsEmitted} |",
-        f"| Files scanned | {q.filesScanned} |",
-        "",
-        "| Signal | Principle lens |",
-        "|--------|----------------|",
-        "| Near-clone clusters | DRY |",
-        "| Mega-files | KISS / SRP proxy |",
-        "| Deep nesting | KISS |",
-        "",
-    ]
-    for note in q.notes:
-        lines.append(f"_{note}._")
-        lines.append("")
-    lines.append("_Deterministic DRY/KISS signals — not a SOLID/DRY/KISS certification._")
-    lines.append("")
-    return lines
-
-
-def _render_complexity_section(report: FindingReport) -> list[str]:
-    """Fast Brain cyclomatic + cognitive — Top-10 table (LLM detail is separate)."""
-    block = report.complexity
-    if block is None:
-        return []
-    lines: list[str] = [
-        "## Complexity (Fast Brain)",
-        "",
-        "| Metric | Value |",
-        "|--------|------:|",
-        f"| Functions analysed | {block.functionsAnalysed} |",
-        f"| Issues (above threshold) | {block.issueCount} |",
-        f"| Max cyclomatic | {block.maxCyclomatic} |",
-        f"| Max cognitive | {block.maxCognitive} |",
-        f"| P95 cyclomatic | {block.p95Cyclomatic} |",
-        f"| P95 cognitive | {block.p95Cognitive} |",
-        "",
-    ]
-    if block.hotspots:
-        lines.extend(
-            [
-                "### Top complexity hotspots",
-                "",
-                "| File | Function | Line | Cyclomatic | Cognitive |",
-                "|------|----------|-----:|----------:|----------:|",
-            ]
-        )
-        for h in block.hotspots:
-            file_cell = f"`{h.file}`"
-            if h.importerCount is not None:
-                file_cell = f"{file_cell} (imported by {h.importerCount})"
-            lines.append(
-                f"| {file_cell} | `{h.function}` | {h.line} | {h.cyclomatic} | {h.cognitive} |"
-            )
-        lines.append("")
-    for note in block.notes:
-        lines.append(f"_{note}._")
-        lines.append("")
-    lines.append(
-        "_Deterministic McCabe + cognitive complexity — not a Sonar server "
-        "or architecture certification. LLM refactor detail is capped separately "
-        "(default top 5)._"
-    )
-    lines.append("")
-    return lines
+_UNREFERENCED_FACT = (
+    "No static in-repo import points at these modules "
+    "(tests and entry points excluded). They may be unused code or loaded "
+    "dynamically (such as plugins/packs); this is a fact, not a gate failure."
+)
 
 
 def _changed_without_tests(report: FindingReport) -> int | None:
@@ -203,13 +133,17 @@ def _render_change_set_section(report: FindingReport) -> list[str]:
         "",
     ]
     if block.paths:
-        lines.append("Paths (capped list):")
-        lines.append("")
-        for p in block.paths:
-            lines.append(f"- `{p}`")
-        if block.pathCount > len(block.paths):
-            lines.append(f"- _…and {block.pathCount - len(block.paths)} more_")
-        lines.append("")
+        drawn = path_tree_block(list(block.paths))
+        if drawn:
+            lines.extend(["Paths:", ""])
+            lines.extend(drawn)
+            hidden = block.pathCount - len(block.paths)
+            if hidden > 0:
+                lines.extend([f"- (+{hidden} more)", ""])
+        else:
+            lines.extend(["Paths (capped list):", ""])
+            lines.extend(flat_name_lines(list(block.paths), total=block.pathCount))
+            lines.append("")
     return lines
 
 
@@ -234,6 +168,54 @@ def _import_graph_intro(block: object) -> str:
     )
 
 
+_STILL_SHOWN = 4
+
+
+def _shown_names(names: list[str], limit: int) -> str:
+    ordered = sorted(names)
+    shown = ordered[:limit]
+    extra = len(ordered) - len(shown)
+    body = ", ".join(f"`{name}`" for name in shown)
+    if extra:
+        return f"{body} (+{extra} more)"
+    return f"{body} ({len(ordered)})"
+
+
+def _still_imported_rows(rows: list[object]) -> list[tuple[str, list[str]]]:
+    parsed: list[tuple[str, list[str]]] = []
+    for row in rows:
+        module = str(getattr(row, "module", "") or "")
+        importers = [str(name) for name in (getattr(row, "importers", []) or []) if name]
+        if module and importers:
+            parsed.append((module, importers))
+    parsed.sort(key=lambda item: (len(item[1]), item[0]))
+    return parsed
+
+
+def _still_imported_table(rows: list[object]) -> list[str]:
+    parsed = _still_imported_rows(rows)
+    if not parsed:
+        return []
+    lines = [
+        "| Module (import removed in diff) | Still imported by |",
+        "|---|---|",
+    ]
+    for module, importers in parsed:
+        lines.append(f"| `{module}` | {_shown_names(importers, _STILL_SHOWN)} |")
+    lines.append("")
+    return lines
+
+
+def _unreferenced_lines(names: list[str]) -> list[str]:
+    ordered = [name for name in names if name]
+    if not ordered:
+        return []
+    lines = [f"**Unreferenced modules ({len(ordered)})**", "", _UNREFERENCED_FACT, ""]
+    drawn = path_tree_block(ordered)
+    lines.extend(drawn or [*flat_name_lines(ordered), ""])
+    return lines
+
+
 def _render_import_graph_section(report: FindingReport) -> list[str]:
     """The five-row import census. A cycle cut, when stored, follows the table."""
     block = report.graph
@@ -254,19 +236,8 @@ def _render_import_graph_section(report: FindingReport) -> list[str]:
         f"| Cyclicity | {block.cyclicity} |",
         "",
     ]
-    unreferenced = list(getattr(block, "unreferencedModules", []) or [])
-    if unreferenced:
-        names = ", ".join(f"`{name}`" for name in unreferenced)
-        lines.append(f"Nothing in this tree imports {names}.")
-        lines.append("")
-    for row in getattr(block, "stillImported", []) or []:
-        module = getattr(row, "module", "")
-        importers = list(getattr(row, "importers", []) or [])
-        if not module or not importers:
-            continue
-        who = ", ".join(f"`{name}`" for name in importers)
-        lines.append(f"`{module}` is still imported by {who}.")
-        lines.append("")
+    lines.extend(_unreferenced_lines(list(getattr(block, "unreferencedModules", []) or [])))
+    lines.extend(_still_imported_table(list(getattr(block, "stillImported", []) or [])))
     cut = report.cycleCut
     if isinstance(cut, dict) and cut.get("edges"):
         lines.extend(
@@ -389,6 +360,17 @@ def _call_label(row: object) -> str:
     return label
 
 
+def _meta_line(issue: Issue) -> str:
+    kind = _kind_label(issue)
+    source = f" ({issue.source})" if issue.source else ""
+    parts = [f"`{issue.file}:{issue.line}`", f"{kind}{source}", issue.category]
+    if issue.stableId:
+        parts.append(f"`{issue.stableId}`")
+    if issue.locationVerified is False:
+        parts.append("unverified")
+    return " · ".join(parts)
+
+
 def _render_issue(issue: Issue) -> list[str]:
     from repolens.report_brief import SERIOUSNESS, area_name
 
@@ -396,44 +378,18 @@ def _render_issue(issue: Issue) -> list[str]:
     seriousness = SERIOUSNESS[issue.severity.value]
     block = [
         f"### {band} · {seriousness} · {issue.title}{_diff_suffix(issue)}",
-        f"- **Kind:** {_kind_label(issue)}",
-        f"- **Band:** {band}",
-        f"- **Seriousness:** {seriousness}",
-        f"- **File:** `{issue.file}`",
-        f"- **Line:** {issue.line}",
-        f"- **Category:** {issue.category}",
+        "",
+        _meta_line(issue),
+        "",
+        f"Why: {issue.explanation}",
     ]
-    if issue.stableId:
-        block.append(
-            f"- **Fingerprint:** `{issue.stableId}` "
-            "(prefer for `explain` / ignore)"
-        )
-    if issue.runId:
-        block.append(
-            f"- **Occurrence:** `{issue.runId}` "
-            "(this report only; also works with `explain`)"
-        )
-    if issue.source:
-        block.append(f"- **Source:** {issue.source}")
+    if issue.impact.strip():
+        block.extend(["", f"Impact: {issue.impact}"])
+    block.extend(["", f"Fix: {issue.recommendedFix} ({issue.fixTiming})."])
     if issue.butterfly is not None:
         block.extend(_butterfly_lines(issue))
-    if issue.locationVerified is False:
-        block.append(
-            "- **Location:** unverified — omitted from SARIF "
-            "(provide a resolvable `anchorQuote` or use scanner evidence)"
-        )
-    elif issue.locationVerified is True:
-        block.append("- **Location:** verified (SARIF-eligible)")
-    block.extend(
-        [
-            f"- **Explanation:** {issue.explanation}",
-            *_path_lines(issue),
-            f"- **Impact:** {issue.impact or '_n/a_'}",
-            f"- **Recommended fix:** {issue.recommendedFix}",
-            f"- **Fix timing:** {issue.fixTiming}",
-        ]
-    )
     _append_issue_references(issue, block)
+    block.extend(_path_lines(issue))
     _append_issue_example(issue, block)
     return block
 

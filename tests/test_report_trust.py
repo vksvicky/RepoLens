@@ -147,6 +147,39 @@ def test_overlapping_llm_titles_on_one_line_keep_the_checklist_category() -> Non
     assert kept == [checklist]
 
 
+def test_title_case_duplicates_on_one_line_collapse() -> None:
+    edge = _issue(
+        source="llm",
+        file="src/repolens/heuristics/gitignore_secrets.py",
+        line=1,
+        category="rel.edge_cases",
+        title="Edge cases not handled in _gitignore_covers function",
+    )
+    solid_edge = _issue(
+        source="llm",
+        file="src/repolens/heuristics/gitignore_secrets.py",
+        line=1,
+        category="arch.solid_srp",
+        title="Edge Cases Not Handled in _gitignore_covers",
+    )
+    recovery = _issue(
+        source="llm",
+        file="src/repolens/heuristics/gitignore_secrets.py",
+        line=1,
+        category="rel.error_recovery",
+        title="Error recovery not robust in find_gitignore_secret_gaps function",
+    )
+    solid_recovery = _issue(
+        source="llm",
+        file="src/repolens/heuristics/gitignore_secrets.py",
+        line=1,
+        category="arch.solid_srp",
+        title="Error Recovery Not Robust in find_gitignore_secret_gaps",
+    )
+    kept = drop_overlapping_llm_notes([edge, solid_edge, recovery, solid_recovery])
+    assert kept == [edge, recovery]
+
+
 def test_exact_llm_titles_and_other_lines_stay_for_the_later_rename() -> None:
     same_a = _issue(
         source="llm",

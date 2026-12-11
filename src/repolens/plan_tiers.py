@@ -4,7 +4,22 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from repolens.schema import Issue
+from repolens.schema import Issue, Severity
+
+_BEFORE_LAUNCH = frozenset({"immediately", "before launch"})
+_IF_TIME = frozenset({"after launch", "if time permits"})
+
+
+def _plan_bucket(issue: Issue) -> str:
+    """Same split Plan to fix uses: before launch, or later."""
+    timing = issue.fixTiming
+    if timing in _BEFORE_LAUNCH:
+        return "before"
+    if timing in _IF_TIME:
+        return "later"
+    if issue.severity in {Severity.CRITICAL, Severity.HIGH}:
+        return "before"
+    return "later"
 
 
 def _issue_line(index: int, issue: Issue) -> str:

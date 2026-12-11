@@ -50,18 +50,21 @@ def _cli(report: FindingReport) -> str:
 # --- Right ---------------------------------------------------------------
 
 
-def test_markdown_contains_both_blocks_in_order() -> None:
+def test_markdown_puts_the_ai_line_in_the_verdict() -> None:
     md = _md(_report())
-    assert "Scanner gate: no critical or high" in md
-    assert "AI DEEP AUDIT: 75%" in md
-    assert md.index("Scanner gate:") < md.index("AI DEEP AUDIT")
-    assert md.index("AI DEEP AUDIT") < md.index("## Metrics")
+    assert "## Gate and AI audit" not in md
+    assert "Scanner gate:" not in md
+    sentence = (
+        "AI deep audit: 75% — Security 85% · Reliability 80% · Architecture 75%."
+    )
+    assert sentence in md
+    assert md.index("## Gate verdict") < md.index(sentence) < md.index("## Plan to fix")
 
 
 def test_markdown_gate_fails_on_high_findings() -> None:
     md = _md(_report(summary=Summary(critical=0, high=2)))
-    assert "Scanner gate: 2 critical or high" in md
-    assert "Critical/High 2" in md
+    assert "Gate failed — 2 blockers" in md
+    assert "Scanner gate:" not in md
 
 
 def test_scanner_ratio_counts_only_ran() -> None:
@@ -149,8 +152,9 @@ def test_incomplete_without_gap_detail_flags_missing_bands_unverified() -> None:
 
 def test_markdown_incomplete_flows_through() -> None:
     md = _md(_report(auditIncomplete=True, architectureAuditConfidence=None))
-    assert "AI DEEP AUDIT: INCOMPLETE" in md
+    assert "AI deep audit: incomplete —" in md
     assert "Architecture UNVERIFIED" in md
+    assert "## Gate and AI audit" not in md
 
 
 def test_deterministic_gate_unaffected_by_incomplete_ai() -> None:
@@ -176,12 +180,13 @@ def test_cli_summary_incomplete() -> None:
     assert "AI DEEP AUDIT" not in out
 
 
-def test_cli_verdict_stays_short_when_markdown_keeps_the_blocks() -> None:
+def test_cli_verdict_stays_short_when_markdown_keeps_the_ai_line() -> None:
     report = _report(summary=Summary(high=1))
     md, out = _md(report), _cli(report)
-    for heading in ("Scanner gate: 1 critical or high", "AI DEEP AUDIT: 75%"):
-        assert heading in md
-        assert heading not in out
+    assert "AI deep audit: 75% —" in md
+    assert "Scanner gate:" not in md
+    assert "AI deep audit" not in out
+    assert "Scanner gate" not in out
     assert "Release gate failed." in out
 
 

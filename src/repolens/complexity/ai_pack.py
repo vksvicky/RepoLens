@@ -6,11 +6,18 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
-from repolens.complexity.thresholds import band_for_scores, should_emit_issue
+from repolens.complexity.thresholds import band_for_scores
 from repolens.complexity.types import FunctionComplexity
+from repolens.schema import Severity
 
 _HARD_MAX = 10
 _SLICE_CHAR_CAP = 4000
+
+
+def _high_band(func: FunctionComplexity) -> bool:
+    """True when cyclomatic is above 20 or cognitive is above 25."""
+    severity = band_for_scores(cyclomatic=func.cyclomatic, cognitive=func.cognitive).severity
+    return severity in {Severity.HIGH, Severity.CRITICAL}
 
 
 def select_complexity_ai_targets(
@@ -18,17 +25,11 @@ def select_complexity_ai_targets(
     *,
     top_n: int = 5,
 ) -> list[FunctionComplexity]:
-    """Issue-eligible functions only, worst first, capped at min(top_n, 10)."""
+    """High-band functions only, worst first, capped at min(top_n, 10)."""
     limit = max(0, min(int(top_n), _HARD_MAX))
     if limit == 0:
         return []
-    eligible = [
-        f
-        for f in functions
-        if should_emit_issue(
-            band_for_scores(cyclomatic=f.cyclomatic, cognitive=f.cognitive)
-        )
-    ]
+    eligible = [func for func in functions if _high_band(func)]
     ranked = sorted(
         eligible,
         key=lambda f: (f.cognitive, f.cyclomatic, f.span_lines),

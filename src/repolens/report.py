@@ -14,18 +14,18 @@ from repolens.report_checklist import (
     _render_durability_gaps_section,
     plan_to_fix_lines,
 )
+from repolens.report_complexity import _render_complexity_section
 from repolens.report_metrics import (
     _render_audit_ledger,
     _render_metrics_section,
     format_collapsed_duplicates,
 )
 from repolens.report_provenance import _render_provenance_section
+from repolens.report_scorecard import _render_quality_scorecard_section
 from repolens.report_sections import (
     _render_change_set_section,
-    _render_complexity_section,
     _render_import_graph_section,
     _render_issue,
-    _render_quality_scorecard_section,
     _render_supply_chain_section,
     _render_suppressed_section,
     _render_testing_inventory_section,

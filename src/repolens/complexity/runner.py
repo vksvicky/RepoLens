@@ -103,6 +103,11 @@ def _issue_for(func: FunctionComplexity) -> Issue | None:
 _P95 = 95
 
 
+def _band_counts(issues: list[Issue]) -> tuple[int, int]:
+    medium = sum(issue.severity == Severity.MEDIUM for issue in issues)
+    return medium, len(issues) - medium
+
+
 def run_complexity(
     root: Path,
     entries: Sequence[FileEntry],
@@ -167,9 +172,12 @@ def _analyse_complexity(
     cyclo_vals = sorted(f.cyclomatic for f in functions)
     cog_vals = sorted(f.cognitive for f in functions)
 
+    medium_count, high_count = _band_counts(issues)
     block = ComplexityBlock(
         functionsAnalysed=len(functions),
         issueCount=len(issues),
+        mediumCount=medium_count,
+        highCount=high_count,
         maxCyclomatic=max(cyclo_vals) if cyclo_vals else 0,
         maxCognitive=max(cog_vals) if cog_vals else 0,
         p95Cyclomatic=_percentile_nearest(cyclo_vals, _P95),

@@ -45,11 +45,123 @@ def test_render_markdown_includes_top10_complexity_table() -> None:
     )
     md = render_markdown(report, mode="full", commit_go="go", push_go="go")
     assert "## Complexity (Fast Brain)" in md
-    assert "| File | Function | Line | Cyclomatic | Cognitive |" in md
-    assert "| `a.py` | `big` | 10 | 40 | 30 |" in md
+    assert "| File | Function | Line | Cyclomatic | Cognitive | Band |" in md
+    assert "| `a.py` | `big` | 10 | 40 | 30 | High |" in md
+    assert "| `b.py` | `mid` | 3 | 12 | 16 | Medium |" in md
     assert "imported by" not in md
-    assert "p95 cyclomatic" in md.lower() or "| P95 cyclomatic |" in md
+    assert "| P95 cyclomatic / cognitive | 18 / 20 | Informational |" in md
+    assert "| P95 cyclomatic |" not in md
     assert "not a sonar server" in md.lower()
+
+
+def test_complexity_table_states_the_rule_beside_each_number() -> None:
+    report = FindingReport(
+        confidence=80,
+        summary=Summary(),
+        complexity=ComplexityBlock(
+            functionsAnalysed=3867,
+            issueCount=230,
+            mediumCount=230,
+            highCount=0,
+            maxCyclomatic=20,
+            maxCognitive=24,
+            p95Cyclomatic=11,
+            p95Cognitive=10,
+            hotspots=[
+                ComplexityHotspot(
+                    file="src/repolens/report_sections.py",
+                    function="_append_source_files",
+                    line=12,
+                    cyclomatic=14,
+                    cognitive=24,
+                ),
+                ComplexityHotspot(
+                    file="src/edge.py",
+                    function="on_medium_line",
+                    line=2,
+                    cyclomatic=20,
+                    cognitive=15,
+                ),
+                ComplexityHotspot(
+                    file="src/edge.py",
+                    function="just_over",
+                    line=3,
+                    cyclomatic=21,
+                    cognitive=10,
+                ),
+                ComplexityHotspot(
+                    file="src/edge.py",
+                    function="plain",
+                    line=4,
+                    cyclomatic=1,
+                    cognitive=1,
+                ),
+            ],
+        ),
+    )
+    md = render_markdown(report, mode="full", commit_go="go", push_go="go")
+    assert report.schemaVersion == "1.0"
+    assert "| Metric | Value | Rule / Status |" in md
+    assert "| Functions analysed | 3867 | complexity.enabled = true |" in md
+    assert (
+        "| Medium (cyclo 11–20 or cog 16–25) | 230 | "
+        "Informational — does not enter Plan to fix or fail gate |"
+    ) in md
+    assert (
+        "| Above High (cyclo > 20 or cog > 25) | 0 | "
+        "Pass — rows above this enter Plan to fix |"
+    ) in md
+    assert "| Max cyclomatic | 20 | High cutoff > 20 (Pass) |" in md
+    assert "| Max cognitive | 24 | High cutoff > 25 (Pass) |" in md
+    assert "| P95 cyclomatic / cognitive | 11 / 10 | Informational |" in md
+    assert "Issues (above threshold)" not in md
+    assert (
+        "| `src/repolens/report_sections.py` | `_append_source_files` | 12 | 14 | 24 | Medium |"
+    ) in md
+    assert "| `src/edge.py` | `on_medium_line` | 2 | 20 | 15 | Medium |" in md
+    assert "| `src/edge.py` | `just_over` | 3 | 21 | 10 | High |" in md
+    assert "| `src/edge.py` | `plain` | 4 | 1 | 1 | Clean |" in md
+
+
+def test_high_count_and_a_max_past_the_cutoff_are_not_a_pass() -> None:
+    report = FindingReport(
+        confidence=80,
+        summary=Summary(),
+        complexity=ComplexityBlock(
+            functionsAnalysed=10,
+            issueCount=2,
+            mediumCount=1,
+            highCount=1,
+            maxCyclomatic=40,
+            maxCognitive=30,
+            p95Cyclomatic=18,
+            p95Cognitive=20,
+        ),
+    )
+    md = render_markdown(report, mode="full", commit_go="go", push_go="go")
+    assert (
+        "| Above High (cyclo > 20 or cog > 25) | 1 | "
+        "Above — rows above this enter Plan to fix |"
+    ) in md
+    assert "| Max cyclomatic | 40 | High cutoff > 20 (Above) |" in md
+    assert "| Max cognitive | 30 | High cutoff > 25 (Above) |" in md
+    assert "| Medium (cyclo 11–20 or cog 16–25) | 1 |" in md
+
+
+def test_older_block_without_a_split_uses_the_max() -> None:
+    report = FindingReport(
+        confidence=80,
+        summary=Summary(),
+        complexity=ComplexityBlock(
+            functionsAnalysed=412,
+            issueCount=9,
+            maxCyclomatic=18,
+            maxCognitive=24,
+        ),
+    )
+    md = render_markdown(report, mode="full", commit_go="go", push_go="go")
+    assert "| Medium (cyclo 11–20 or cog 16–25) | 9 |" in md
+    assert "| Above High (cyclo > 20 or cog > 25) | 0 |" in md
 
 
 def test_hotspot_row_names_how_many_modules_import_the_file() -> None:
@@ -71,7 +183,7 @@ def test_hotspot_row_names_how_many_modules_import_the_file() -> None:
     )
     md = render_markdown(report, mode="full", commit_go="go", push_go="go")
     assert "### Top complexity hotspots" in md
-    assert "| `src/a.py` (imported by 4) | `big` | 10 | 12 | 16 |" in md
+    assert "| `src/a.py` (imported by 4) | `big` | 10 | 12 | 16 | Medium |" in md
 
 
 def test_stamp_counts_other_modules_that_import_the_file(tmp_path: Path) -> None:

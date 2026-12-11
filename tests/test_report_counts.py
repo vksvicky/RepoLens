@@ -3,7 +3,18 @@
 from __future__ import annotations
 
 from repolens.report import format_collapsed_duplicates, render_markdown
-from repolens.schema import FindingReport, Issue, Severity, Summary
+from repolens.report_brief import brief_payload
+from repolens.report_html import render_full_report_html
+from repolens.schema import (
+    ComplexityBlock,
+    ComplexityHotspot,
+    CoverageBlock,
+    FindingReport,
+    GraphBlock,
+    Issue,
+    Severity,
+    Summary,
+)
 
 
 def test_collapsed_duplicates_note_only_when_tools_overlap() -> None:
@@ -130,16 +141,19 @@ def _assert_note_counts(report, md: str) -> None:
     assert "def smaller():" in p2
     assert "_No findings in this band._" not in p2
     assert "## Review notes" not in md
-    assert "**Kind:** Review note" in md
-    assert "**Kind:** Confirmed" in md
-    assert "**Impact:** harder to change" in md
+    assert "· Review note (llm) ·" in p2
+    assert "· Confirmed (heuristic) ·" in p2
+    assert "Impact: harder to change" in md
     assert "def smaller():" in md
 
 
 def _assert_note_sections(md: str) -> None:
     assert "| Model notes |" not in md
     assert "| Gate medium |" not in md
-    assert "| Reliability | 1 | 1 | Fix the confirmed items and read the notes |" in md
+    assert (
+        "| [Reliability](#p2-bugs-reliability-performance) | 1 | 1 | "
+        "Fix the confirmed items and read the notes |"
+    ) in md
     assert "confirmed item ·" not in md
     assert "### Issues identified" not in md
     assert "### For leadership" in md
@@ -195,7 +209,7 @@ def test_fewer_than_ten_issues_are_named_and_ten_are_counted() -> None:
     )
     named_opening = named.split("## Reliability", 1)[0]
     assert "Gate passed — 0 blockers (0 confirmed items, 9 AI review notes)." in named_opening
-    assert "| Reliability | 0 | 9 |" in named_opening
+    assert "| [Reliability](#p2-bugs-reliability-performance) | 0 | 9 |" in named_opening
     assert "Review notes, ranked by the model: 9 Low." in named_opening
     assert "Listed note 0" not in named_opening
     assert "Listed note 0" in named.split("## Reliability", 1)[1]
@@ -206,7 +220,7 @@ def test_fewer_than_ten_issues_are_named_and_ten_are_counted() -> None:
     band = counted.split("## Reliability", 1)[1]
     counted_verdict = "Gate passed — 0 blockers (0 confirmed items, 10 AI review notes)."
     assert counted_verdict in opening
-    assert "| Reliability | 0 | 10 |" in opening
+    assert "| [Reliability](#p2-bugs-reliability-performance) | 0 | 10 |" in opening
     assert "Review notes, ranked by the model: 10 Low." in opening
     assert opening.count("Review notes, ranked by the model: 10 Low.") == 1
     assert opening.count(counted_verdict) == 1
@@ -252,15 +266,22 @@ def test_opening_states_the_clear_gate_once() -> None:
     markdown = render_markdown(report, mode="review", commit_go="n/a", push_go="n/a")
 
     clear = "Scanners and Fast Brain confirmed no critical or high item."
-    assert markdown.count(clear) == 1
-    assert clear in _between(markdown, "### For leadership", "### For product")
-    assert "- **Release gate:**" not in markdown
+    assert clear not in markdown
+    leadership = _between(markdown, "### For leadership", "### For product")
+    assert leadership == (
+        "Release gate passed (0 blockers). "
+        "1 confirmed Medium item in Reliability and "
+        "1 non-blocking AI review note in Architecture."
+    )
     architects = _paragraph(markdown, "### For architects")
     developers = _paragraph(markdown, "### For developers")
-    assert architects.count(".") == 1
-    assert "P1, P2, and P3" in architects
-    assert developers.count(".") == 1
-    assert "file" in developers and "review note" in developers
+    assert architects == (
+        "No import graph and no complexity hotspots were measured on this run."
+    )
+    assert developers == (
+        "1 confirmed fix before launch (app.py:4) and 1 AI review note to skim. "
+        "Start with [Plan to fix](#plan-to-fix)."
+    )
 
 
 def test_leadership_names_each_area_once() -> None:
@@ -297,9 +318,111 @@ def test_leadership_names_each_area_once() -> None:
     report.summary = report.recount_summary()
     markdown = render_markdown(report, mode="review", commit_go="n/a", push_go="n/a")
     leadership = _between(markdown, "### For leadership", "### For product")
-    assert (
-        "Scanners and Fast Brain confirmed 5 items in Reliability "
-        "and 4 in Architecture."
-    ) in leadership
-    assert "confirmed items" not in leadership
+    assert leadership == (
+        "Release gate passed (0 blockers). "
+        "5 confirmed Medium items in Reliability and "
+        "4 confirmed Low items in Architecture, and no AI review notes."
+    )
     assert "p2 reliability" not in leadership
+
+
+def test_role_lines_name_this_run_and_match_json() -> None:
+    confirmed = [
+        Issue(
+            severity=Severity.MEDIUM,
+            priority="P2",
+            category="heuristic.mega_file",
+            file="src/repolens/report_html.py",
+            line=1,
+            title="Mega html",
+            explanation="Long.",
+            recommendedFix="Split it.",
+            source="heuristic",
+            fixTiming="before launch",
+        ),
+        Issue(
+            severity=Severity.MEDIUM,
+            priority="P2",
+            category="heuristic.mega_file",
+            file="tests/test_report_trust.py",
+            line=1,
+            title="Mega test",
+            explanation="Long.",
+            recommendedFix="Split it.",
+            source="heuristic",
+            fixTiming="before launch",
+        ),
+    ]
+    notes = [
+        Issue(
+            severity=Severity.LOW,
+            priority="P3",
+            category="arch.kiss",
+            file=f"src/note_{index}.py",
+            line=1,
+            title=f"Note {index}",
+            explanation="A note.",
+            recommendedFix="Read it.",
+            source="llm",
+        )
+        for index in range(9)
+    ]
+    report = FindingReport(
+        confidence=77,
+        summary=Summary(),
+        issues=confirmed + notes,
+        graph=GraphBlock(
+            status="ok",
+            cycleCount=0,
+            moduleCount=267,
+            unreferencedModules=[f"repolens.mod{index}" for index in range(10)],
+        ),
+        complexity=ComplexityBlock(
+            hotspots=[
+                ComplexityHotspot(
+                    file="src/repolens/report.py",
+                    function="_append_source_files",
+                    line=12,
+                    cyclomatic=14,
+                    cognitive=24,
+                )
+            ]
+        ),
+        whatBreaks={"callersWithoutTests": [f"src/changed_{index}.py" for index in range(9)]},
+        coverage=CoverageBlock(
+            covered=[f"sec.item{index}" for index in range(40)],
+            missed=[f"rel.item{index}" for index in range(12)],
+        ),
+    )
+    report.summary = report.recount_summary()
+    markdown = render_markdown(report, mode="review", commit_go="n/a", push_go="n/a")
+    architects = (
+        "0 import cycles across 267 modules, 10 unreferenced modules, and "
+        "highest complexity hotspot `_append_source_files` (14/24). "
+        "Start with [Module dependencies](#module-dependencies) and "
+        "[Complexity](#complexity-fast-brain)."
+    )
+    developers = (
+        "2 confirmed fixes before launch (report_html.py:1, test_report_trust.py:1), "
+        "9 changed files with callers and no importing tests, and "
+        "9 AI review notes to skim. "
+        "Start with [Plan to fix](#plan-to-fix) and [What breaks](#what-breaks)."
+    )
+    leadership = (
+        "Release gate passed (0 blockers). "
+        "2 confirmed Medium items in Reliability, "
+        "9 non-blocking AI review notes in Architecture, and "
+        "77% review completeness (40/52)."
+    )
+    assert _paragraph(markdown, "### For architects") == architects
+    assert _paragraph(markdown, "### For developers") == developers
+    assert _between(markdown, "### For leadership", "### For product") == leadership
+    payload = brief_payload(report)
+    assert payload["forArchitects"] == architects
+    assert payload["forDevelopers"] == developers
+    assert payload["forLeadership"] == leadership
+    html = render_full_report_html(report)
+    assert 'href="#module-dependencies"' in html
+    assert 'href="#plan-to-fix"' in html
+    assert 'id="gate-and-ai-audit"' not in html
+    assert "## Gate and AI audit" not in markdown

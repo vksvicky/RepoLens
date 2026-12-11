@@ -46,9 +46,24 @@ def test_issue_heading_names_the_band_and_the_seriousness() -> None:
     assert "### Security · Medium · Hardcoded API key" in text
     assert "## Security" in text
     assert "## P1" not in text
-    assert "- **Band:** Security" in text
-    assert "- **Seriousness:** Medium" in text
     assert "**Priority:**" not in text
+    issue_md = text.split("### Security · Medium · Hardcoded API key", 1)[1].split("\n## ", 1)[0]
+    assert "`ci.yml:4` · Confirmed (heuristic) · heuristic.gitignore_secrets" in issue_md
+    assert "Why: A key is written in the workflow." in issue_md
+    assert "Fix: Read the key from the CI secret store. (before launch)." in issue_md
+    assert "- **Band:**" not in issue_md
+    assert "- **Seriousness:**" not in issue_md
+    assert "- **Kind:**" not in issue_md
+    assert "prefer for `explain`" not in issue_md
+    assert "omitted from SARIF" not in issue_md
+
+
+def test_product_table_links_each_area_to_its_section() -> None:
+    report = FindingReport(confidence=40, summary=Summary())
+    text = render_markdown(report, mode="review", commit_go="n/a", push_go="n/a")
+    assert "[Security](#p1-security)" in text
+    assert "[Reliability](#p2-bugs-reliability-performance)" in text
+    assert "[Architecture](#p3-architecture-quality)" in text
 
 
 def test_report_stamp_includes_date_and_time() -> None:
@@ -384,6 +399,8 @@ def test_markdown_durability_section_checkboxes_only_real_gaps(tmp_path: Path) -
         encoding="utf-8"
     )
     assert "## Durability gaps" in text
+    assert "A durability gap is a hole in the next review" in text
+    assert "A line that starts with `coverage:`" not in text
     assert "- [ ] Add Dependabot / SCA to CI" in text
     assert "- [ ] llm.schema_invalid:p2" in text
     # Coverage transport stays out of the checkbox list

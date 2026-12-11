@@ -165,7 +165,40 @@ def test_full_uses_the_whole_pack_when_nothing_changed(tmp_path: Path) -> None:
     assert "--git-diff" not in full
 
 
-def test_selfdog_unknown_choice_exits_2() -> None:
+def test_another_tree_writes_its_report_in_that_tree(tmp_path: Path) -> None:
+    repo = tmp_path / "app"
+    repo.mkdir()
+    env = os.environ.copy()
+    env["SELFDOG_PLAN"] = "1"
+    env["TARGET"] = str(repo)
+    result = subprocess.run(
+        [str(SCRIPT), "fast"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr + result.stdout
+    lines = result.stdout.splitlines()
+    assert lines[lines.index("--out") + 1] == str(repo.resolve() / "reports")
+
+
+def test_this_checkout_keeps_its_report_in_selfdog_deep() -> None:
+    env = os.environ.copy()
+    env["SELFDOG_PLAN"] = "1"
+    env.pop("TARGET", None)
+    result = subprocess.run(
+        [str(SCRIPT), "fast"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr + result.stdout
+    lines = result.stdout.splitlines()
+    assert lines[lines.index("--out") + 1] == "reports/selfdog-deep"
     result = subprocess.run(
         [str(SCRIPT), "nope"],
         cwd=ROOT,

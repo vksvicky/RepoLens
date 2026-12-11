@@ -26,15 +26,7 @@
 - **Gate confidence:** 78% (review-package adequacy — not “% secure”)
 - **Counts:** Critical 0 · High 1 · Medium 0 · Low 1
 
-## Gate and AI audit
-
-**DETERMINISTIC GATE: FAIL**
-
-- Scanners: 5/5 · Fast Brain Critical/High 1
-
-**AI DEEP AUDIT: 82%**
-
-- Security 78% · Reliability 95% · Architecture 88%
+AI deep audit: 82% — Security 78% · Reliability 95% · Architecture 88%.
 
 _The gate uses scanners and Fast Brain only. The AI audit is scored separately and never
 changes the gate verdict._
@@ -59,25 +51,11 @@ Work to do next. Fix before launch is the confirmed work for this release. If ti
 
 ### Security · High · Webhook HMAC comparison uses `==` (timing-leak risk)
 
-| Field | Value |
-|-------|-------|
-| **Band** | Security |
-| **Seriousness** | High |
-| **Fingerprint** | `a1b2c3d4e5f67890` |
-| **Occurrence** | `occ-sample-001` |
-| **Source** | `llm` (verified location) |
-| **Location** | `src/acmeledger/webhooks/stripe_receiver.py:88` (verified → SARIF-eligible) |
+`src/acmeledger/webhooks/stripe_receiver.py:88` · Review note (llm) · sec.webhook · `a1b2c3d4e5f67890`
 
-**Explanation.** The Stripe webhook handler compares the computed HMAC digest to the
-`Stripe-Signature` header with Python’s `==`. That comparison is not constant-time, so
-an attacker who can measure response latency may recover the signing secret byte by byte
-on a noisy-but-reachable edge.
-
-**Impact.** Forged webhook events can mark invoices paid, create phantom refunds, or
-trigger fulfilment without a real charge — direct financial loss and audit-trail gaps.
-
-**Recommended fix.** Use `hmac.compare_digest` (or Stripe’s official SDK verifier) and
-reject on mismatch before parsing the body.
+Why: The Stripe webhook handler compares the computed HMAC digest to the `Stripe-Signature` header with Python’s `==`. That comparison is not constant-time, so an attacker who can measure response latency may recover the signing secret byte by byte.
+Impact: Forged webhook events can mark invoices paid, create phantom refunds, or trigger fulfilment without a real charge.
+Fix: Use `hmac.compare_digest` (or Stripe’s official SDK verifier) and reject on mismatch before parsing the body (before launch).
 
 **Code example**
 
@@ -106,24 +84,11 @@ _No findings in this band._
 
 ### Architecture · Low · Import cycle between billing and notifications
 
-| Field | Value |
-|-------|-------|
-| **Band** | Architecture |
-| **Seriousness** | Low |
-| **Fingerprint** | `f0e1d2c3b4a59687` |
-| **Occurrence** | `occ-sample-002` |
-| **Source** | `graph` |
-| **Location** | cycle group: `acmeledger.billing` ↔ `acmeledger.notifications` |
+`acmeledger/billing/ledger.py:1` · Confirmed (graph) · arch.import_cycles · `f0e1d2c3b4a59687`
 
-**Explanation.** Runtime import graph reports one strongly connected component of size 2.
-`billing.ledger` imports `notifications.emailer` for receipt sends; `notifications.emailer`
-imports `billing.ledger` for amount formatting. Cyclicity score contribution: \(2^2 = 4\).
-
-**Impact.** Hot-reload, testing, and layering suffer; Rule 1 ratchet will fail CI if this
-score rises above baseline.
-
-**Recommended fix.** Extract shared money formatting to `acmeledger.money` (or pass plain
-values into the notifier) so the dependency is one-way: billing → notifications.
+Why: Runtime import graph reports one strongly connected component of size 2. `billing.ledger` imports `notifications.emailer` for receipt sends; `notifications.emailer` imports `billing.ledger` for amount formatting.
+Impact: Hot-reload, testing, and layering suffer if this score rises above baseline.
+Fix: Extract shared money formatting to `acmeledger.money` so the dependency is one-way (if time permits).
 
 ---
 
@@ -144,28 +109,29 @@ The model wrote these. They do not change Critical, High, Medium, or Low.
 
 ## Quality scorecard (Fast Brain)
 
-| Signal | Count |
-|--------|------:|
-| Mega-files | 0 |
-| Deep nesting | 1 |
-| Near-clone clusters | 0 |
-| Files scanned | 186 |
+| Signal | Count | Files |
+|--------|------:|-------|
+| [Mega-files (>500 lines, KISS / SRP)](#p2-bugs-reliability-performance) | 0 | — |
+| [Deep nesting (KISS)](#p2-bugs-reliability-performance) | 1 | `reconcile.py` |
+| [Near-clone clusters (DRY)](#p3-architecture-quality) | 0 | — |
+| Files scanned | 186 | — |
 
 ## Complexity (Fast Brain)
 
-| Metric | Value |
-|--------|------:|
-| Functions analysed | 412 |
-| Issues (above threshold) | 9 |
-| Max cyclomatic | 18 |
-| Max cognitive | 24 |
+| Metric | Value | Rule / Status |
+|--------|------:|---------------|
+| Functions analysed | 412 | complexity.enabled = true |
+| Medium (cyclo 11–20 or cog 16–25) | 9 | Informational — does not enter Plan to fix or fail gate |
+| Above High (cyclo > 20 or cog > 25) | 0 | Pass — rows above this enter Plan to fix |
+| Max cyclomatic | 18 | High cutoff > 20 (Pass) |
+| Max cognitive | 24 | High cutoff > 25 (Pass) |
 
 ### Top complexity hotspots
 
-| File | Function | Line | Cyclomatic | Cognitive |
-|------|----------|-----:|----------:|----------:|
-| `src/acmeledger/billing/reconcile.py` (imported by 3) | `reconcile_day` | 40 | 18 | 24 |
-| `src/acmeledger/webhooks/stripe_receiver.py` | `dispatch` | 120 | 14 | 19 |
+| File | Function | Line | Cyclomatic | Cognitive | Band |
+|------|----------|-----:|----------:|----------:|------|
+| `src/acmeledger/billing/reconcile.py` (imported by 3) | `reconcile_day` | 40 | 18 | 24 | Medium |
+| `src/acmeledger/webhooks/stripe_receiver.py` | `dispatch` | 120 | 14 | 19 | Medium |
 
 ## Import graph
 

@@ -191,6 +191,9 @@ class ComplexityBlock(BaseModel):
 
     functionsAnalysed: int = Field(ge=0, default=0)
     issueCount: int = Field(ge=0, default=0)
+    # Split of issueCount. Older reports omit these; a render then infers from the max.
+    mediumCount: int = Field(ge=0, default=0)
+    highCount: int = Field(ge=0, default=0)
     maxCyclomatic: int = Field(ge=0, default=0)
     maxCognitive: int = Field(ge=0, default=0)
     p95Cyclomatic: int = Field(ge=0, default=0)

@@ -35,12 +35,33 @@ def test_select_ai_targets_caps_at_top_n_even_with_many_eligible() -> None:
     funcs = [
         _fn(f"f{i}", cyclo=20 + i, cog=20 + i) for i in range(200)
     ]
-    # All have cyclo>=20 → MEDIUM+ eligible (11+)
+    # cyclo 20 is Medium and is left out. The worst five are High.
     selected = select_complexity_ai_targets(funcs, top_n=5)
     assert len(selected) == 5
     # Worst first
     assert selected[0].name == "f199"
     assert selected[4].name == "f195"
+
+
+def test_select_ai_targets_skips_medium_when_nothing_is_high() -> None:
+    funcs = [
+        _fn("_append_source_files", cyclo=14, cog=24),
+        _fn("_render_solutions_section", cyclo=16, cog=22),
+        _fn("drop_overlapping_llm_notes", cyclo=12, cog=18),
+        _fn("analyze_bedrock", cyclo=11, cog=16),
+        _fn("_postprocess_scanner_issues", cyclo=20, cog=25),
+    ]
+    assert select_complexity_ai_targets(funcs, top_n=5) == []
+
+
+def test_select_ai_targets_keeps_only_the_high_band() -> None:
+    funcs = [
+        _fn("medium", cyclo=14, cog=24),
+        _fn("high_cyclo", cyclo=21, cog=10),
+        _fn("high_cog", cyclo=4, cog=26),
+    ]
+    selected = select_complexity_ai_targets(funcs, top_n=5)
+    assert [fn.name for fn in selected] == ["high_cog", "high_cyclo"]
 
 
 def test_select_ai_targets_ignores_clean_functions() -> None:

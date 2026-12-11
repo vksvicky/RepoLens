@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from repolens.plan_tiers import _plan_bucket
 from repolens.schema import FindingReport
 
 _SEVERITY_ORDER = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
@@ -145,28 +146,16 @@ def _join_and(phrases: list[str]) -> str:
     return ", ".join(phrases[:-1]) + ", and " + phrases[-1]
 
 
-def _where(rows: tuple[AreaRow, ...], field: str) -> str:
-    counted: list[tuple[int, str]] = []
-    for row in rows:
-        count = row.notes if field == "notes" else row.confirmed
-        if count:
-            counted.append((count, row.area))
-    if not counted:
+def _completeness_phrase(report: FindingReport) -> str:
+    from repolens.report import checklist_completeness
+
+    completeness = checklist_completeness(report)
+    coverage = report.coverage
+    if completeness is None or coverage is None:
         return ""
-    if field == "notes":
-        phrases = [
-            f"{_count_phrase(count, 'review note', 'review notes')} on {area}"
-            for count, area in counted
-        ]
-        return _join_and(phrases)
-    phrases = []
-    for index, (count, area) in enumerate(counted):
-        if index == 0:
-            noun = "item" if count == 1 else "items"
-            phrases.append(f"{count} {noun} in {area}")
-        else:
-            phrases.append(f"{count} in {area}")
-    return _join_and(phrases)
+    done = len(coverage.covered) + len(coverage.na)
+    total = done + len(coverage.missed)
+    return f"{completeness}% review completeness ({done}/{total})"
 
 
 def _for_leadership(
@@ -174,52 +163,147 @@ def _for_leadership(
     rows: tuple[AreaRow, ...],
     gate_detail: str,
 ) -> str:
-    confirmed = _where(rows, "confirmed")
-    notes = _where(rows, "notes")
+    del rows, gate_detail
+    blockers = report.summary.critical + report.summary.high
+    if blockers:
+        gate = f"Release gate failed ({_count_phrase(blockers, 'blocker', 'blockers')})."
+    else:
+        gate = "Release gate passed (0 blockers)."
     if not report.issues and not _confirmed_unlisted(report):
-        recorded = "Scanners, Fast Brain, and the model recorded nothing."
-    elif not report.issues:
-        recorded = (
-            "This report records confirmed items and does not list them by area: "
+        return f"{gate} Nothing was recorded on this run."
+    if not report.issues:
+        return (
+            f"{gate} Confirmed items are counted and not listed by area: "
             f"{_confirmed_unlisted(report)}."
         )
+    parts = [_confirmed_phrase(report), _notes_phrase(report)]
+    completeness = _completeness_phrase(report)
+    if completeness:
+        parts.append(completeness)
+    if len(parts) == 2 and " and " in parts[0]:
+        body = f"{parts[0]}, and {parts[1]}"
     else:
-        bits: list[str] = []
-        if confirmed:
-            bits.append(f"Scanners and Fast Brain confirmed {confirmed}.")
-        else:
-            bits.append("Scanners and Fast Brain confirmed nothing.")
-        if notes:
-            bits.append(f"The model wrote {notes} for a person to read.")
-        else:
-            bits.append("The model wrote nothing.")
-        recorded = " ".join(bits)
-    from repolens.report import checklist_completeness
+        body = _join_and(parts)
+    return f"{gate} {body}."
 
-    completeness = checklist_completeness(report)
-    percent = report.confidence if completeness is None else completeness
-    return (
-        f"{recorded} {gate_detail} Review completeness is {percent}%. "
-        "That number is the share of checklist items answered or out of scope."
-    )
+
+def _band_issues(report: FindingReport, band: str) -> list:
+    return [issue for issue in report.issues if issue.priority == band]
+
+
+def _confirmed_phrase(report: FindingReport) -> str:
+    groups: list[str] = []
+    for band, name, _label in _AREAS:
+        issues = [issue for issue in _band_issues(report, band) if issue.source != "llm"]
+        if not issues:
+            continue
+        parts: list[str] = []
+        for sev in _SEVERITY_ORDER:
+            count = sum(issue.severity.value == sev for issue in issues)
+            if not count:
+                continue
+            label = SERIOUSNESS[sev]
+            noun = f"confirmed {label} item"
+            parts.append(_count_phrase(count, noun, f"{noun}s"))
+        groups.append(f"{_join_and(parts)} in {name}")
+    if not groups:
+        return "No confirmed items"
+    return _join_and(groups)
+
+
+def _notes_phrase(report: FindingReport) -> str:
+    counted = [
+        (len([issue for issue in _band_issues(report, band) if issue.source == "llm"]), name)
+        for band, name, _label in _AREAS
+    ]
+    counted = [(count, name) for count, name in counted if count]
+    if not counted:
+        return "no AI review notes"
+    phrases: list[str] = []
+    for index, (count, name) in enumerate(counted):
+        if index == 0:
+            phrases.append(
+                _count_phrase(
+                    count,
+                    "non-blocking AI review note",
+                    "non-blocking AI review notes",
+                )
+                + f" in {name}"
+            )
+        else:
+            phrases.append(f"{count} in {name}")
+    return _join_and(phrases)
+
+
+def _link_sentence(labels: list[tuple[str, str]]) -> str:
+    if not labels:
+        return ""
+    linked = [f"[{label}](#{slug})" for label, slug in labels]
+    return f" Start with {_join_and(linked)}."
 
 
 def _for_architects(report: FindingReport) -> str:
-    if not report.issues:
-        return (
-            "Security, Reliability, and Architecture are the P1, P2, and P3 sections, "
-            "and this report lists no items in them."
+    facts: list[str] = []
+    links: list[tuple[str, str]] = []
+    graph = report.graph
+    if graph is not None:
+        facts.append(
+            f"{_count_phrase(graph.cycleCount, 'import cycle', 'import cycles')} "
+            f"across {_count_phrase(graph.moduleCount, 'module', 'modules')}"
         )
-    return "Security, Reliability, and Architecture below are the P1, P2, and P3 sections."
+        orphans = len(graph.unreferencedModules or [])
+        facts.append(_count_phrase(orphans, "unreferenced module", "unreferenced modules"))
+        links.append(("Module dependencies", "module-dependencies"))
+    block = report.complexity
+    if block is not None and block.hotspots:
+        hot = block.hotspots[0]
+        facts.append(
+            f"highest complexity hotspot `{hot.function}` ({hot.cyclomatic}/{hot.cognitive})"
+        )
+        links.append(("Complexity", "complexity-fast-brain"))
+    if not facts:
+        return "No import graph and no complexity hotspots were measured on this run."
+    sentence = _join_and(facts)
+    sentence = sentence[0].upper() + sentence[1:]
+    return f"{sentence}.{_link_sentence(links)}"
+
+
+def _place(issue: object) -> str:
+    file = str(getattr(issue, "file", "")).replace("\\", "/")
+    name = file.rsplit("/", 1)[-1] or file
+    return f"{name}:{getattr(issue, 'line', 1)}"
 
 
 def _for_developers(report: FindingReport) -> str:
-    if not report.issues:
-        return "There are no items to open in this report."
-    return (
-        "Each item below names the file, the line, how serious it is, whether it is "
-        "confirmed or a review note, and the recommended change."
-    )
+    before = [
+        issue
+        for issue in report.issues
+        if issue.source != "llm" and _plan_bucket(issue) == "before"
+    ]
+    shown = [_place(issue) for issue in before[:3]]
+    extra = len(before) - len(shown)
+    where = ""
+    if shown:
+        listed = ", ".join(shown)
+        if extra:
+            listed += f" (+{extra} more)"
+        where = f" ({listed})"
+    bits = [
+        f"{_count_phrase(len(before), 'confirmed fix', 'confirmed fixes')} before launch{where}"
+    ]
+    block = report.whatBreaks if isinstance(report.whatBreaks, dict) and report.whatBreaks else None
+    if block is not None:
+        gap = len(block.get("callersWithoutTests") or [])
+        bits.append(
+            f"{_count_phrase(gap, 'changed file', 'changed files')} "
+            "with callers and no importing tests"
+        )
+    notes = sum(1 for issue in report.issues if issue.source == "llm")
+    bits.append(f"{_count_phrase(notes, 'AI review note', 'AI review notes')} to skim")
+    links = [("Plan to fix", "plan-to-fix")]
+    if block is not None:
+        links.append(("What breaks", "what-breaks"))
+    return f"{_join_and(bits)}.{_link_sentence(links)}"
 
 
 def issue_answer(report: FindingReport) -> str:
@@ -286,6 +370,13 @@ def audit_outcome(report: FindingReport) -> str:
     return review_brief(report).for_everyone
 
 
+_AREA_LINKS = {
+    "Security": "#p1-security",
+    "Reliability": "#p2-bugs-reliability-performance",
+    "Architecture": "#p3-architecture-quality",
+}
+
+
 def _product_markdown(brief: ReviewBrief) -> list[str]:
     if brief.confirmed_unlisted:
         return [
@@ -298,7 +389,9 @@ def _product_markdown(brief: ReviewBrief) -> list[str]:
         "|------|----------:|-------------:|-----------|",
     ]
     for row in brief.for_product:
-        lines.append(f"| {row.area} | {row.confirmed} | {row.notes} | {row.action} |")
+        href = _AREA_LINKS.get(row.area)
+        area = f"[{row.area}]({href})" if href else row.area
+        lines.append(f"| {area} | {row.confirmed} | {row.notes} | {row.action} |")
     lines.append("")
     return lines
 

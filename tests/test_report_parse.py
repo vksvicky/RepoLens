@@ -84,6 +84,34 @@ def test_parse_named_band_heading_keeps_the_stored_priority() -> None:
     assert report.issues[0].severity.value == "MEDIUM"
 
 
+def test_parse_compact_finding_keeps_the_heading_band_and_the_fix() -> None:
+    text = """# Gate review report
+**Gate confidence:** 40%
+## Architecture
+### Architecture · Medium · Complex function drop_overlapping_llm_notes — New / touched in this diff
+
+`src/repolens/issue_hygiene.py:177` · Review note (llm) · rel.edge_cases · `a570f9a2`
+
+Why: Multiple conditional branches and nested loops make it hard to test.
+Impact: A change can hide a real finding.
+Fix: Extract helper functions (if time permits).
+## Review questions
+"""
+    report = parse_markdown_report(text)
+    assert report is not None
+    issue = report.issues[0]
+    assert issue.title == "Complex function drop_overlapping_llm_notes"
+    assert issue.priority == "P3"
+    assert issue.severity.value == "MEDIUM"
+    assert issue.file == "src/repolens/issue_hygiene.py"
+    assert issue.line == 177
+    assert issue.category == "rel.edge_cases"
+    assert issue.explanation.startswith("Multiple conditional")
+    assert issue.impact == "A change can hide a real finding."
+    assert issue.recommendedFix == "Extract helper functions"
+    assert issue.fixTiming == "if time permits"
+
+
 def test_parse_skips_empty_skip_reports() -> None:
     text = """# Gate review report
 **Gate confidence:** 55%
