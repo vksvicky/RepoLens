@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
+from repolens.coverage_model import CoverageResult
 from repolens.inventory import FileEntry
 
 _NA_RE = re.compile(
@@ -130,6 +131,69 @@ def _hint_hit(cid: str, reason: str, blob: str, root: Path | None) -> bool:
 
 def _residual(cid: str, reason: str, note: str) -> str:
     return f"hallucination_residual:{cid}: {note} ({reason.lower()[:80]})"
+
+
+INVENTORY_CONTRADICTION = "Inventory contradicts N/A."
+CLEAN_BILL_NOT_SCOPE = "A clean bill is not out of scope."
+
+
+def open_reason_for(cid: str, gaps: Iterable[str]) -> str | None:
+    """The sentence an open row uses when a residual rejected this id."""
+    prefix = f"hallucination_residual:{cid}:"
+    for gap in gaps:
+        text = gap.strip()
+        if not text.startswith(prefix):
+            continue
+        if "inventory contradicts N/A" in text:
+            return INVENTORY_CONTRADICTION
+        if "clean-bill phrasing is not out of scope" in text:
+            return CLEAN_BILL_NOT_SCOPE
+    return None
+
+
+def _contradicted_ids(gaps: Iterable[str]) -> list[str]:
+    found: list[str] = []
+    for gap in gaps:
+        text = gap.strip()
+        if not text.startswith("hallucination_residual:"):
+            continue
+        parts = text.split(":", 2)
+        if len(parts) < 3 or open_reason_for(parts[1].strip(), [text]) is None:
+            continue
+        cid = parts[1].strip()
+        if cid not in found:
+            found.append(cid)
+    return found
+
+
+def evict_contradicted_na(coverage: CoverageResult, gaps: Iterable[str]) -> CoverageResult:
+    """A residual means the id is open, not out of scope."""
+    ids = _contradicted_ids(gaps)
+    if not ids:
+        return coverage
+    na = dict(coverage.na)
+    invalid = dict(coverage.invalid_na)
+    missed = list(coverage.missed)
+    covered = set(coverage.covered)
+    changed = False
+    for cid in ids:
+        parked = cid in na or cid in invalid
+        if cid in covered or not parked:
+            continue
+        na.pop(cid, None)
+        invalid.pop(cid, None)
+        if cid not in missed:
+            missed.append(cid)
+        changed = True
+    if not changed:
+        return coverage
+    return CoverageResult(
+        covered=list(coverage.covered),
+        covered_notes=dict(coverage.covered_notes),
+        na=na,
+        missed=missed,
+        invalid_na=invalid,
+    )
 
 
 def reject_false_na_claims(

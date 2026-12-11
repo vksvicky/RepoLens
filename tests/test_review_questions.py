@@ -96,6 +96,31 @@ def test_review_questions_keep_only_the_open_rows_as_a_checklist() -> None:
         assert not _is_clean_bill(_question_issue(title=title, source="llm"))
 
 
+def test_contradicted_na_is_an_open_question() -> None:
+    report = FindingReport(
+        confidence=55,
+        summary=Summary(),
+        coverage=CoverageBlock(
+            missed=["sec.config_env"],
+            missedNotes={"sec.config_env": "Inventory contradicts N/A."},
+            na={"arch.pwa": "This repository has no web app."},
+        ),
+        durabilityGaps=[
+            "hallucination_residual:sec.config_env: inventory contradicts N/A "
+            "(no configuration or environment-specific settings)"
+        ],
+    )
+    text = render_markdown(report, mode="review", commit_go="n/a", push_go="n/a")
+    open_at = text.index("### Open")
+    scope_at = text.index("### Out of scope")
+    scope_end = text.find("\n## ", scope_at)
+    open_block = text[open_at:scope_at]
+    scope_block = text[scope_at:scope_end]
+    assert "sec.config_env" in open_block
+    assert "Inventory contradicts N/A." in open_block
+    assert "sec.config_env" not in scope_block
+
+
 def test_sample_report_uses_the_band_names_and_review_questions() -> None:
     root = Path(__file__).resolve().parents[1]
     sample = (root / "reports/samples/sample_audit_report.md").read_text(encoding="utf-8")

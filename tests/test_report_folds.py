@@ -15,6 +15,42 @@ def test_html_sections_collapse_and_markdown_stays_open() -> None:
     assert html.count("<h2 ") == html.count('<details class="section" open>')
     assert '<summary><h2 id="gate-verdict">Gate verdict</h2></summary>' in html
     assert 'href="#gate-verdict"' in html
+    counted = FindingReport(
+        confidence=40,
+        summary=Summary(),
+        issues=[
+            Issue(
+                severity=Severity.HIGH,
+                priority="P1",
+                category="sec.secrets",
+                file="src/a.py",
+                line=4,
+                title="Token in a log line",
+                explanation="The token is written to the log.",
+                impact="A reader of the log can reuse the token.",
+                recommendedFix="Remove the token.",
+                codeExample="log(token)\n",
+                source="heuristic",
+            ),
+            Issue(
+                severity=Severity.MEDIUM,
+                priority="P1",
+                category="rel.edge_cases",
+                file="src/b.py",
+                line=8,
+                title="Missing timeout on the client",
+                explanation="The call can hang.",
+                recommendedFix="Set a timeout.",
+                source="llm",
+            ),
+        ],
+    )
+    counted_html = render_full_report_html(counted)
+    assert (
+        '<summary><h2 id="p1-security">Security</h2>'
+        '<span class="section-count">1 confirmed · 1 review note</span></summary>'
+    ) in counted_html
+    assert "details.section > summary h2 { display: inline;" in counted_html
     assert 'class="contents"' in html
 
 

@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from repolens.coverage_model import CoverageResult
 from repolens.inventory import FileEntry
-from repolens.na_truth import reject_false_na_claims
-from repolens.report import render_markdown
+from repolens.na_truth import evict_contradicted_na, reject_false_na_claims
+from repolens.report import checklist_completeness, render_markdown
 from repolens.report_html import render_full_report_html
 from repolens.schema import CoverageBlock, FindingReport, ProvenanceBlock, Summary
 
@@ -167,3 +168,75 @@ def test_out_of_scope_slice_line_is_visible_outside_the_html_fold() -> None:
     note = "Model: rows reflect the 1 file sent to the model in this diff"
     assert note in html
     assert html.index(note) < html.index("<summary>Out of scope</summary>")
+
+
+_CONTRADICTED = (
+    "sec.authn_authz",
+    "sec.config_env",
+    "sec.build_release",
+    "arch.iac_cloud",
+    "arch.licensing",
+    "arch.documentation",
+)
+
+
+def test_inventory_contradiction_moves_na_to_missed() -> None:
+    na = {cid: "does not apply to this repository" for cid in _CONTRADICTED}
+    na["arch.pwa"] = "No browser UI"
+    na.update({f"arch.extra_{index}": "out of scope" for index in range(37)})
+    covered = [f"sec.item_{index}" for index in range(8)]
+    gaps = [
+        f"hallucination_residual:{cid}: inventory contradicts N/A (no such files)"
+        for cid in _CONTRADICTED
+    ]
+    out = evict_contradicted_na(
+        CoverageResult(covered=covered, na=na),
+        gaps,
+    )
+    assert set(_CONTRADICTED).isdisjoint(out.na)
+    assert out.na["arch.pwa"] == "No browser UI"
+    assert list(out.missed) == list(_CONTRADICTED)
+    report = FindingReport(
+        confidence=40,
+        summary=Summary(),
+        coverage=CoverageBlock(
+            covered=list(out.covered),
+            na=dict(out.na),
+            missed=list(out.missed),
+        ),
+    )
+    assert checklist_completeness(report) == 88
+
+
+def test_stamp_writes_the_contradiction_as_the_open_reason() -> None:
+    from repolens.pipeline.deep_exec_coverage import _stamp_coverage_and_themes
+    from repolens.pipeline.deep_job import DeepJob
+
+    class _Prog:
+        def phase(self, _text: str) -> None:
+            return None
+
+    cid = "sec.config_env"
+    report = FindingReport(
+        confidence=95,
+        summary=Summary(),
+        durabilityGaps=[
+            f"hallucination_residual:{cid}: inventory contradicts N/A (no configuration)"
+        ],
+    )
+    stamped = _stamp_coverage_and_themes(
+        DeepJob(
+            report=report,
+            coverage=CoverageResult(
+                na={cid: "No configuration is managed here", "arch.pwa": "No UI"},
+            ),
+            pass_confidences={},
+            prog=_Prog(),
+            unique_ids=[cid, "arch.pwa"],
+        )
+    )
+    assert stamped.coverage is not None
+    assert cid in stamped.coverage.missed
+    assert cid not in stamped.coverage.na
+    assert stamped.coverage.na["arch.pwa"] == "No UI"
+    assert stamped.coverage.missedNotes[cid] == "Inventory contradicts N/A."

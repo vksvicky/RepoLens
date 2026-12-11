@@ -336,7 +336,9 @@ h1, h2 { font-family: system-ui, sans-serif; }
 h1 { margin: 0 0 1rem; }
 h2 { border-bottom: 1px solid #ccc; margin-top: 2.4rem; padding-bottom: 0.3rem; }
 details.section > summary { cursor: pointer; }
-details.section > summary h2 { margin-top: 0.8rem; }
+details.section > summary h2 { display: inline; margin: 0; border-bottom: none; }
+details.section > summary .section-count { margin-left: 0.6rem; color: #5c564e;
+                                       font-size: 0.85rem; }
 h2#p1-security { box-shadow: inset 8px 0 0 #b00020; padding-left: 0.8rem; }
 h2#p2-bugs-reliability-performance { box-shadow: inset 8px 0 0 #c45c00; padding-left: 0.8rem; }
 h2#p3-architecture-quality { box-shadow: inset 8px 0 0 #1d4e89; padding-left: 0.8rem; }

@@ -193,12 +193,14 @@ def _stamp_coverage_and_themes(job: DeepJob) -> FindingReport:
         reopen_hollow_bands,
     )
     from repolens.metrics import low_audit_explanations
+    from repolens.na_truth import evict_contradicted_na, open_reason_for
     from repolens.schema import CoverageBlock
 
     coverage = reopen_hollow_bands(coverage, report.durabilityGaps)
     answer_measured_checklist(coverage, scanner_runs or [])
     if report.scores is None:
         close_unscored_checklist(coverage)
+    coverage = evict_contradicted_na(coverage, report.durabilityGaps)
     report = _apply_coverage_metrics(
         report,
         coverage,
@@ -211,7 +213,11 @@ def _stamp_coverage_and_themes(job: DeepJob) -> FindingReport:
         na=dict(coverage.na),
         missed=list(coverage.missed),
         missedNotes={
-            cid: explain_missed_id(cid, report.durabilityGaps) for cid in coverage.missed
+            cid: (
+                open_reason_for(cid, report.durabilityGaps)
+                or explain_missed_id(cid, report.durabilityGaps)
+            )
+            for cid in coverage.missed
         },
         coveredNotes=dict(coverage.covered_notes),
     )

@@ -20,10 +20,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- An inventory contradiction moves that checklist id out of Out of scope and into Open, with “Inventory contradicts N/A.” as the reason. Review completeness no longer counts that false N/A as closed. `schemaVersion` stays `1.0`.
 - Two model notes on the same file and line collapse to one when one title is a prefix of the other. The checklist category (`sec.`, `rel.`, or `arch.`) stays. An invented category does not replace it. Identical titles stay so the later rename can still tell them apart. A model note still cannot replace a confirmed finding.
 
 ### Changed
 
+- The disclosure marker sits on the same line as the section title. Security, Reliability, and Architecture name how many confirmed findings and review notes that section holds, so a collapsed section still says whether it has issues. `schemaVersion` stays `1.0`.
 - Two model notes on the same line collapse when one title is a prefix of the other regardless of letter case. Each HTML section is an open disclosure a reader can collapse. The sticky contents list still jumps to that heading. `schemaVersion` stays `1.0`.
 - Slow Brain refactor detail is sent only for a High-band hotspot (cyclomatic above 20 or cognitive above 25). A Medium hotspot stays on the complexity table. The summary row is labeled Medium, not Above Medium. `schemaVersion` stays `1.0`.
 - The complexity summary names the active cutoff beside each number and splits Medium from High. A hotspot row names its band. Medium does not enter Plan to fix. `schemaVersion` stays `1.0`.

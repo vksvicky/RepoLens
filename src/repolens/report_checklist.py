@@ -10,6 +10,7 @@ from repolens.coverage import (
     parse_coverage_notes,
 )
 from repolens.coverage_explain import _finding_for
+from repolens.na_truth import CLEAN_BILL_NOT_SCOPE, INVENTORY_CONTRADICTION
 from repolens.plan_tiers import _plan_bucket
 from repolens.report_brief import SERIOUSNESS, area_name
 from repolens.schema import FindingReport, Issue
@@ -92,6 +93,16 @@ class ReviewQuestions:
     out_of_scope: tuple[QuestionRow, ...]
 
 
+_OPEN_REASONS = frozenset({INVENTORY_CONTRADICTION, CLEAN_BILL_NOT_SCOPE})
+
+
+def _open_sentence(cid: str, title: str, notes: dict[str, str]) -> str:
+    detail = notes.get(cid, "")
+    if detail not in _OPEN_REASONS:
+        detail = "No finding and no measured fact closed this question."
+    return f"{title} ({cid}). {detail}"
+
+
 def _is_clean_bill(issue: Issue) -> bool:
     return issue.source == "llm" and _CLEAN_BILL.search(issue.title) is not None
 
@@ -102,6 +113,7 @@ def group_review_questions(report: FindingReport) -> ReviewQuestions | None:
         return None
     covered, na, missed = counted
     notes = dict(report.coverage.coveredNotes) if report.coverage is not None else {}
+    missed_notes = dict(report.coverage.missedNotes) if report.coverage is not None else {}
     open_rows: list[QuestionRow] = []
     tied_rows: list[QuestionRow] = []
     measured_rows: list[QuestionRow] = []
@@ -109,13 +121,7 @@ def group_review_questions(report: FindingReport) -> ReviewQuestions | None:
     scope_rows: list[QuestionRow] = []
     for cid in missed:
         title = checklist_title(cid)
-        open_rows.append(
-            QuestionRow(
-                cid,
-                title,
-                f"{title} ({cid}). No finding and no measured fact closed this question.",
-            )
-        )
+        open_rows.append(QuestionRow(cid, title, _open_sentence(cid, title, missed_notes)))
     for cid in covered:
         title = checklist_title(cid)
         if cid in notes:
