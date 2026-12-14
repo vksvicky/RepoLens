@@ -51,6 +51,8 @@ def test_html_sections_collapse_and_markdown_stays_open() -> None:
         '<span class="section-count">1 confirmed · 1 review note</span></summary>'
     ) in counted_html
     assert "details.section > summary h2 { display: inline;" in counted_html
+    assert "section-count { margin-left: 0.6rem; color: CanvasText;" in counted_html
+    assert "p.kind-note { background: transparent; color: CanvasText;" in counted_html
     assert 'class="contents"' in html
 
 

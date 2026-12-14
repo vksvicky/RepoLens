@@ -8,7 +8,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from repolens.complexity.python_ast import analyse_python_source
-from repolens.complexity.thresholds import band_for_scores, should_emit_issue
+from repolens.complexity.thresholds import (
+    COGNITIVE_MEDIUM_MAX,
+    CYCLO_MEDIUM_MAX,
+    band_for_scores,
+    should_emit_issue,
+)
 from repolens.complexity.types import FunctionComplexity
 from repolens.inventory import FileEntry
 from repolens.schema import (
@@ -45,8 +50,18 @@ def _is_python(entry: FileEntry) -> bool:
     return entry.relative.replace("\\", "/").endswith(".py")
 
 
-def _issue_for(func: FunctionComplexity) -> Issue | None:
-    band = band_for_scores(cyclomatic=func.cyclomatic, cognitive=func.cognitive)
+def _issue_for(
+    func: FunctionComplexity,
+    *,
+    cyclo_high: int,
+    cog_high: int,
+) -> Issue | None:
+    band = band_for_scores(
+        cyclomatic=func.cyclomatic,
+        cognitive=func.cognitive,
+        cyclo_high=cyclo_high,
+        cog_high=cog_high,
+    )
     if not should_emit_issue(band) or band.severity is None or band.priority is None:
         return None
     severity = band.severity
@@ -114,10 +129,18 @@ def run_complexity(
     *,
     enabled: bool = True,
     hotspot_limit: int = _HOTSPOT_LIMIT,
+    cyclomatic_high: int = CYCLO_MEDIUM_MAX,
+    cognitive_high: int = COGNITIVE_MEDIUM_MAX,
 ) -> ComplexityResult:
     """Analyse Python files; emit Issues above thresholds; build Top-N block."""
     return (
-        _analyse_complexity(root, entries, hotspot_limit=hotspot_limit)
+        _analyse_complexity(
+            root,
+            entries,
+            hotspot_limit=hotspot_limit,
+            cyclomatic_high=cyclomatic_high,
+            cognitive_high=cognitive_high,
+        )
         if enabled
         else ComplexityResult()
     )
@@ -128,6 +151,8 @@ def _analyse_complexity(
     entries: Sequence[FileEntry],
     *,
     hotspot_limit: int,
+    cyclomatic_high: int,
+    cognitive_high: int,
 ) -> ComplexityResult:
     root = root.resolve()
     functions: list[FunctionComplexity] = []
@@ -146,7 +171,7 @@ def _analyse_complexity(
 
     issues: list[Issue] = []
     for func in functions:
-        issue = _issue_for(func)
+        issue = _issue_for(func, cyclo_high=cyclomatic_high, cog_high=cognitive_high)
         if issue is not None:
             issues.append(issue)
 
@@ -157,7 +182,7 @@ def _analyse_complexity(
         key=lambda f: (f.cognitive, f.cyclomatic, f.span_lines),
         reverse=True,
     )
-    limit = max(0, int(hotspot_limit))
+    limit = max(0, min(int(hotspot_limit), 50))
     hotspots = [
         ComplexityHotspot(
             file=f.path,
@@ -182,6 +207,9 @@ def _analyse_complexity(
         maxCognitive=max(cog_vals) if cog_vals else 0,
         p95Cyclomatic=_percentile_nearest(cyclo_vals, _P95),
         p95Cognitive=_percentile_nearest(cog_vals, _P95),
+        hotspotLimit=limit,
+        cyclomaticHigh=cyclomatic_high,
+        cognitiveHigh=cognitive_high,
         hotspots=hotspots,
         notes=notes,
     )

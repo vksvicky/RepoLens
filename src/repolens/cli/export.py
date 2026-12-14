@@ -302,28 +302,38 @@ def _reviewed_banner(prov) -> str | None:
     return " · ".join(bits)
 
 
-def _work_line(row) -> str:
+_AREA_CONFIDENCE = {
+    "Security": "securityAuditConfidence",
+    "Reliability": "reliabilityAuditConfidence",
+    "Architecture": "architectureAuditConfidence",
+}
+
+
+def _work_line(row, report: FindingReport) -> str:
     from repolens.report_brief import _count_phrase
 
     confirmed = _count_phrase(row.confirmed, "confirmed item", "confirmed items")
     notes = _count_phrase(row.notes, "review note", "review notes")
-    return f"{confirmed}, {notes}. {row.action}"
+    field = _AREA_CONFIDENCE.get(row.area)
+    value = getattr(report, field) if field else None
+    score = "not run" if value is None else f"{value}%"
+    return f"{score}. {confirmed}, {notes}. {row.action}"
 
 
-def _add_work_rows(table: Table, report: FindingReport) -> None:
-    from repolens.report_brief import issue_answer, review_brief, seriousness_line
+def _add_work_rows(table: Table, report: FindingReport) -> str:
+    from repolens.report_brief import issue_answer, release_impact, review_brief
 
     brief = review_brief(report)
     table.add_row("Issues", issue_answer(report))
     table.add_row("For everyone", brief.for_everyone)
     if brief.confirmed_unlisted:
         table.add_row("To fix", brief.confirmed_unlisted)
-        return
+        return "counts"
     for row in brief.for_product:
-        table.add_row(row.area, _work_line(row))
-    tally = seriousness_line(report)
-    if tally:
-        table.add_row("Seriousness", tally.replace(" by seriousness", ""))
+        table.add_row(row.area, _work_line(row, report))
+    for label, value in release_impact(report):
+        table.add_row(label, value)
+    return "areas"
 
 
 def _add_place_rows(table: Table, prov) -> None:
@@ -339,8 +349,10 @@ def _add_place_rows(table: Table, prov) -> None:
         table.add_row("Source", place)
 
 
-def _add_audit_rows(table: Table, report: FindingReport, confidence: int) -> None:
+def _add_audit_rows(table: Table, report: FindingReport, confidence: int, areas: str) -> None:
     table.add_row("Gate confidence", f"{confidence}%")
+    if areas == "areas":
+        return
     audits = (
         ("Security audit", report.securityAuditConfidence),
         ("Reliability audit", report.reliabilityAuditConfidence),
@@ -440,10 +452,10 @@ def _print_summary(confidence: int, files: int, report: FindingReport, *, dry_ru
     console.print(f"Dry run. Files: {files}.") if dry_run else None
     table = Table(title="Summary")
     table.add_column("Metric")
-    table.add_column("Value")
-    _add_work_rows(table, report)
+    table.add_column("Value", overflow="fold")
+    areas = _add_work_rows(table, report)
     _add_place_rows(table, report.provenance)
-    _add_audit_rows(table, report, confidence)
+    _add_audit_rows(table, report, confidence, areas)
     _add_run_rows(table, report)
     console.print(table)
     _print_close(report, confidence)

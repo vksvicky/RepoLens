@@ -304,6 +304,8 @@ def _run_fast_brain_phase(state: ReviewRun) -> None:
         state.fast_files,
         enabled=state.cfg.complexity.enabled,
         hotspot_limit=state.cfg.complexity.hotspot_limit,
+        cyclomatic_high=state.cfg.complexity.cyclomatic_high,
+        cognitive_high=state.cfg.complexity.cognitive_high,
     )
     state.complexity_issues = list(state.complexity_result.issues)
     if state.cfg.complexity.enabled:

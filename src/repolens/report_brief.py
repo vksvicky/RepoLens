@@ -58,11 +58,15 @@ def _count_phrase(count: int, singular: str, plural: str) -> str:
     return f"{count} {plural}"
 
 
-def _next_step(confirmed: int, notes: int) -> str:
+def _next_step(blocking: int, confirmed: int, notes: int) -> str:
+    if blocking and notes:
+        return "Fix the confirmed Critical or High items and read the notes"
+    if blocking:
+        return "Fix the confirmed Critical or High items"
     if confirmed and notes:
-        return "Fix the confirmed items and read the notes"
+        return "Read the confirmed items and the notes. They do not fail the release."
     if confirmed:
-        return "Fix the confirmed items"
+        return "Read the confirmed items. They do not fail the release."
     if notes:
         return "Read the notes. They do not hold the release."
     return "Nothing in this area"
@@ -74,7 +78,12 @@ def _area_rows(report: FindingReport) -> tuple[AreaRow, AreaRow, AreaRow]:
         issues = [issue for issue in report.issues if issue.priority == band]
         notes = sum(1 for issue in issues if issue.source == "llm")
         confirmed = len(issues) - notes
-        rows.append(AreaRow(label, confirmed, notes, _next_step(confirmed, notes)))
+        blocking = sum(
+            1
+            for issue in issues
+            if issue.source != "llm" and issue.severity.value in {"CRITICAL", "HIGH"}
+        )
+        rows.append(AreaRow(label, confirmed, notes, _next_step(blocking, confirmed, notes)))
     return (rows[0], rows[1], rows[2])
 
 
@@ -125,11 +134,14 @@ def _for_everyone(report: FindingReport, rows: tuple[AreaRow, ...], gate: str) -
         return "Has issues. The release gate failed. Do not call this code good yet."
     if confirmed and notes:
         return (
-            "Has issues. Confirmed items need a fix before calling this code good. "
-            "The notes are a reading list. They do not hold the release."
+            "The release gate passed. The confirmed items are Medium or Low, "
+            "and the notes are a reading list. Neither fails the release."
         )
     if confirmed:
-        return "Has issues. Confirmed items need a fix before calling this code good."
+        return (
+            "The release gate passed. The confirmed items are Medium or Low. "
+            "They do not fail the release."
+        )
     return (
         "The release gate passed. The notes are a reading list for a person. "
         "They do not hold the release."
@@ -326,27 +338,58 @@ def issue_answer(report: FindingReport) -> str:
     return f"{gate} ({confirmed_text}, {notes_text})."
 
 
-def _severity_tally(issues: list) -> str:
-    parts: list[str] = []
+def _impact_clause(issues: list, *, model: bool) -> str:
+    blocking: list[str] = []
+    clear: list[str] = []
     for name in _SEVERITY_ORDER:
         count = sum(issue.severity.value == name for issue in issues)
-        if count:
-            parts.append(f"{count} {name.title()}")
-    return " · ".join(parts)
+        if not count:
+            continue
+        bucket = clear if model or name in {"MEDIUM", "LOW"} else blocking
+        bucket.append(f"{count} {name.title()}")
+    parts: list[str] = []
+    if blocking:
+        parts.append(f"{', '.join(blocking)} — fails the release")
+    if clear:
+        parts.append(f"{', '.join(clear)} — does not fail the release")
+    return ". ".join(parts)
+
+
+def release_impact(report: FindingReport) -> list[tuple[str, str]]:
+    """Each rank, with the release result in the same phrase."""
+    confirmed = [issue for issue in report.issues if issue.source != "llm"]
+    notes = [issue for issue in report.issues if issue.source == "llm"]
+    rows: list[tuple[str, str]] = []
+    confirmed_clause = _impact_clause(confirmed, model=False)
+    notes_clause = _impact_clause(notes, model=True)
+    if confirmed_clause:
+        rows.append(("Confirmed", confirmed_clause))
+    if notes_clause:
+        rows.append(("Model rank", notes_clause))
+    return rows
 
 
 def seriousness_line(report: FindingReport) -> str:
-    """Confirmed items and review notes, each counted by seriousness."""
-    confirmed = [issue for issue in report.issues if issue.source != "llm"]
-    notes = [issue for issue in report.issues if issue.source == "llm"]
-    parts: list[str] = []
-    confirmed_tally = _severity_tally(confirmed)
-    notes_tally = _severity_tally(notes)
-    if confirmed_tally:
-        parts.append(f"Confirmed: {confirmed_tally}.")
-    if notes_tally:
-        parts.append(f"Review notes, ranked by the model: {notes_tally}.")
-    return " ".join(parts)
+    """Confirmed items and review notes, each counted with its release result."""
+    return " ".join(f"{label}: {value}." for label, value in release_impact(report))
+
+
+_RANK_WORD = {
+    "CRITICAL": "Critical",
+    "HIGH": "High",
+    "MEDIUM": "Medium",
+    "LOW": "Low",
+}
+
+
+def rank_label(severity: str, kind: str) -> str:
+    """The rank a card shows, with whether that rank fails the release."""
+    word = _RANK_WORD.get(severity, severity)
+    if kind == "kind-note":
+        return f"{word}, model rank, does not fail the release"
+    if word in {"Medium", "Low"}:
+        return f"{word}, does not fail the release"
+    return f"{word}, fails the release"
 
 
 def review_brief(report: FindingReport) -> ReviewBrief:

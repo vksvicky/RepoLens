@@ -94,6 +94,37 @@ def test_empty_review_says_nothing_was_recorded() -> None:
     assert audit_outcome(report).startswith("Nothing was recorded.")
 
 
+def test_confirmed_high_is_the_rank_that_fails_the_release() -> None:
+    from repolens.report_brief import rank_label, review_brief, seriousness_line
+
+    high = Issue(
+        severity="HIGH",
+        priority="P1",
+        category="sec.example",
+        file="src/app.py",
+        line=1,
+        title="Open redirect",
+        explanation="The host is not checked.",
+        impact="A user can be sent off site.",
+        recommendedFix="Allow only known hosts.",
+        codeExample="return redirect(url)\n",
+        source="heuristic",
+    )
+    report = FindingReport(confidence=90, summary=Summary(), issues=[high])
+    report.summary = report.recount_summary()
+    brief = review_brief(report)
+    security = next(row for row in brief.for_product if row.area == "Security")
+    assert brief.release_gate == "Failed"
+    assert security.action == "Fix the confirmed Critical or High items"
+    assert brief.for_everyone.startswith("Has issues. The release gate failed.")
+    assert seriousness_line(report) == "Confirmed: 1 High — fails the release."
+    assert rank_label("HIGH", "kind-confirmed") == "High, fails the release"
+    assert rank_label("MEDIUM", "kind-confirmed") == "Medium, does not fail the release"
+    assert rank_label("HIGH", "kind-note") == (
+        "High, model rank, does not fail the release"
+    )
+
+
 def test_model_note_is_visible_and_not_counted() -> None:
     measured = Issue(
         severity="MEDIUM",
@@ -152,7 +183,7 @@ def _assert_note_sections(md: str) -> None:
     assert "| Gate medium |" not in md
     assert (
         "| [Reliability](#p2-bugs-reliability-performance) | 1 | 1 | "
-        "Fix the confirmed items and read the notes |"
+        "Read the confirmed items and the notes. They do not fail the release. |"
     ) in md
     assert "confirmed item ·" not in md
     assert "### Issues identified" not in md
@@ -160,8 +191,12 @@ def _assert_note_sections(md: str) -> None:
     assert "### For product" in md
     assert "### For architects" in md
     assert "### For developers" in md
-    assert "Confirmed: 1 Medium. Review notes, ranked by the model: 1 High." in md
-    assert md.count("Confirmed: 1 Medium.") == 1
+    rule = (
+        "Confirmed: 1 Medium — does not fail the release. "
+        "Model rank: 1 High — does not fail the release."
+    )
+    assert rule in md
+    assert md.count("Confirmed: 1 Medium — does not fail the release.") == 1
     assert "Function is overly complex" not in md.split("## Reliability", 1)[0]
     verdict = "Gate passed — 0 blockers (1 confirmed item, 1 AI review note)."
     assert verdict in md
@@ -177,9 +212,11 @@ def _assert_note_brief(report, md: str) -> None:
     reliability = next(row for row in payload["forProduct"] if row["area"] == "Reliability")
     assert reliability["confirmed"] == 1
     assert reliability["reviewNotes"] == 1
-    assert reliability["nextStep"] == "Fix the confirmed items and read the notes"
-    assert payload["forEveryone"].startswith("Has issues.")
-    assert "They do not hold the release." in payload["forEveryone"]
+    assert reliability["nextStep"] == (
+        "Read the confirmed items and the notes. They do not fail the release."
+    )
+    assert payload["forEveryone"].startswith("The release gate passed.")
+    assert "Neither fails the release." in payload["forEveryone"]
 
 
 def _listed_notes(count: int) -> list[Issue]:
@@ -210,7 +247,8 @@ def test_fewer_than_ten_issues_are_named_and_ten_are_counted() -> None:
     named_opening = named.split("## Reliability", 1)[0]
     assert "Gate passed — 0 blockers (0 confirmed items, 9 AI review notes)." in named_opening
     assert "| [Reliability](#p2-bugs-reliability-performance) | 0 | 9 |" in named_opening
-    assert "Review notes, ranked by the model: 9 Low." in named_opening
+    named_rule = "Model rank: 9 Low — does not fail the release."
+    assert named_rule in named_opening
     assert "Listed note 0" not in named_opening
     assert "Listed note 0" in named.split("## Reliability", 1)[1]
 
@@ -221,8 +259,9 @@ def test_fewer_than_ten_issues_are_named_and_ten_are_counted() -> None:
     counted_verdict = "Gate passed — 0 blockers (0 confirmed items, 10 AI review notes)."
     assert counted_verdict in opening
     assert "| [Reliability](#p2-bugs-reliability-performance) | 0 | 10 |" in opening
-    assert "Review notes, ranked by the model: 10 Low." in opening
-    assert opening.count("Review notes, ranked by the model: 10 Low.") == 1
+    counted_rule = "Model rank: 10 Low — does not fail the release."
+    assert counted_rule in opening
+    assert opening.count(counted_rule) == 1
     assert opening.count(counted_verdict) == 1
     assert "Listed note 0" not in opening
     assert "Listed note 0" in band

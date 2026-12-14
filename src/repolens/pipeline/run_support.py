@@ -41,10 +41,17 @@ def _attach_quality(
     )
 
 
-def _attach_complexity(report: FindingReport, complexity_result) -> None:
+def _attach_complexity(report: FindingReport, complexity_result, cfg) -> None:
     if complexity_result is None:
         return
-    report.complexity = complexity_result.block
+    report.complexity = complexity_result.block.model_copy(
+        update={
+            "hotspotLimit": cfg.complexity.hotspot_limit,
+            "topNAiExplanations": cfg.complexity.top_n_ai_explanations,
+            "cyclomaticHigh": cfg.complexity.cyclomatic_high,
+            "cognitiveHigh": cfg.complexity.cognitive_high,
+        }
+    )
 
 
 def stamp_hotspot_importers(report: FindingReport, graph, root: Path) -> None:
@@ -86,6 +93,8 @@ def _complexity_ai_prefix(root: Path, complexity_result, cfg) -> str:
     targets = select_complexity_ai_targets(
         complexity_result.functions,
         top_n=cfg.complexity.top_n_ai_explanations,
+        cyclomatic_high=cfg.complexity.cyclomatic_high,
+        cognitive_high=cfg.complexity.cognitive_high,
     )
     return format_complexity_ai_section(root, targets)
 

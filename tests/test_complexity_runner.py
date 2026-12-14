@@ -58,6 +58,10 @@ def test_run_complexity_top10_hotspots_sorted(tmp_path: Path) -> None:
 
     result = run_complexity(tmp_path, entries)
     assert len(result.block.hotspots) == 10
+    assert result.block.hotspotLimit == 10
+    capped = run_complexity(tmp_path, entries, hotspot_limit=2)
+    assert capped.block.hotspotLimit == 2
+    assert len(capped.block.hotspots) == 2
     scores = [(h.cognitive, h.cyclomatic) for h in result.block.hotspots]
     assert scores == sorted(scores, reverse=True)
 

@@ -196,8 +196,14 @@
 # hotspot_limit = 10
 #   Rows in the Markdown Top-N table (0–50). Recommended: 10.
 # top_n_ai_explanations = 5
-#   High-band hotspot slices sent to the Slow Brain (cyclo > 20 or cognitive > 25).
+#   High-band hotspot slices sent to the Slow Brain.
 #   0–10, hard max 10. A Medium hotspot is not sent. Recommended: 5.
+# cyclomatic_high = 20
+#   Cyclomatic High cutoff. The report titles this complexity.cyclomatic_high.
+#   Recommended: 20.
+# cognitive_high = 25
+#   Cognitive High cutoff. This is the line on the complexity chart.
+#   The report titles this complexity.cognitive_high. Recommended: 25.
 
 [testing]
 # inventory = true

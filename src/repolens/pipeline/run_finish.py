@@ -183,7 +183,7 @@ def _write_finished_report(state: ReviewRun) -> ReviewResult:
             [row.issue for row in state.report.suppressedIssues],
             paths,
         )
-    _attach_complexity(state.report, state.complexity_result)
+    _attach_complexity(state.report, state.complexity_result, state.cfg)
     stamp_hotspot_importers(state.report, state.graph_result, state.root)
     _attach_testing(state.report, state.testing_result)
     _align_finished_issues(state)

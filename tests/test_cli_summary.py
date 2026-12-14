@@ -197,6 +197,48 @@ def _summary_text(report: object) -> str:
     return buf.getvalue()
 
 
+def _assert_rank(text: str, label: str, phrase: str) -> None:
+    assert label in text
+    assert phrase in text
+    assert "Seriousness" not in text
+
+
+def test_area_row_carries_its_audit_percentage() -> None:
+    from repolens.schema import FindingReport, Summary
+
+    report = FindingReport(
+        confidence=83,
+        summary=Summary(),
+        securityAuditConfidence=88,
+        reliabilityAuditConfidence=95,
+        architectureAuditConfidence=83,
+        issues=[_listed_note(0)],
+    )
+    text = _summary_text(report)
+    assert "88%. 0 confirmed items, 0 review notes. Nothing in this area" in text
+    assert "95%. 0 confirmed items, 1 review note." in text
+    assert "83%. 0 confirmed items, 0 review notes. Nothing in this area" in text
+    assert "Security audit" not in text
+    assert "Reliability audit" not in text
+    assert "Architecture audit" not in text
+    assert "Gate confidence" in text
+
+
+def test_unlisted_counts_keep_the_audit_rows() -> None:
+    from repolens.schema import FindingReport, Summary
+
+    report = FindingReport(
+        confidence=80,
+        summary=Summary(high=1),
+        securityAuditConfidence=70,
+    )
+    text = _summary_text(report)
+    assert "Security audit" in text
+    assert "70%" in text
+    assert "Reliability audit" in text
+    assert "not run" in text
+
+
 def test_print_summary_lists_fewer_than_ten_issues_and_counts_from_ten() -> None:
     from repolens.schema import FindingReport, Summary
 
@@ -208,7 +250,7 @@ def test_print_summary_lists_fewer_than_ten_issues_and_counts_from_ten() -> None
     listed_text = _summary_text(listed)
     assert "Gate passed — 0 blockers (0 confirmed items, 9 AI review notes)." in listed_text
     assert "Issues identified" not in listed_text
-    assert "Review notes, ranked by the model: 9 Low." in listed_text
+    _assert_rank(listed_text, "Model rank", "9 Low — does not fail the release")
     assert "Listed note 0" not in listed_text
     assert "Listed note 8" not in listed_text
     assert "Each issue is listed in the report." not in listed_text
@@ -226,7 +268,8 @@ def test_print_summary_lists_fewer_than_ten_issues_and_counts_from_ten() -> None
     assert ten in counted_text
     assert "1 confirmed item, 9 review notes." in counted_text
     assert counted_text.count("1 confirmed item, 9 review notes.") == 1
-    assert "Confirmed: 1 Medium. Review notes, ranked by the model: 9 Low." in counted_text
+    _assert_rank(counted_text, "Confirmed", "1 Medium — does not fail the release")
+    _assert_rank(counted_text, "Model rank", "9 Low — does not fail the release")
     assert counted_text.count(ten) == 1
     assert "Each issue is listed in the report." not in counted_text
     assert "Listed note 0" not in counted_text

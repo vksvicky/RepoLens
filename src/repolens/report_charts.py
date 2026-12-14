@@ -8,8 +8,7 @@ from __future__ import annotations
 
 from html import escape
 
-from repolens.complexity.thresholds import COGNITIVE_MEDIUM_MAX
-from repolens.schema import ComplexityHotspot, CoverageBlock, FindingReport
+from repolens.schema import ComplexityBlock, ComplexityHotspot, CoverageBlock, FindingReport
 
 _WIDTH = 640
 _PLOT = 400
@@ -32,7 +31,7 @@ _TRACK = "#e2e8f0"
 _DIFF = "#2563eb"
 _BAR = "#64748b"
 _LINE = "#b00020"
-_INK = "#1f2933"
+_INK = "CanvasText"
 _HOTSPOTS = 8
 _BANDS = (
     ("sec.", "Security", "security"),
@@ -87,28 +86,39 @@ def complexity_figure(report: FindingReport) -> str:
         return ""
     rows = list(block.hotspots[:_HOTSPOTS])
     changed = _changed_paths(report)
-    peak = max([row.cognitive for row in rows] + [COGNITIVE_MEDIUM_MAX])
+    line = block.cognitiveHigh
+    peak = max([row.cognitive for row in rows] + [line])
     height = _HOTSPOT_TOP + _ROW * len(rows)
     label_w = max(len(row.function) for row in rows) * _NAME_CHAR_W
     plot_x = _PAD + label_w + _VALUE_GAP
     parts = [_open(height, _complexity_width(label_w))]
-    line_x = plot_x + int(COGNITIVE_MEDIUM_MAX / peak * _PLOT)
+    line_x = plot_x + int(line / peak * _PLOT)
     parts.append(
-        f'<line data-threshold="{COGNITIVE_MEDIUM_MAX}" x1="{line_x}" y1="4" '
+        f'<line data-threshold="{line}" x1="{line_x}" y1="4" '
         f'x2="{line_x}" y2="{height - 4}" stroke="{_LINE}" stroke-width="1"/>'
     )
     for index, row in enumerate(rows):
         parts.append(_hotspot(index, row, peak, plot_x, changed))
     parts.append("</svg>")
-    caption = (
-        "Bar length is cognitive complexity. "
-        f"The line is {COGNITIVE_MEDIUM_MAX}. "
-        "Numbers are cyclomatic / cognitive. A blue bar is in this diff."
-    )
+    caption = _complexity_caption(block)
     return (
         '<figure class="chart complexity-bars">'
         f"<figcaption>{escape(caption)}</figcaption>"
         f"{''.join(parts)}</figure>"
+    )
+
+
+def _complexity_caption(block: ComplexityBlock) -> str:
+    return (
+        f"Hotspot limit (complexity.hotspot_limit) = {block.hotspotLimit}. "
+        f"Sent to the model (complexity.top_n_ai_explanations) = {block.topNAiExplanations}. "
+        "The vertical line is the cognitive High cutoff "
+        f"(complexity.cognitive_high) = {block.cognitiveHigh}. "
+        "Cyclomatic High cutoff "
+        f"(complexity.cyclomatic_high) = {block.cyclomaticHigh}. "
+        "Bar length is cognitive complexity. "
+        "The numbers beside each bar are cyclomatic / cognitive. "
+        "A blue bar is a file in this diff."
     )
 
 

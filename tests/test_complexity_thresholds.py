@@ -47,3 +47,8 @@ def test_band_for_scores(
     else:
         assert band.severity is None
         assert isinstance(band, ComplexityBand)
+
+
+def test_configured_high_cutoff_keeps_a_score_of_21_in_medium() -> None:
+    band = band_for_scores(cyclomatic=21, cognitive=26, cyclo_high=30, cog_high=40)
+    assert band.severity == Severity.MEDIUM

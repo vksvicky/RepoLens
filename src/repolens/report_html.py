@@ -8,6 +8,7 @@ from pathlib import Path
 
 from repolens.graph.change_svg import change_figures, cycle_figure
 from repolens.report import render_markdown
+from repolens.report_brief import rank_label
 from repolens.report_charts import complexity_figure, coverage_figure
 from repolens.report_html_cards import (
     _splice_diagrams,
@@ -202,7 +203,7 @@ def _finding_match(line: str) -> tuple[str | None, str, str] | None:
     return _NAME_TO_PRIORITY[band], _WORD_TO_SEVERITY[word], title
 
 
-def _finding_tags(priority: str | None, severity: str) -> str:
+def _finding_tags(priority: str | None, severity: str, label: str) -> str:
     areas = {
         "P1": ("Security", "p1-security"),
         "P2": ("Reliability", "p2-bugs-reliability-performance"),
@@ -214,7 +215,7 @@ def _finding_tags(priority: str | None, severity: str) -> str:
         area_tag = f'<a class="key {priority.lower()}" href="#{slug}">{escape(name)}</a> '
     return (
         f'<p class="tags">{area_tag}'
-        f'<a class="key sev-{severity.lower()}" href="#{slug}">{escape(severity)}</a></p>'
+        f'<a class="key sev-{severity.lower()}" href="#{slug}">{escape(label)}</a></p>'
     )
 
 
@@ -242,12 +243,13 @@ def _finding(lines: list[str], start: int) -> tuple[int, str]:
         if any("· Review note" in line or line == "- **Kind:** Review note" for line in inner)
         else "kind-confirmed"
     )
-    label = "Review note" if kind == "kind-note" else "Confirmed"
-    tags = _finding_tags(priority, severity)
+    kind_label = "Review note" if kind == "kind-note" else "Confirmed"
+    rank = rank_label(severity, kind)
+    tags = _finding_tags(priority, severity, rank)
     return index, (
         f'<article class="finding sev-{severity.lower()}{pri} {kind}">'
-        f'{tags}<p class="kind {kind}">{label}</p>'
-        f"<p class=\"sev\">{escape(severity)}</p>"
+        f'{tags}<p class="kind {kind}">{kind_label}</p>'
+        f"<p class=\"sev\">{escape(rank)}</p>"
         f"<h3>{_inline(title)}</h3>{body}</article>"
     )
 
@@ -337,7 +339,7 @@ h1 { margin: 0 0 1rem; }
 h2 { border-bottom: 1px solid #ccc; margin-top: 2.4rem; padding-bottom: 0.3rem; }
 details.section > summary { cursor: pointer; }
 details.section > summary h2 { display: inline; margin: 0; border-bottom: none; }
-details.section > summary .section-count { margin-left: 0.6rem; color: #5c564e;
+details.section > summary .section-count { margin-left: 0.6rem; color: CanvasText;
                                        font-size: 0.85rem; }
 h2#p1-security { box-shadow: inset 8px 0 0 #b00020; padding-left: 0.8rem; }
 h2#p2-bugs-reliability-performance { box-shadow: inset 8px 0 0 #c45c00; padding-left: 0.8rem; }
@@ -374,7 +376,7 @@ blockquote { border-left: 3px solid #888; margin: 1rem 0; padding-left: 1rem; }
 p.kind { display: inline-block; margin: 0.4rem 0 0; border-radius: 999px;
          padding: 0.1rem 0.55rem; font-size: 0.75rem; font-weight: 700; }
 p.kind-confirmed { background: #1d4e89; color: #fff; }
-p.kind-note { background: transparent; color: #5c564e; border: 1px solid #c8c2b8; }
+p.kind-note { background: transparent; color: CanvasText; border: 1px solid #c8c2b8; }
 article.finding { border: 1px solid #ccc; border-left-width: 8px; border-radius: 6px;
                   padding: 0.4rem 1.1rem 1rem; margin: 1.25rem 0; }
 article.sev-critical { border-left-color: #b00020; }
@@ -436,7 +438,7 @@ def _draw_charts(body: str, report: FindingReport) -> str:
             end += len("</p>")
             body = body[:end] + coverage + body[end:]
     complexity = complexity_figure(report)
-    marker = 'id="top-complexity-hotspots"'
+    marker = 'id="highest-cognitive-scores"'
     start = body.find(marker)
     if complexity and start >= 0:
         end = body.find("</h3>", start)

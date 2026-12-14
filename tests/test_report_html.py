@@ -74,7 +74,9 @@ def test_code_comment_stays_inside_its_finding_card() -> None:
     )
     assert page.count('class="finding') == 2
     assert "sev-medium" in page
+    assert "Medium, does not fail the release" in page
     assert "sev-high" in page
+    assert "High, fails the release" in page
     assert "keep this comment in the first card" in page
     assert "second impact" in page
 
@@ -109,6 +111,7 @@ def test_full_report_html_follows_the_markdown_sections() -> None:
 def _assert_html_page(html: str) -> None:
     assert "For everyone" in html
     assert "Review note" in html
+    assert "Medium, model rank, does not fail the release" in html
     assert "API key environment variable not validated" in html
     assert "Automated scanners" in html
     assert "gitleaks" in html

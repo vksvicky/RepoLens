@@ -103,6 +103,12 @@ def test_complexity_table_states_the_rule_beside_each_number() -> None:
     assert report.schemaVersion == "1.0"
     assert "| Metric | Value | Rule / Status |" in md
     assert "| Functions analysed | 3867 | complexity.enabled = true |" in md
+    assert "| Hotspot limit | 10 | complexity.hotspot_limit |" in md
+    assert "| Sent to the model | 5 | complexity.top_n_ai_explanations |" in md
+    assert "| Cyclomatic High cutoff | 20 | complexity.cyclomatic_high |" in md
+    assert "| Cognitive High cutoff | 25 | complexity.cognitive_high |" in md
+    assert "### Highest cognitive scores" in md
+    assert "Top complexity hotspots" not in md
     assert (
         "| Medium (cyclo 11–20 or cog 16–25) | 230 | "
         "Informational — does not enter Plan to fix or fail gate |"
@@ -182,7 +188,7 @@ def test_hotspot_row_names_how_many_modules_import_the_file() -> None:
         ),
     )
     md = render_markdown(report, mode="full", commit_go="go", push_go="go")
-    assert "### Top complexity hotspots" in md
+    assert "### Highest cognitive scores" in md
     assert "| `src/a.py` (imported by 4) | `big` | 10 | 12 | 16 | Medium |" in md
 
 
@@ -250,3 +256,35 @@ def test_stamp_counts_other_modules_that_import_the_file(tmp_path: Path) -> None
     )
     stamp_hotspot_importers(fresh, skipped, tmp_path)
     assert fresh.complexity.hotspots[0].importerCount is None
+
+
+def test_complexity_summary_prints_a_custom_limit() -> None:
+    report = FindingReport(
+        confidence=80,
+        summary=Summary(),
+        complexity=ComplexityBlock(
+            functionsAnalysed=12,
+            hotspotLimit=4,
+            topNAiExplanations=2,
+        ),
+    )
+    md = render_markdown(report, mode="full", commit_go="go", push_go="go")
+    assert "| Hotspot limit | 4 | complexity.hotspot_limit |" in md
+    assert "| Sent to the model | 2 | complexity.top_n_ai_explanations |" in md
+
+
+def test_attach_records_the_config_limits() -> None:
+    from repolens.complexity.runner import ComplexityResult
+    from repolens.config import RepoLensConfig
+    from repolens.pipeline.run_support import _attach_complexity
+
+    cfg = RepoLensConfig()
+    cfg.complexity.hotspot_limit = 4
+    cfg.complexity.top_n_ai_explanations = 2
+    report = FindingReport(confidence=80, summary=Summary())
+    _attach_complexity(report, ComplexityResult(block=ComplexityBlock()), cfg)
+    assert report.complexity is not None
+    assert report.complexity.hotspotLimit == 4
+    assert report.complexity.topNAiExplanations == 2
+    assert report.complexity.cyclomaticHigh == 20
+    assert report.complexity.cognitiveHigh == 25

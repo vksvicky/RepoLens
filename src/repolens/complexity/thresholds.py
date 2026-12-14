@@ -34,20 +34,20 @@ class ComplexityBand:
     cognitive_triggered: bool
 
 
-def _cyclo_band(cyclomatic: int) -> tuple[Severity | None, str | None]:
+def _cyclo_band(cyclomatic: int, high: int) -> tuple[Severity | None, str | None]:
     if cyclomatic <= CYCLO_CLEAN_MAX:
         return None, None
-    if cyclomatic <= CYCLO_MEDIUM_MAX:
+    if cyclomatic <= high:
         return Severity.MEDIUM, "P2"
     if cyclomatic <= CYCLO_HIGH_MAX:
         return Severity.HIGH, "P1"
     return Severity.CRITICAL, "P1"
 
 
-def _cognitive_band(cognitive: int) -> tuple[Severity | None, str | None]:
+def _cognitive_band(cognitive: int, high: int) -> tuple[Severity | None, str | None]:
     if cognitive <= COGNITIVE_CLEAN_MAX:
         return None, None
-    if cognitive <= COGNITIVE_MEDIUM_MAX:
+    if cognitive <= high:
         return Severity.MEDIUM, "P2"
     return Severity.HIGH, "P1"
 
@@ -67,9 +67,15 @@ def _worse(
     return b
 
 
-def band_for_scores(*, cyclomatic: int, cognitive: int) -> ComplexityBand:
-    cyclo = _cyclo_band(cyclomatic)
-    cog = _cognitive_band(cognitive)
+def band_for_scores(
+    *,
+    cyclomatic: int,
+    cognitive: int,
+    cyclo_high: int = CYCLO_MEDIUM_MAX,
+    cog_high: int = COGNITIVE_MEDIUM_MAX,
+) -> ComplexityBand:
+    cyclo = _cyclo_band(cyclomatic, cyclo_high)
+    cog = _cognitive_band(cognitive, cog_high)
     worst = _worse(cyclo, cog)
     return ComplexityBand(
         severity=worst[0],

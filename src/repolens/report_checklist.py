@@ -285,7 +285,6 @@ def _echoes_suppressed(issue: Issue, report: FindingReport) -> bool:
 
 
 def plan_to_fix_lines(report: FindingReport) -> list[str]:
-    from repolens.complexity.thresholds import COGNITIVE_MEDIUM_MAX, CYCLO_MEDIUM_MAX
     from repolens.plan_tiers import render_plan_tiers
 
     confirmed = [
@@ -301,6 +300,6 @@ def plan_to_fix_lines(report: FindingReport) -> list[str]:
         hot = [
             row
             for row in block.hotspots
-            if row.cyclomatic > CYCLO_MEDIUM_MAX or row.cognitive > COGNITIVE_MEDIUM_MAX
+            if row.cyclomatic > block.cyclomaticHigh or row.cognitive > block.cognitiveHigh
         ]
     return render_plan_tiers(before, later, hot)

@@ -55,6 +55,8 @@ def test_coverage_bars_match_the_checklist_split() -> None:
     assert "%" not in _band_slice(figure, "reliability")
     assert "%" not in _band_slice(figure, "architecture")
     assert "safety score" in figure
+    assert 'fill="CanvasText"' in figure
+    assert "#1f2933" not in figure
     assert "% secure" not in figure
     assert "<script" not in figure
     assert int(_attr(figure, "height")) <= 160
@@ -92,6 +94,13 @@ def test_complexity_bars_show_the_top_eight_and_the_diff() -> None:
     assert 'data-diff="yes"' in figure
     assert "30 / 31" in figure
     assert f'data-threshold="{COGNITIVE_MEDIUM_MAX}"' in figure
+    assert "Hotspot limit (complexity.hotspot_limit) = 10." in figure
+    assert "Sent to the model (complexity.top_n_ai_explanations) = 5." in figure
+    assert "(complexity.cognitive_high) = 25." in figure
+    assert "(complexity.cyclomatic_high) = 20." in figure
+    assert 'fill="CanvasText"' in figure
+    assert "#1f2933" not in figure
+    assert "The line is 25." not in figure
     assert 'data-hotspot="fn8"' not in figure
     assert "fn0" in figure
     assert 'data-hotspot="fn0"' in figure
@@ -143,7 +152,9 @@ def test_html_places_coverage_in_the_open_page_and_complexity_under_its_heading(
     assert coverage >= 0
     if folded >= 0:
         assert coverage < folded
-    assert complexity > page.find('id="top-complexity-hotspots"')
+    marker = page.find('id="highest-cognitive-scores"')
+    assert marker >= 0
+    assert complexity > marker
     markdown = render_markdown(report, mode="review", commit_go="n/a", push_go="n/a")
     assert "<svg" not in markdown
 

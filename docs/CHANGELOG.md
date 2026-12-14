@@ -20,11 +20,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Chart labels, the collapsed-section count, and a review-note chip use the page text color, so they stay readable when the report is in dark mode. `schemaVersion` stays `1.0`.
 - An inventory contradiction moves that checklist id out of Out of scope and into Open, with “Inventory contradicts N/A.” as the reason. Review completeness no longer counts that false N/A as closed. `schemaVersion` stays `1.0`.
 - Two model notes on the same file and line collapse to one when one title is a prefix of the other. The checklist category (`sec.`, `rel.`, or `arch.`) stays. An invented category does not replace it. Identical titles stay so the later rename can still tell them apart. A model note still cannot replace a confirmed finding.
 
 ### Changed
 
+- The terminal summary puts each area's audit percentage on that area's row. Security, Reliability, and Architecture no longer repeat as separate percentage rows. Gate confidence stays its own row. `schemaVersion` stays `1.0`.
+- Each rank in the summary states the release result in the same phrase. A confirmed Medium reads “2 Medium — does not fail the release.” A model rank reads “1 High, 4 Medium — does not fail the release.” The terminal shows those as two rows, Confirmed and Model rank. Only a confirmed Critical or High fails the release. The gate formula is unchanged. `schemaVersion` stays `1.0`.
+- The complexity chart names the configuration titles it uses: `complexity.hotspot_limit`, `complexity.top_n_ai_explanations`, `complexity.cyclomatic_high`, and `complexity.cognitive_high`. The last two are the High cutoffs (defaults 20 and 25). The chart line is `complexity.cognitive_high`. `schemaVersion` stays `1.0`.
+- The complexity list is titled Highest cognitive scores. The summary prints `complexity.hotspot_limit` and `complexity.top_n_ai_explanations`. The chart line is labeled as the cognitive High cutoff (25). `schemaVersion` stays `1.0`.
 - The disclosure marker sits on the same line as the section title. Security, Reliability, and Architecture name how many confirmed findings and review notes that section holds, so a collapsed section still says whether it has issues. `schemaVersion` stays `1.0`.
 - Two model notes on the same line collapse when one title is a prefix of the other regardless of letter case. Each HTML section is an open disclosure a reader can collapse. The sticky contents list still jumps to that heading. `schemaVersion` stays `1.0`.
 - Slow Brain refactor detail is sent only for a High-band hotspot (cyclomatic above 20 or cognitive above 25). A Medium hotspot stays on the complexity table. The summary row is labeled Medium, not Above Medium. `schemaVersion` stays `1.0`.

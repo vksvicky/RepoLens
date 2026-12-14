@@ -246,6 +246,8 @@ class ComplexityConfig(BaseModel):
     enabled: bool = True
     hotspot_limit: int = Field(default=10, ge=0, le=50)
     top_n_ai_explanations: int = Field(default=5, ge=0, le=10)
+    cyclomatic_high: int = Field(default=20, ge=11, le=50)
+    cognitive_high: int = Field(default=25, ge=16, le=100)
 
 
 class TestingConfig(BaseModel):

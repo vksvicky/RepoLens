@@ -198,6 +198,11 @@ class ComplexityBlock(BaseModel):
     maxCognitive: int = Field(ge=0, default=0)
     p95Cyclomatic: int = Field(ge=0, default=0)
     p95Cognitive: int = Field(ge=0, default=0)
+    # Older reports omit these. The defaults match [complexity] in the example config.
+    hotspotLimit: int = Field(ge=0, le=50, default=10)
+    topNAiExplanations: int = Field(ge=0, le=10, default=5)
+    cyclomaticHigh: int = Field(ge=11, le=50, default=20)
+    cognitiveHigh: int = Field(ge=16, le=100, default=25)
     hotspots: list[ComplexityHotspot] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
 

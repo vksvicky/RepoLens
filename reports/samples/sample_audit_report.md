@@ -121,12 +121,16 @@ The model wrote these. They do not change Critical, High, Medium, or Low.
 | Metric | Value | Rule / Status |
 |--------|------:|---------------|
 | Functions analysed | 412 | complexity.enabled = true |
+| Hotspot limit | 10 | complexity.hotspot_limit |
+| Sent to the model | 5 | complexity.top_n_ai_explanations |
+| Cyclomatic High cutoff | 20 | complexity.cyclomatic_high |
+| Cognitive High cutoff | 25 | complexity.cognitive_high |
 | Medium (cyclo 11–20 or cog 16–25) | 9 | Informational — does not enter Plan to fix or fail gate |
 | Above High (cyclo > 20 or cog > 25) | 0 | Pass — rows above this enter Plan to fix |
 | Max cyclomatic | 18 | High cutoff > 20 (Pass) |
 | Max cognitive | 24 | High cutoff > 25 (Pass) |
 
-### Top complexity hotspots
+### Highest cognitive scores
 
 | File | Function | Line | Cyclomatic | Cognitive | Band |
 |------|----------|-----:|----------:|----------:|------|
