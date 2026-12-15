@@ -70,6 +70,35 @@ def test_collapsed_duplicates_note_only_when_tools_overlap() -> None:
     assert format_collapsed_duplicates(notes_only) is None
 
 
+def test_collapsed_duplicates_stay_quiet_when_no_critical_or_high_remains() -> None:
+    """A leftover raw tally is not already counted when Critical and High are empty."""
+    medium = Issue(
+        severity=Severity.MEDIUM,
+        priority="P2",
+        category="heuristic.mega_file",
+        file="src/repolens/report_html.py",
+        line=1,
+        title="Mega-file: src/repolens/report_html.py has 553 lines",
+        explanation="The file is long.",
+        impact="harder to change",
+        recommendedFix="split",
+        codeExample="x = 1\n",
+        source="heuristic",
+    )
+    report = FindingReport(
+        confidence=76,
+        summary=Summary(critical=0, high=0, medium=2, low=0),
+        rawCriticalHighCount=2,
+        rawTotalFindings=12,
+        issues=[medium],
+    )
+    assert format_collapsed_duplicates(report) is None
+    md = render_markdown(report, mode="review", commit_go="go", push_go="no-go")
+    assert "Same issue, counted once" not in md
+    html = render_full_report_html(report, markdown=md)
+    assert "Same issue, counted once" not in html
+
+
 def test_render_markdown_mentions_merge_without_a_combined_severity() -> None:
     report = FindingReport(
         confidence=60,

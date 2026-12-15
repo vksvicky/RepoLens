@@ -224,6 +224,54 @@ def test_area_row_carries_its_audit_percentage() -> None:
     assert "Gate confidence" in text
 
 
+def test_open_questions_are_named_beside_the_band_score() -> None:
+    from repolens.report import render_markdown
+    from repolens.schema import CoverageBlock, FindingReport, Summary
+
+    report = FindingReport(
+        confidence=76,
+        summary=Summary(),
+        securityAuditConfidence=88,
+        reliabilityAuditConfidence=95,
+        architectureAuditConfidence=76,
+        coverage=CoverageBlock(
+            missed=[
+                "arch.ci_durability",
+                "arch.documentation",
+                "arch.iac_cloud",
+                "arch.licensing",
+            ]
+        ),
+    )
+    text = _summary_text(report)
+    assert "76% — 4 open questions lower this score." in text
+    architecture = text.split("Architecture", 1)[1].split("Project", 1)[0]
+    assert "Nothing in this area" not in architecture
+    assert "Read the open questions." in architecture
+    assert "CI/CD & release durability" not in text
+    md = render_markdown(report, mode="review", commit_go="n/a", push_go="n/a")
+    assert (
+        "4 open questions lower this score: "
+        "CI/CD & release durability, Documentation & onboarding, "
+        "IaC / cloud misconfig, Licensing & compliance."
+    ) in md
+    assert "Each open question in a band lowers that band by 4 points" in md
+
+
+def test_one_open_question_uses_the_singular() -> None:
+    from repolens.schema import CoverageBlock, FindingReport, Summary
+
+    report = FindingReport(
+        confidence=96,
+        summary=Summary(),
+        architectureAuditConfidence=96,
+        coverage=CoverageBlock(missed=["arch.documentation"]),
+    )
+    text = _summary_text(report)
+    assert "96% — 1 open question lowers this score." in text
+    assert "Documentation & onboarding" not in text
+
+
 def test_unlisted_counts_keep_the_audit_rows() -> None:
     from repolens.schema import FindingReport, Summary
 

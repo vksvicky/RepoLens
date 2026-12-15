@@ -58,7 +58,7 @@ def _count_phrase(count: int, singular: str, plural: str) -> str:
     return f"{count} {plural}"
 
 
-def _next_step(blocking: int, confirmed: int, notes: int) -> str:
+def _next_step(blocking: int, confirmed: int, notes: int, open_count: int) -> str:
     if blocking and notes:
         return "Fix the confirmed Critical or High items and read the notes"
     if blocking:
@@ -69,7 +69,8 @@ def _next_step(blocking: int, confirmed: int, notes: int) -> str:
         return "Read the confirmed items. They do not fail the release."
     if notes:
         return "Read the notes. They do not hold the release."
-    return "Nothing in this area"
+    opened = "Read the open questions. They lower this score and are not findings."
+    return opened if open_count else "Nothing in this area"
 
 
 def _area_rows(report: FindingReport) -> tuple[AreaRow, AreaRow, AreaRow]:
@@ -83,7 +84,12 @@ def _area_rows(report: FindingReport) -> tuple[AreaRow, AreaRow, AreaRow]:
             for issue in issues
             if issue.source != "llm" and issue.severity.value in {"CRITICAL", "HIGH"}
         )
-        rows.append(AreaRow(label, confirmed, notes, _next_step(blocking, confirmed, notes)))
+        missed = report.coverage.missed if report.coverage is not None else ()
+        prefix = {"Security": "sec.", "Reliability": "rel.", "Architecture": "arch."}[label]
+        open_count = sum(cid.startswith(prefix) for cid in missed)
+        rows.append(
+            AreaRow(label, confirmed, notes, _next_step(blocking, confirmed, notes, open_count))
+        )
     return (rows[0], rows[1], rows[2])
 
 

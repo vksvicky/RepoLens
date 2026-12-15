@@ -192,9 +192,7 @@ def test_scanner_math_names_suppressed_and_dropped_rows() -> None:
         ],
         securityAuditConfidence=90,
     )
-    assert format_collapsed_duplicates(report) == (
-        "4 extra reports of issues already counted above"
-    )
+    assert format_collapsed_duplicates(report) is None
     assert "not retained" not in (format_collapsed_duplicates(report) or "")
     ignored = FindingReport(
         confidence=90,

@@ -311,13 +311,16 @@ _AREA_CONFIDENCE = {
 
 def _work_line(row, report: FindingReport) -> str:
     from repolens.report_brief import _count_phrase
+    from repolens.report_metrics import open_question_count_clause
 
     confirmed = _count_phrase(row.confirmed, "confirmed item", "confirmed items")
     notes = _count_phrase(row.notes, "review note", "review notes")
     field = _AREA_CONFIDENCE.get(row.area)
     value = getattr(report, field) if field else None
     score = "not run" if value is None else f"{value}%"
-    return f"{score}. {confirmed}, {notes}. {row.action}"
+    clause = open_question_count_clause(report, row.area)
+    head = f"{score} — {clause}" if clause else score
+    return f"{head}. {confirmed}, {notes}. {row.action}"
 
 
 def _add_work_rows(table: Table, report: FindingReport) -> str:

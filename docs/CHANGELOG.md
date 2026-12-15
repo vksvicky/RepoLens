@@ -20,12 +20,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- "Same issue, counted once" appears only when a confirmed Critical or High item is still in the report. A leftover scanner tally does not claim extra copies of an issue the reader cannot see. `schemaVersion` stays `1.0`.
 - Chart labels, the collapsed-section count, and a review-note chip use the page text color, so they stay readable when the report is in dark mode. `schemaVersion` stays `1.0`.
 - An inventory contradiction moves that checklist id out of Out of scope and into Open, with “Inventory contradicts N/A.” as the reason. Review completeness no longer counts that false N/A as closed. `schemaVersion` stays `1.0`.
 - Two model notes on the same file and line collapse to one when one title is a prefix of the other. The checklist category (`sec.`, `rel.`, or `arch.`) stays. An invented category does not replace it. Identical titles stay so the later rename can still tell them apart. A model note still cannot replace a confirmed finding.
 
 ### Changed
 
+- A band score says how many open questions lowered it. The written report names those questions on the same row as the percentage. The terminal gives the count and leaves the names under Review questions. Each open question lowers that band by 4 points. A confirmed Medium does not. The gate formula is unchanged. `schemaVersion` stays `1.0`.
 - The terminal summary puts each area's audit percentage on that area's row. Security, Reliability, and Architecture no longer repeat as separate percentage rows. Gate confidence stays its own row. `schemaVersion` stays `1.0`.
 - Each rank in the summary states the release result in the same phrase. A confirmed Medium reads “2 Medium — does not fail the release.” A model rank reads “1 High, 4 Medium — does not fail the release.” The terminal shows those as two rows, Confirmed and Model rank. Only a confirmed Critical or High fails the release. The gate formula is unchanged. `schemaVersion` stays `1.0`.
 - The complexity chart names the configuration titles it uses: `complexity.hotspot_limit`, `complexity.top_n_ai_explanations`, `complexity.cyclomatic_high`, and `complexity.cognitive_high`. The last two are the High cutoffs (defaults 20 and 25). The chart line is `complexity.cognitive_high`. `schemaVersion` stays `1.0`.

@@ -6,6 +6,42 @@ from repolens.schema import FindingReport, Severity
 
 _GATE_SEVERITIES = {Severity.CRITICAL, Severity.HIGH}
 
+_AREA_PREFIX = {
+    "Security": "sec.",
+    "Reliability": "rel.",
+    "Architecture": "arch.",
+}
+
+
+def _open_titles(report: FindingReport, area: str) -> list[str]:
+    prefix = _AREA_PREFIX.get(area)
+    coverage = report.coverage
+    if prefix is None or coverage is None:
+        return []
+    from repolens.coverage import checklist_title
+
+    return [checklist_title(cid) for cid in coverage.missed if cid.startswith(prefix)]
+
+
+def open_question_count_clause(report: FindingReport, area: str) -> str:
+    """How many open questions lowered this band, without repeating their names."""
+    titles = _open_titles(report, area)
+    if not titles:
+        return ""
+    count = len(titles)
+    noun = "question" if count == 1 else "questions"
+    verb = "lowers" if count == 1 else "lower"
+    return f"{count} open {noun} {verb} this score"
+
+
+def open_question_clause(report: FindingReport, area: str) -> str:
+    """The open questions that lowered this band, named for the written report."""
+    brief = open_question_count_clause(report, area)
+    titles = _open_titles(report, area)
+    if not brief:
+        return ""
+    return f"{brief}: {', '.join(titles)}"
+
 
 def format_collapsed_duplicates(report: FindingReport) -> str | None:
     """Extra scanner reports of an issue already in Critical and High.
@@ -15,6 +51,9 @@ def format_collapsed_duplicates(report: FindingReport) -> str | None:
     repeated.
     """
     unique = report.summary.critical + report.summary.high
+    # Nothing in Critical and High means nothing was counted above.
+    if unique == 0:
+        return None
     raw = report.rawCriticalHighCount
     if raw is None or raw <= unique:
         return None
@@ -117,27 +156,38 @@ def _why_link(reasons: list[str]) -> str:
     return " [Why](#why-a-score-is-low)"
 
 
+def _band_meaning(report: FindingReport, area: str, plain: str) -> str:
+    clause = open_question_clause(report, area)
+    if not clause:
+        return plain
+    return f"{clause}. A confirmed Medium or Low does not."
+
+
 def _metrics_band_rows(report: FindingReport, reasons: list[str]) -> list[str]:
     rows: list[str] = []
     why = _why_link(reasons)
-    if report.securityAuditConfidence is not None:
-        rows.append(
-            f"| Security audit confidence | {report.securityAuditConfidence}% | "
-            "Security checklist plus Critical/High security findings."
-            f"{why} |"
-        )
-    if report.reliabilityAuditConfidence is not None:
-        rows.append(
-            f"| Reliability audit confidence | {report.reliabilityAuditConfidence}% | "
-            "Reliability checklist plus Critical/High reliability findings."
-            f"{why} |"
-        )
-    if report.architectureAuditConfidence is not None:
-        rows.append(
-            f"| Architecture audit confidence | {report.architectureAuditConfidence}% | "
-            "Architecture checklist plus Critical/High architecture findings."
-            f"{why} |"
-        )
+    bands = (
+        (
+            "Security",
+            report.securityAuditConfidence,
+            "Security checklist plus Critical/High security findings.",
+        ),
+        (
+            "Reliability",
+            report.reliabilityAuditConfidence,
+            "Reliability checklist plus Critical/High reliability findings.",
+        ),
+        (
+            "Architecture",
+            report.architectureAuditConfidence,
+            "Architecture checklist plus Critical/High architecture findings.",
+        ),
+    )
+    for area, score, plain in bands:
+        if score is None:
+            continue
+        meaning = _band_meaning(report, area, plain)
+        rows.append(f"| {area} audit confidence | {score}% | {meaning}{why} |")
     collapsed = format_collapsed_duplicates(report)
     if collapsed is not None:
         rows.append(
@@ -157,9 +207,10 @@ def _metrics_why_low_section(reasons: list[str]) -> list[str]:
         "",
         "### How these % are calculated",
         "",
-        "- **Gate** is the lowest band. A missed checklist id lowers that band once.",
-        "- **Security, reliability, and architecture** drop when that band has "
-        "a missed checklist id or a Critical/High finding.",
+        "- **Gate** is the lowest band. Each open question in a band lowers that "
+        "band by 4 points, and the band row names those questions.",
+        "- **Security, reliability, and architecture** also drop for a confirmed "
+        "Critical or High in that band.",
         "- Medium and Low findings do not change these percentages.",
         "- Each unanswered question is explained under [Review questions](#review-questions).",
         "- Full arithmetic: RepoLens `docs/faq.md` → *What do report metrics mean?*",
