@@ -2,21 +2,31 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 
 from repolens.schema import Issue, Severity
 
-_BEFORE_LAUNCH = frozenset({"immediately", "before launch"})
-_IF_TIME = frozenset({"after launch", "if time permits"})
+_LINK = re.compile(r"\[([^\]]+)\]\([^)]+\)")
+
+
+def _plain_links(text: str) -> str:
+    """JSON audience lines keep the words and drop the Markdown link syntax."""
+    return _LINK.sub(r"\1", text)
+
+
+def audience_fix_phrase(blocking: int, named: int, where: str) -> str:
+    """Name blockers as launch work, and Medium or Low as non-blocking."""
+    if blocking > 0:
+        noun = "fix" if blocking == 1 else "fixes"
+        return f"{blocking} confirmed {noun} before launch{where}"
+    noun = "item" if named == 1 else "items"
+    verb = "does not" if named == 1 else "do not"
+    return f"{named} confirmed {noun}{where}, which {verb} fail the release"
 
 
 def _plan_bucket(issue: Issue) -> str:
-    """Same split Plan to fix uses: before launch, or later."""
-    timing = issue.fixTiming
-    if timing in _BEFORE_LAUNCH:
-        return "before"
-    if timing in _IF_TIME:
-        return "later"
+    """Critical and High fail the release. Medium and Low do not."""
     if issue.severity in {Severity.CRITICAL, Severity.HIGH}:
         return "before"
     return "later"

@@ -64,7 +64,11 @@ def _issue(hit: _PackFinding) -> Issue:
         recommendedFix=hit.fix,
         codeExample=hit.example,
         source="heuristic",
-        fixTiming="before launch",
+        fixTiming=(
+            "before launch"
+            if hit.severity in {Severity.CRITICAL, Severity.HIGH}
+            else "if time permits"
+        ),
     )
     if hit.severity in {Severity.CRITICAL, Severity.HIGH}:
         kwargs["impact"] = (

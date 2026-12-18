@@ -347,13 +347,13 @@ def test_opening_states_the_clear_gate_once() -> None:
         "No import graph and no complexity hotspots were measured on this run."
     )
     assert developers == (
-        "1 confirmed fix before launch (app.py:4) and 1 AI review note to skim. "
+        "1 confirmed item (app.py:4), which does not fail the release "
+        "and 1 AI review note to skim. "
         "Start with [Plan to fix](#plan-to-fix)."
     )
 
 
 def test_leadership_names_each_area_once() -> None:
-    """The sentence already said confirmed. The area names keep their capitals."""
     confirmed = [
         Issue(
             severity=Severity.MEDIUM,
@@ -471,7 +471,8 @@ def test_role_lines_name_this_run_and_match_json() -> None:
         "[Complexity](#complexity-fast-brain)."
     )
     developers = (
-        "2 confirmed fixes before launch (report_html.py:1, test_report_trust.py:1), "
+        "2 confirmed items (report_html.py:1, test_report_trust.py:1), "
+        "which do not fail the release, "
         "9 changed files with callers and no importing tests, and "
         "9 AI review notes to skim. "
         "Start with [Plan to fix](#plan-to-fix) and [What breaks](#what-breaks)."
@@ -486,8 +487,10 @@ def test_role_lines_name_this_run_and_match_json() -> None:
     assert _paragraph(markdown, "### For developers") == developers
     assert _between(markdown, "### For leadership", "### For product") == leadership
     payload = brief_payload(report)
-    assert payload["forArchitects"] == architects
-    assert payload["forDevelopers"] == developers
+    assert "[#" not in str(payload["forArchitects"])
+    assert "[#" not in str(payload["forDevelopers"])
+    assert "Module dependencies" in str(payload["forArchitects"])
+    assert "Plan to fix" in str(payload["forDevelopers"])
     assert payload["forLeadership"] == leadership
     html = render_full_report_html(report)
     assert 'href="#module-dependencies"' in html

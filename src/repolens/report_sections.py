@@ -429,13 +429,17 @@ def _sca_bits(issue: Issue) -> list[str]:
     return pkg_bits
 
 
+_OMITTED_EXAMPLE = "// Model omitted codeExample — verify manually."
+
+
 def _append_issue_example(issue: Issue, block: list[str]) -> None:
     from repolens.report import render_code_example_fenced
 
-    if issue.codeExample.strip():
-        block.append("- **Code example:**")
-        block.append("")
-        block.extend(render_code_example_fenced(issue.codeExample))
+    example = issue.codeExample.strip()
+    if not example or example == _OMITTED_EXAMPLE:
+        if issue.severity in {Severity.CRITICAL, Severity.HIGH} and example != _OMITTED_EXAMPLE:
+            block.append("- **Code example:** _MISSING (invalid for Critical/High)_")
         return
-    if issue.severity in {Severity.CRITICAL, Severity.HIGH}:
-        block.append("- **Code example:** _MISSING (invalid for Critical/High)_")
+    block.append("- **Code example:**")
+    block.append("")
+    block.extend(render_code_example_fenced(issue.codeExample))

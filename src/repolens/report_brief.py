@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from repolens.plan_tiers import _plan_bucket
+from repolens.plan_tiers import _plain_links, _plan_bucket, audience_fix_phrase
 from repolens.schema import FindingReport
 
 _SEVERITY_ORDER = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
+
 
 _AREAS = (
     ("P1", "Security", "Security"),
@@ -293,22 +294,18 @@ def _place(issue: object) -> str:
 
 
 def _for_developers(report: FindingReport) -> str:
-    before = [
-        issue
-        for issue in report.issues
-        if issue.source != "llm" and _plan_bucket(issue) == "before"
-    ]
-    shown = [_place(issue) for issue in before[:3]]
-    extra = len(before) - len(shown)
+    confirmed = [issue for issue in report.issues if issue.source != "llm"]
+    blocking = [issue for issue in confirmed if _plan_bucket(issue) == "before"]
+    named = blocking or confirmed
+    shown = [_place(issue) for issue in named[:3]]
+    extra = len(named) - len(shown)
     where = ""
     if shown:
         listed = ", ".join(shown)
         if extra:
             listed += f" (+{extra} more)"
         where = f" ({listed})"
-    bits = [
-        f"{_count_phrase(len(before), 'confirmed fix', 'confirmed fixes')} before launch{where}"
-    ]
+    bits = [audience_fix_phrase(len(blocking), len(named), where)]
     block = report.whatBreaks if isinstance(report.whatBreaks, dict) and report.whatBreaks else None
     if block is not None:
         gap = len(block.get("callersWithoutTests") or [])
@@ -491,8 +488,8 @@ def brief_payload(report: FindingReport) -> dict[str, object]:
             }
             for row in brief.for_product
         ],
-        "forArchitects": brief.for_architects,
-        "forDevelopers": brief.for_developers,
+        "forArchitects": _plain_links(brief.for_architects),
+        "forDevelopers": _plain_links(brief.for_developers),
         "releaseGate": brief.release_gate,
         "confirmedCount": sum(1 for issue in report.issues if issue.source != "llm"),
         "reviewNoteCount": sum(1 for issue in report.issues if issue.source == "llm"),

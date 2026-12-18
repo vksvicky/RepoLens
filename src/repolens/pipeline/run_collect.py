@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from datetime import UTC
 
+from repolens.adaptive import llm_pool
 from repolens.config import resolve_report_dir
 from repolens.heuristics.runner import RunHeuristics
 from repolens.pipeline.deep_exec import (
@@ -45,11 +46,7 @@ def _apply_scope_flags(state: ReviewRun) -> None:
 
 def _assign_inventory_files(state: ReviewRun, fast_inv) -> None:
     state.fast_files = fast_inv.files
-    llm_cap = state.cfg.general.max_files
-    if llm_cap <= 0:
-        state.files = list(state.fast_files)
-        return
-    state.files = list(state.fast_files[:llm_cap])
+    state.files = llm_pool(state.fast_files, state.cfg.general.max_files)
 
 
 def _announce_inventory(state: ReviewRun, fast_inv) -> None:
@@ -61,7 +58,11 @@ def _announce_inventory(state: ReviewRun, fast_inv) -> None:
     else:
         state.prog.phase(f"Fast brain inventory: {len(state.fast_files)} matched file(s)")
     llm_cap = state.cfg.general.max_files
-    if len(state.files) < len(state.fast_files):
+    packable = llm_pool(state.fast_files, 0)
+    skipped = len(state.fast_files) - len(packable)
+    if skipped:
+        state.prog.detail(f"LLM pack skips {skipped} markdown or docs/assets file(s)")
+    if llm_cap > 0 and len(state.files) < len(packable):
         state.prog.detail(
             f"Slow brain LLM pool: top {len(state.files)} by priority "
             f"(general.max_files={llm_cap}); Fast Brain heuristics use all "

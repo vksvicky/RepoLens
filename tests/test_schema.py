@@ -59,6 +59,41 @@ def test_low_may_omit_code_example() -> None:
     assert issue.severity == Severity.LOW
 
 
+def test_medium_and_low_do_not_keep_a_launch_timing() -> None:
+    medium = Issue.model_validate(
+        _issue(
+            severity="MEDIUM",
+            priority="P2",
+            fixTiming="before launch",
+            codeExample="",
+            impact="",
+        )
+    )
+    low = Issue.model_validate(
+        _issue(
+            severity="LOW",
+            priority="P3",
+            fixTiming="immediately",
+            codeExample="",
+            impact="",
+        )
+    )
+    high = Issue.model_validate(_issue(fixTiming="immediately"))
+    later = Issue.model_validate(
+        _issue(
+            severity="MEDIUM",
+            priority="P2",
+            fixTiming="after launch",
+            codeExample="",
+            impact="",
+        )
+    )
+    assert medium.fixTiming == "if time permits"
+    assert low.fixTiming == "if time permits"
+    assert high.fixTiming == "immediately"
+    assert later.fixTiming == "after launch"
+
+
 def test_provenance_command_defaults_and_roundtrip() -> None:
     block = ProvenanceBlock()
     assert block.command is None

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import math
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from repolens.config import AdaptiveConfig
 from repolens.inventory import FileEntry
@@ -147,6 +147,24 @@ def resolve_effective_timeout(
     if provider == "ollama":
         return DEFAULT_OLLAMA_TIMEOUT
     return DEFAULT_LLM_TIMEOUT
+
+
+def skips_llm_pack(relative: str) -> bool:
+    """Markdown and preview assets are not code for the model to review."""
+    rel = relative.replace("\\", "/").lstrip("/")
+    path = PurePosixPath(rel)
+    if path.suffix.lower() == ".md":
+        return True
+    parts = [part.lower() for part in path.parts]
+    return len(parts) >= 2 and parts[0] == "docs" and parts[1] == "assets"
+
+
+def llm_pool(entries: list[FileEntry], max_files: int) -> list[FileEntry]:
+    """Code files for the model. Docs do not consume a ``max_files`` slot."""
+    packable = [entry for entry in entries if not skips_llm_pack(entry.relative)]
+    if max_files <= 0:
+        return packable
+    return packable[:max_files]
 
 
 def select_pack_paths(

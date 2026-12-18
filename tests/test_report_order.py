@@ -89,16 +89,43 @@ def test_plan_groups_confirmed_work_by_timing(tmp_path) -> None:
     )
     text = _render(report)
     plan = text.split("## Plan to fix", 1)[1].split("## What breaks", 1)[0]
-    assert "### Fix before launch" in plan
+    assert "### Fix before launch" not in plan
     assert "Split the mega file" in plan
     assert "### If time permits" in plan
     assert "Name the magic number" in plan
     assert "No concurrency issues detected" not in plan
     assert "Quick wins:" not in plan
-    assert plan.index("### Fix before launch") < plan.index("### If time permits")
+    assert plan.index("Split the mega file") < plan.index("Name the magic number")
     payload = json.loads(write_json_report(report, tmp_path).read_text(encoding="utf-8"))
     assert payload["schemaVersion"] == "1.0"
     assert {issue["priority"] for issue in payload["issues"]} <= {"P1", "P2", "P3"}
+
+
+def test_medium_timing_does_not_read_as_a_launch_block() -> None:
+    medium = _issue(title="Split the mega file", fixTiming="before launch")
+    high = _issue(
+        title="Open redirect",
+        severity="HIGH",
+        priority="P1",
+        category="sec.example",
+        fixTiming="before launch",
+        impact="A user can be sent off site.",
+        codeExample="return redirect(url)\n",
+    )
+    report = FindingReport(
+        confidence=40,
+        summary=Summary(high=1, medium=1),
+        issues=[medium, high],
+    )
+    text = _render(report)
+    plan = text.split("## Plan to fix", 1)[1].split("\n## ", 1)[0]
+    before = plan.split("### Fix before launch", 1)[1].split("### If time permits", 1)[0]
+    later = plan.split("### If time permits", 1)[1]
+    assert "Open redirect" in before
+    assert "Split the mega file" not in before
+    assert "Split the mega file" in later
+    assert "Only a confirmed Critical or High fails the release." in plan
+    assert "A confirmed Medium or Low does not." in plan
 
 
 def test_bad_fix_timing_still_lands_in_a_group() -> None:

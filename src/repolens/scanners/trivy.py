@@ -50,8 +50,9 @@ def _vulnerability_issue(target: str, vuln: dict[str, Any]) -> Issue:
     fixed = str(vuln.get("FixedVersion") or "").strip()
     installed = str(vuln.get("InstalledVersion") or "").strip()
     desc = str(vuln.get("Description") or title)
+    severity = _severity(str(vuln.get("Severity") or ""))
     return Issue(
-        severity=_severity(str(vuln.get("Severity") or "")),
+        severity=severity,
         priority="P1",
         category="trivy",
         file=target,
@@ -63,12 +64,16 @@ def _vulnerability_issue(target: str, vuln: dict[str, Any]) -> Issue:
         codeExample=(
             f"# Upgrade {pkg}" + (f" to {fixed}" if fixed else "") + f"\n# Advisory: {vuln_id}"
         ),
-        fixTiming="before launch",
         cwe=None,
         packageName=pkg,
         installedVersion=installed or None,
         fixedVersion=fixed or None,
         advisoryId=vuln_id,
+        fixTiming=(
+            "before launch"
+            if severity in {Severity.CRITICAL, Severity.HIGH}
+            else "if time permits"
+        ),
     )
 
 
@@ -88,8 +93,9 @@ def _misconfig_issue(target: str, mis: dict[str, Any]) -> Issue:
     title = str(mis.get("Title") or mis_id)
     desc = str(mis.get("Description") or title)
     url = str(mis.get("PrimaryURL") or "").strip()
+    severity = _severity(str(mis.get("Severity") or ""))
     return Issue(
-        severity=_severity(str(mis.get("Severity") or "")),
+        severity=severity,
         priority="P1",
         category="trivy",
         file=target,
@@ -102,7 +108,11 @@ def _misconfig_issue(target: str, mis: dict[str, Any]) -> Issue:
             f"# Fix misconfiguration {mis_id} in {target}\n"
             f"# Follow scanner guidance" + (f": {url}" if url else "")
         ),
-        fixTiming="before launch",
+        fixTiming=(
+            "before launch"
+            if severity in {Severity.CRITICAL, Severity.HIGH}
+            else "if time permits"
+        ),
     )
 
 

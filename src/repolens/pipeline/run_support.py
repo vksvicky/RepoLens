@@ -433,6 +433,11 @@ def _execute_review_body(state):
         _apply_git_diff_scope(state)
         _apply_triage_routing(state)
         if not state.triage_bypassed:
+            from repolens.adaptive import skips_llm_pack
+
+            state.llm_files = [
+                entry for entry in state.llm_files if not skips_llm_pack(entry.relative)
+            ]
             if not state.llm_files:
                 _reuse_or_skip_llm(state)
             else:

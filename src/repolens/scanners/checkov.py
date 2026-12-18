@@ -73,9 +73,10 @@ def parse_checkov_report(
             except (TypeError, ValueError):
                 line = 1
         guideline = str(item.get("guideline") or "").strip()
+        severity = _severity(str(item.get("severity") or ""))
         issues.append(
             Issue(
-                severity=_severity(str(item.get("severity") or "")),
+                severity=severity,
                 priority="P1",
                 category="checkov",
                 file=file_path or "unknown",
@@ -91,7 +92,11 @@ def parse_checkov_report(
                     f"# Fix Checkov finding {check_id}\n"
                     f"# File: {file_path}" + (f"\n# Guideline: {guideline}" if guideline else "")
                 ),
-                fixTiming="before launch",
+                fixTiming=(
+                    "before launch"
+                    if severity in {Severity.CRITICAL, Severity.HIGH}
+                    else "if time permits"
+                ),
             )
         )
     return issues

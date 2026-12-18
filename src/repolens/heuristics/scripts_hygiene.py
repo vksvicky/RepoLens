@@ -69,7 +69,7 @@ def script_credential_issues(entry: FileEntry, text: str) -> list[Issue]:
                 "Load credentials from macOS keychain, 1Password CLI, or another "
                 "secret manager; document the retrieval steps next to the script."
             ),
-            fixTiming="before launch" if severity == Severity.MEDIUM else "if time permits",
+            fixTiming="if time permits",
         )
     ]
 

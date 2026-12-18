@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from repolens.adaptive import llm_pool
 from repolens.config import RepoLensConfig
 from repolens.deep import DeepPass, estimate_outline_chars, plan_deep_passes
 from repolens.deep_plan import PlanDeepPasses
@@ -108,8 +109,7 @@ def _plan_forecast_passes(
         skip_globs=cfg.deep.skip_paths,
     )
     fast_files = list(inv.files)
-    llm_cap = cfg.general.max_files
-    llm_files = fast_files if llm_cap <= 0 else fast_files[:llm_cap]
+    llm_files = llm_pool(fast_files, cfg.general.max_files)
     heur = run_heuristics(RunHeuristics(
         root=root,
         entries=fast_files,

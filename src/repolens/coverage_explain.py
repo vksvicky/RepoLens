@@ -22,7 +22,8 @@ _BAND_PASS = {
 }
 
 _FIX_POINTER = (
-    "Findings under P1, P2, and P3 are the changes that make the product more secure and stable."
+    "Findings under Security, Reliability, and Architecture are the changes "
+    "that make the product more secure and stable."
 )
 
 # The title alone does not say which scores the question asked for.
@@ -157,7 +158,7 @@ def explain_answered(cid: str, issues: Iterable[Issue]) -> str:
     label = _question_label(cid)
     issue = _finding_for(cid, issues)
     if issue is None:
-        return f"{label}. A finding in this report covers this question. Apply its recommended fix."
+        return f"{label}. No finding in this report covers this question."
     return f"{label}. See “{issue.title}” under {issue.priority} and apply its recommended fix."
 
 

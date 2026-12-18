@@ -309,7 +309,8 @@ def test_plan_to_fix_splits_quick_wins_from_structural_work() -> None:
         issues=[secret, mega],
     )
     text = "\n".join(plan_to_fix_lines(report))
-    assert "### Fix before launch" in text
+    assert "### If time permits" in text
+    assert "### Fix before launch" not in text
     assert text.index("Gitignore is missing") < text.index("Mega file")
     assert "Quick wins:" not in text
     assert "Structural:" not in text

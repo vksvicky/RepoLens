@@ -83,7 +83,7 @@ def mega_issues_for_text(
                 "Single responsibility: a file this long is often more than one job. "
                 "Separating those jobs is one option, if it matches how this package is organized."
             ),
-            fixTiming="before launch",
+            fixTiming="if time permits",
         )
     ]
 

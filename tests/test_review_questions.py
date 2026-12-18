@@ -121,6 +121,38 @@ def test_contradicted_na_is_an_open_question() -> None:
     assert "sec.config_env" not in scope_block
 
 
+def test_dropped_finding_is_not_described_as_still_in_the_report() -> None:
+    report = FindingReport(
+        confidence=80,
+        summary=Summary(),
+        issues=[
+            _question_issue(
+                category="heuristic.mega_file",
+                title="Mega-file: src/repolens/report_html.py has 553 lines",
+                priority="P2",
+            ),
+            _question_issue(
+                category="arch.dry",
+                title="Repeated block",
+                priority="P3",
+            ),
+        ],
+        coverage=CoverageBlock(
+            covered=["arch.readability_complexity", "arch.solid_srp", "arch.dry"]
+        ),
+    )
+    text = render_markdown(report, mode="review", commit_go="n/a", push_go="n/a")
+    assert "A finding in this report covers this question" not in text
+    tied = text.split("### Tied to a finding", 1)[1].split("### ", 1)[0]
+    assert "arch.dry" in tied
+    assert "Repeated block" in tied
+    assert "arch.readability_complexity" not in tied
+    assert "arch.solid_srp" not in tied
+    assert "No finding in this report covers this question." in text
+    for cid in ("arch.readability_complexity", "arch.solid_srp"):
+        assert cid in text
+
+
 def test_sample_report_uses_the_band_names_and_review_questions() -> None:
     root = Path(__file__).resolve().parents[1]
     sample = (root / "reports/samples/sample_audit_report.md").read_text(encoding="utf-8")

@@ -111,6 +111,16 @@ class Issue(BaseModel):
                 raise ValueError("Critical/High findings require non-empty codeExample")
         return self
 
+    @model_validator(mode="after")
+    def align_nonblocking_timing(self) -> Issue:
+        """A Medium or Low does not fail the release, so the card cannot say launch."""
+        if self.severity in {Severity.MEDIUM, Severity.LOW} and self.fixTiming in {
+            "immediately",
+            "before launch",
+        }:
+            self.fixTiming = "if time permits"
+        return self
+
 
 class Summary(BaseModel):
     """Severity counts are confirmed items only. Review notes are a separate count."""

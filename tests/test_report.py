@@ -29,6 +29,28 @@ from repolens.schema import (
 )
 
 
+def test_omitted_code_example_does_not_render_a_fence() -> None:
+    issue = Issue(
+        severity=Severity.HIGH,
+        priority="P2",
+        category="arch.security",
+        file="src/repolens/heuristics/transport_tls.py",
+        line=1,
+        title="Insecure HTTP or weak TLS setting",
+        explanation="The check misses an edge.",
+        impact="A weak setting can be overlooked.",
+        recommendedFix="Check the remaining cases.",
+        codeExample="// Model omitted codeExample — verify manually.\n",
+        source="llm",
+    )
+    report = FindingReport(confidence=80, summary=Summary(), issues=[issue])
+    text = render_markdown(report, mode="review", commit_go="n/a", push_go="n/a")
+    card = text.split("### Reliability · High · Insecure HTTP", 1)[1].split("\n## ", 1)[0]
+    assert "Why: The check misses an edge." in card
+    assert "Code example" not in card
+    assert "```" not in card
+
+
 def test_issue_heading_names_the_band_and_the_seriousness() -> None:
     issue = Issue(
         severity="MEDIUM",
@@ -50,7 +72,7 @@ def test_issue_heading_names_the_band_and_the_seriousness() -> None:
     issue_md = text.split("### Security · Medium · Hardcoded API key", 1)[1].split("\n## ", 1)[0]
     assert "`ci.yml:4` · Confirmed (heuristic) · heuristic.gitignore_secrets" in issue_md
     assert "Why: A key is written in the workflow." in issue_md
-    assert "Fix: Read the key from the CI secret store. (before launch)." in issue_md
+    assert "Fix: Read the key from the CI secret store. (if time permits)." in issue_md
     assert "- **Band:**" not in issue_md
     assert "- **Seriousness:**" not in issue_md
     assert "- **Kind:**" not in issue_md
@@ -310,7 +332,8 @@ def _assert_formula_scores(text: str) -> None:
 def _assert_formula_checklist(text: str) -> None:
     assert "| Duration | 1h 12m 17s |" in text
     assert "| Duration | 4337" not in text
-    assert "### Tied to a finding" in text
+    assert "### No finding in this report" in text
+    assert "No finding in this report covers this question." in text
     assert "Injection & unsafe code (sec.injection)" in text
     assert "### Out of scope" in text
     assert "XSS / CSRF / web surface (sec.xss_csrf)" in text

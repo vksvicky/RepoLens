@@ -93,6 +93,17 @@ def test_security_prefix_p1_stays() -> None:
     assert out[0].priority == "P1"
 
 
+def test_rel_category_filed_as_architecture_moves_to_reliability() -> None:
+    out = coerce_issue_bands(
+        [
+            _issue(priority="P3", category="rel.edge_cases"),
+            _issue(priority="P2", category="rel.logging"),
+            _issue(priority="P3", category="arch.dry"),
+        ]
+    )
+    assert [issue.priority for issue in out] == ["P2", "P2", "P3"]
+
+
 def test_sec_category_filed_below_p1_is_lifted() -> None:
     out = coerce_issue_bands(
         [

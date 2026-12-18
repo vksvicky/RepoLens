@@ -33,7 +33,7 @@ changes the gate verdict._
 
 ## Plan to fix
 
-Work to do next. Fix before launch is the confirmed work for this release. If time permits is confirmed work that can wait. Complexity rows are functions Fast Brain measured above its threshold.
+Work to do next. Fix before launch is a confirmed Critical or High. Only a confirmed Critical or High fails the release. If time permits is a confirmed Medium or Low. A confirmed Medium or Low does not. Complexity rows are functions Fast Brain measured above its threshold.
 
 ### Fix before launch
 

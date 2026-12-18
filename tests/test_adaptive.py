@@ -66,6 +66,25 @@ def test_recommend_timeout_cold_heuristic() -> None:
     assert cold <= 3600
 
 
+def _named(relative: str) -> FileEntry:
+    return FileEntry(path=Path(relative), relative=relative, size=1, priority_band=3)
+
+
+def test_llm_pool_keeps_code_and_skips_docs() -> None:
+    from repolens.adaptive import llm_pool
+
+    entries = [
+        _named("docs/CHANGELOG.md"),
+        _named("docs/ci.md"),
+        _named("docs/assets/concepts/preview.html"),
+        _named("README.md"),
+        _named("src/app.py"),
+        _named("web/index.html"),
+    ]
+    pool = llm_pool(entries, max_files=1)
+    assert [entry.relative for entry in pool] == ["src/app.py"]
+
+
 def test_fingerprint_sha_stable(tmp_path: Path) -> None:
     e = _entry(tmp_path, "x.py", "abc\n")
     rows = fingerprint_rows_from_entries([e])

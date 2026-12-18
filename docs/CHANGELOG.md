@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A checklist question stays out of Tied to a finding when no surviving finding maps to it. The row says no finding in this report covers that question. `schemaVersion` stays `1.0`.
 - "Same issue, counted once" appears only when a confirmed Critical or High item is still in the report. A leftover scanner tally does not claim extra copies of an issue the reader cannot see. `schemaVersion` stays `1.0`.
 - Chart labels, the collapsed-section count, and a review-note chip use the page text color, so they stay readable when the report is in dark mode. `schemaVersion` stays `1.0`.
 - An inventory contradiction moves that checklist id out of Out of scope and into Open, with “Inventory contradicts N/A.” as the reason. Review completeness no longer counts that false N/A as closed. `schemaVersion` stays `1.0`.
@@ -27,6 +28,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The model pack skips Markdown and `docs/assets` preview files, so those files do not use a `max_files` slot. A `rel.*` note is Reliability (P2), the same way a `sec.*` note is Security (P1). `schemaVersion` stays `1.0`.
+- A review note whose code example is only the omitted-example placeholder does not render that fence. A real example still does. `schemaVersion` stays `1.0`.
+- Plan to fix puts a confirmed Critical or High under Fix before launch. A confirmed Medium or Low goes under If time permits and does not fail the release. A Medium or Low card says "if time permits", including a mega-file. A launch timing on that rank is rewritten. "after launch" stays. A Critical or High keeps its timing. The JSON audience lines for architects and developers are plain text. The Markdown keeps the links. An unanswered question says Security, Reliability, and Architecture. `schemaVersion` stays `1.0`.
 - A band score says how many open questions lowered it. The written report names those questions on the same row as the percentage. The terminal gives the count and leaves the names under Review questions. Each open question lowers that band by 4 points. A confirmed Medium does not. The gate formula is unchanged. `schemaVersion` stays `1.0`.
 - The terminal summary puts each area's audit percentage on that area's row. Security, Reliability, and Architecture no longer repeat as separate percentage rows. Gate confidence stays its own row. `schemaVersion` stays `1.0`.
 - Each rank in the summary states the release result in the same phrase. A confirmed Medium reads “2 Medium — does not fail the release.” A model rank reads “1 High, 4 Medium — does not fail the release.” The terminal shows those as two rows, Confirmed and Model rank. Only a confirmed Critical or High fails the release. The gate formula is unchanged. `schemaVersion` stays `1.0`.

@@ -145,7 +145,7 @@ def _secret_issue(relative: str, lineno: int, kind: str, secret: str) -> Issue:
             "The value can land in a log sink."
         ),
         recommendedFix=(f"Redact {secret!r} before the call, or drop the call."),
-        fixTiming="before launch",
+        fixTiming="if time permits",
         source="heuristic",
     )
 
@@ -163,7 +163,7 @@ def _swallowed_issue(relative: str, lineno: int) -> Issue:
             "logs it with logger.exception or exc_info=True."
         ),
         recommendedFix=("Call logger.exception(...) or log with exc_info=True, or re-raise."),
-        fixTiming="before launch",
+        fixTiming="if time permits",
         source="heuristic",
     )
 

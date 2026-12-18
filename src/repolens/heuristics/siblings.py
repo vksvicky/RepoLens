@@ -93,7 +93,7 @@ def find_sibling_pairs(entries: list[FileEntry]) -> list[Issue]:
                     "Extract shared behaviour into a common type/helper and keep "
                     "only the verb-specific differences in thin wrappers."
                 ),
-                fixTiming="before launch",
+                fixTiming="if time permits",
             )
         )
     return issues

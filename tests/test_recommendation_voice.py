@@ -22,6 +22,7 @@ def test_a_long_file_recommends_single_responsibility(tmp_path: Path) -> None:
     fix = issue.recommendedFix.lower()
     assert "single responsibility" in fix
     assert not fix.startswith("split")
+    assert issue.fixTiming == "if time permits"
 
 
 def test_deep_nesting_recommends_keeping_it_simple(tmp_path: Path) -> None:

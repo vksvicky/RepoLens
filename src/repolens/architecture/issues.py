@@ -74,7 +74,7 @@ def fas_candidate_issues(result: GraphResult) -> list[Issue]:
                 "prefer cuts aligned with allowed_imports / hexagonal rules."
             ),
             codeExample=preview,
-            fixTiming="before launch",
+            fixTiming="if time permits",
             source="architecture",
         )
     ]

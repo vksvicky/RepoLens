@@ -371,8 +371,10 @@ def _markdown_plan(report: FindingReport) -> list[str]:
     return [
         "## Plan to fix",
         "",
-        "Work to do next. Fix before launch is the confirmed work for this release. "
-        "If time permits is confirmed work that can wait. "
+        "Work to do next. Fix before launch is a confirmed Critical or High. "
+        "Only a confirmed Critical or High fails the release. "
+        "If time permits is a confirmed Medium or Low. "
+        "A confirmed Medium or Low does not. "
         "Complexity rows are functions Fast Brain measured above its threshold.",
         "",
         *plan_to_fix_lines(report),

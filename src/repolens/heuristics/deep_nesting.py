@@ -71,7 +71,7 @@ def deep_nesting_issues(
                 "An early return or a helper is worth considering "
                 "when it makes one decision easier to follow."
             ),
-            fixTiming="before launch",
+            fixTiming="if time permits",
             source="heuristic",
         )
     ]

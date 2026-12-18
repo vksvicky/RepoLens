@@ -109,6 +109,6 @@ def find_gitignore_secret_gaps(root: Path, entries: list[FileEntry]) -> list[Iss
                 "The missing names are evidence, not a required list. "
                 "Real credentials belong in a secret manager or keychain."
             ),
-            fixTiming="before launch",
+            fixTiming="if time permits",
         )
     ]

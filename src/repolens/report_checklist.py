@@ -71,6 +71,7 @@ _CLEAN_BILL = re.compile(
 _GROUPS = (
     ("open", "Open", "{n} open"),
     ("tied", "Tied to a finding", "{n} tied to a finding"),
+    ("unmatched", "No finding in this report", "{n} with no finding in this report"),
     ("measured", "Closed by a measurement", "{n} closed by a measurement"),
     ("note", "Closed by a review note", "{n} closed by a review note"),
     ("out_of_scope", "Out of scope", "{n} marked out of scope"),
@@ -90,6 +91,7 @@ class ReviewQuestions:
     tied: tuple[QuestionRow, ...]
     measured: tuple[QuestionRow, ...]
     note: tuple[QuestionRow, ...]
+    unmatched: tuple[QuestionRow, ...]
     out_of_scope: tuple[QuestionRow, ...]
 
 
@@ -116,6 +118,7 @@ def group_review_questions(report: FindingReport) -> ReviewQuestions | None:
     missed_notes = dict(report.coverage.missedNotes) if report.coverage is not None else {}
     open_rows: list[QuestionRow] = []
     tied_rows: list[QuestionRow] = []
+    unmatched_rows: list[QuestionRow] = []
     measured_rows: list[QuestionRow] = []
     note_rows: list[QuestionRow] = []
     scope_rows: list[QuestionRow] = []
@@ -141,11 +144,11 @@ def group_review_questions(report: FindingReport) -> ReviewQuestions | None:
             )
             continue
         if issue is None:
-            tied_rows.append(
+            unmatched_rows.append(
                 QuestionRow(
                     cid,
                     title,
-                    f"{title} ({cid}). A finding in this report covers this question.",
+                    f"{title} ({cid}). No finding in this report covers this question.",
                 )
             )
             continue
@@ -169,6 +172,7 @@ def group_review_questions(report: FindingReport) -> ReviewQuestions | None:
         tuple(tied_rows),
         tuple(measured_rows),
         tuple(note_rows),
+        tuple(unmatched_rows),
         tuple(scope_rows),
     )
 

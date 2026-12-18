@@ -139,7 +139,7 @@ def transport_tls_issues(entry: FileEntry, text: str) -> list[Issue]:
                     "# Prefer https:// and TLS 1.2+\n"
                     "# ssl.TLSVersion.TLSv1_2"
                 ),
-                fixTiming="before launch",
+                fixTiming="if time permits",
                 source="heuristic",
             )
         )

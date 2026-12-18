@@ -171,7 +171,8 @@ def test_unanswered_questions_say_what_to_do() -> None:
     assert "architecture pass timed out" in timed_out
     assert "Finished passes are kept" in timed_out
     assert "longer --timeout" not in timed_out
-    assert "P1, P2, and P3" in timed_out
+    assert "Security, Reliability, and Architecture" in timed_out
+    assert "P1, P2, and P3" not in timed_out
 
 
 def test_checklist_prompt_shows_the_line_shape_without_a_sample_fact() -> None:
