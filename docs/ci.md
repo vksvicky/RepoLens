@@ -803,7 +803,15 @@ repolens review --path "$TARGET" --out "$TARGET/reports" --scanners-only \
   --format both --fail-on HIGH
 ```
 
-**Nuclei** and **OWASP ZAP** (dynamic scans of a running URL; not RepoLens scanners). RepoLens does not run Nuclei or ZAP. The scanner catalog stays Gitleaks, Semgrep, OSV, Trivy, and Checkov. A result whose location is not a file inside `$TARGET` is dropped on import.
+**Nuclei**, **OWASP ZAP**, and **AppCheck NG** test the running application. RepoLens does not run Nuclei or ZAP, and it does not run AppCheck NG or crawl a URL. The scanner catalog stays Gitleaks, Semgrep, OSV, Trivy, and Checkov. A result that points at a file inside the repository is imported as that file. A result whose location is an `http` or `https` URL is a confirmed finding labeled `(runtime)` with that URL. A location that is neither an in-repo file nor an `http` or `https` URL is still dropped.
+
+AppCheck NG writes whatever SARIF that product already exports. Point `--import-sarif` at that file:
+
+```bash
+repolens review --path "$TARGET" --out "$TARGET/reports" --scanners-only \
+  --import-sarif "$TARGET/reports/appcheck.sarif" --require-sarif-import \
+  --format both --fail-on HIGH
+```
 
 Nuclei writes SARIF with `-sarif-export`:
 

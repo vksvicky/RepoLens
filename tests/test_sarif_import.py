@@ -191,6 +191,8 @@ def test_ci_docs_import_ast_grep_kics_nuclei_and_zap() -> None:
     assert "zap.sh -cmd -autorun" in text
     assert 'import-sarif "$TARGET/reports/zap.sarif.json"' in text
     assert "RepoLens does not run Nuclei or ZAP" in text
+    assert "AppCheck NG" in text
+    assert "(runtime)" in text
 
 
 def test_sibling_docs_name_the_wave_facts() -> None:
@@ -204,6 +206,7 @@ def test_sibling_docs_name_the_wave_facts() -> None:
     for page in (scanners, which, atlas):
         assert "Nuclei" in page
         assert "ZAP" in page
+        assert "AppCheck NG" in page
     assert "imported by" in faq
     assert "one title is a prefix of the other" in faq
     assert "(imported by 3)" in sample

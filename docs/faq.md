@@ -909,7 +909,7 @@ No. Use RepoLens as a due-diligence layer **plus** tests, CI, and mature scanner
 
 ## Does RepoLens export SARIF for GitHub / Sonar?
 
-Yes (`--sarif`, Phase 6.4). Export is **anchored**: scanner locations are trusted; LLM/heuristic findings need a resolvable `anchorQuote` in the cited file. Unverified locations stay in Markdown/JSON only — never in SARIF — so GHAS highlighting is not fed hallucinated lines. See [ci.md](./ci.md#anchored-sarif--sbom-phase-64--62). **Inbound** SARIF from other tools: [`--import-sarif`](./scanners.md#import-third-party-sarif-codeql-sonar-eslint-) (companion gate; separate from `--fail-on` vs `--format md` reporting).
+Yes (`--sarif`, Phase 6.4). Export is **anchored**: scanner locations are trusted; LLM/heuristic findings need a resolvable `anchorQuote` in the cited file. Unverified locations stay in Markdown/JSON only — never in SARIF — so GHAS highlighting is not fed hallucinated lines. See [ci.md](./ci.md#anchored-sarif--sbom-phase-64--62). **Inbound** SARIF from other tools: [`--import-sarif`](./scanners.md#import-third-party-sarif-codeql-sonar-eslint-) (companion gate; separate from `--fail-on` vs `--format md` reporting). AppCheck NG, OWASP ZAP, and Nuclei test the running application. RepoLens does not run them. A URL-only result is a confirmed finding labeled `(runtime)`.
 
 ## How do I stop the same finding failing every PR?
 

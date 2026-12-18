@@ -117,7 +117,9 @@ repolens review --path "$TARGET" --out "$TARGET/reports" --scanners-only \
   --format both --fail-on HIGH
 ```
 
-Copy-paste recipes for Sonar, Qodana, Brakeman, PMD, Bearer, Nuclei, and OWASP ZAP: [ci.md companion recipes](./ci.md#companion-recipes-sonar--qodana--brakeman--pmd--bearer--nuclei--zap). RepoLens does not run Nuclei or ZAP. A result whose location is not a file inside the repository is dropped on import.  
+Copy-paste recipes for Sonar, Qodana, Brakeman, PMD, Bearer, Nuclei, and OWASP ZAP: [ci.md companion recipes](./ci.md#companion-recipes-sonar--qodana--brakeman--pmd--bearer--nuclei--zap).
+
+AppCheck NG, OWASP ZAP, and Nuclei test the running application. RepoLens does not run them and does not crawl a URL. Export their SARIF and pass `--import-sarif`. A result that points at a file inside the repository is imported as that file. A result whose location is an `http` or `https` URL is a confirmed finding labeled `(runtime)` with that URL. The scanner catalog stays Gitleaks, Semgrep, OSV, Trivy, and Checkov. A location that is neither an in-repo file nor an `http` or `https` URL is still dropped.  
 See also [ci.md import gate](./ci.md#import-external-sarif-companion-gate) · export (outbound) SARIF: [faq](./faq.md#does-repolens-export-sarif-for-github--sonar).
 
 ## Cache location

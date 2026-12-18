@@ -1,6 +1,6 @@
 # RepoLens vs coding-agent harnesses (compare)
 
-**Status:** public positioning (updated 2026-12-07 — encyclopedia export contrast; package 1.3.1)  
+**Status:** public positioning (updated 2026-12-18 — DAST stays an import; package 1.3.1)  
 **Related:** metis-agent-comparison.md · [which-command.md](./which-command.md) · repolens-vs-appsec-tools.md · tracker [#12](https://github.com/vksvicky/RepoLens/issues/12)
 
 ## Bottom line
@@ -41,6 +41,12 @@ Progress copy may say `Plan (Fast Brain)` / `Audit (Slow Brain)` with the same m
 ## Encyclopedia exports
 
 A SciTools Understand export of this repository on 7 December 2026 was 1,008,838 lines. The project totals in that export counted generated reports and vendor JavaScript along with the source. RepoLens states the release gate and the blocker count in the terminal. The report holds the evidence: what breaks in this diff, and the confirmed items.
+
+## Proof over noise
+
+A confirmed finding comes from a scanner, Fast Brain, the import graph, architecture rules, or imported SARIF. A review note comes from the model. The model does not change the gate. Only a confirmed Critical or High fails the release. A confirmed Medium or Low does not. `repolens verify` re-checks one confirmed Fast Brain finding on that file. It refuses a review note, a scanner finding, a runtime URL, and a check that spans multiple files.
+
+RepoLens gates the code before merge. AppCheck NG, OWASP ZAP, and Nuclei test the running staging app. `--import-sarif` puts those results in the same report. RepoLens does not replace that scan.
 
 ## Honest measurement
 
