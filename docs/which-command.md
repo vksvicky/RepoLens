@@ -454,6 +454,7 @@ Every example is this repository, run from the RepoLens folder. A command you ca
 | Command | What it does | Example |
 | --- | --- | --- |
 | `repolens explain <fingerprint>` | **Now.** Plain-language note for one finding. | `repolens explain <fingerprint> --path . --out reports/selfdog-deep --verbose` |
+| `repolens verify <fingerprint>` | **Now.** Re-check one confirmed Fast Brain finding on that file. No model and no scanner. This is not `--verify-findings`. A review note, a `(runtime)` URL, a scanner finding, and a check that spans multiple files exit 2. | `repolens verify <fingerprint> --path . --out reports/selfdog-deep` |
 | `repolens feedback down <fingerprint>` | **Now.** Ignore for the next gate counts. | `repolens feedback down <fingerprint> --reason wont_fix --note "accepted for now" --path .` |
 | `repolens feedback list` | **Now.** List ignore rows. | `repolens feedback list --path .` |
 | `repolens pr-summary <report.json>` | **Now.** Short Critical/High fix list from an existing JSON report. | `repolens pr-summary reports/selfdog-deep/<report>.json` |

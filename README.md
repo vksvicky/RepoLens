@@ -70,6 +70,7 @@ From a clone, for contributors: `pip install -e ".[dev]"`. Optional extras (`sca
 | `repolens init` | Choose a cloud key, Ollama, or no model |
 | `repolens plugins` | Optional scanners: `status`, `list`, `install` |
 | `repolens explain` | One finding, with a diagram |
+| `repolens verify` | Re-check one confirmed Fast Brain finding on that file. No model and no scanner |
 | `repolens export` | Full gate HTML (`--report-html`), evidence zip, or board summary. PDF needs pandoc |
 | `repolens check --diff` | Cyclicity ratchet for CI. Baseline: `repolens baseline` |
 | `repolens breaks` | Callers, missing companions, and importing tests for a git change |

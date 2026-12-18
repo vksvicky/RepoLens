@@ -144,6 +144,7 @@ Copy **Fingerprint** from the gate report (Occurrence also works) — [which UUI
 | Command | Expect | Example |
 |---------|--------|---------|
 | `repolens explain <fingerprint\|occurrence>` | Progress + heartbeats; actionable explain MD (outline for mega-files) | `repolens explain a08697ac-a881-53ca-a8a0-92d86ca3da5b --path "$TARGET" --out "$TARGET/reports" -v` |
+| `repolens verify <fingerprint>` | Re-check one confirmed Fast Brain finding on that file. No model and no scanner. This is not `--verify-findings`. A review note, a `(runtime)` URL, a scanner finding, and a multi-file heuristic exit 2. | `repolens verify <fingerprint> --path "$TARGET" --out "$TARGET/reports"` |
 | `review … --explain …` | Review then deep-dive those UUIDs | `repolens review --path "$TARGET" --out "$TARGET/reports" --scanners-only --explain a08697ac-a881-53ca-a8a0-92d86ca3da5b` |
 | `repolens pr-summary` | Critical/High suggested-fix Markdown | `repolens pr-summary "$TARGET/reports/gate_review_report_review_2026-08-06_1928.json"` |
 | `… --github-summary` | Appends to `$GITHUB_STEP_SUMMARY` | `repolens pr-summary --github-summary` |
