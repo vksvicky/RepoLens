@@ -94,6 +94,8 @@ class Issue(BaseModel):
     advisoryId: str | None = None
     usageHint: Literal["referenced_in_source", "no_reference_found"] | None = None
     usageHintDetail: str = ""
+    # Imported SARIF whose location is an http(s) URL. None for a file on disk.
+    runtimeUrl: str | None = None
     clusteredCount: int | None = Field(default=None, ge=1)
     # Phase 6.x / #14: multi-source provenance for collapsed SCA rows.
     evidenceSources: list[str] = Field(default_factory=list)

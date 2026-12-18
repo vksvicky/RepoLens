@@ -88,7 +88,7 @@ Walk the tree, drop ignored and binary files, then keep the top of the list by p
 
 Loading every file into memory would make a monorepo’s review start swap. A random sample would be faster to explain and would skip the auth package whenever it felt like it. Priority order plus a hard cap keeps the risky paths and admits the review cannot be the whole tree.
 """,
-    "src/repolens/cli/resolved_argv.py::strip_url_userinfo": """\
+    "src/repolens/url_hygiene.py::strip_url_userinfo": """\
 Only `http` and `https` lose their userinfo, query, and fragment. `git@host:path` has no `://`, so it is returned unchanged. `ssh://` has a scheme that is not http or https, so it is returned unchanged. A query is removed even when there is no `user:pass@`, because a token often sits in the query.
 
 Stripping every URL scheme would break SSH remotes that are not secrets. Leaving the query in place would copy a token into the report’s provenance. The effect is that a pasted command can be re-run, and the credential that was embedded in the URL is not published with the report.

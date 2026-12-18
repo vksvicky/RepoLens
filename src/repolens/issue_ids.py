@@ -41,9 +41,10 @@ def stamp_issue_ids(issues: list[Issue]) -> list[Issue]:
     """Ensure every issue has stableId + a fresh runId for this report row."""
     out: list[Issue] = []
     for issue in issues:
+        file_key = issue.runtimeUrl or issue.file
         sid = issue.stableId or stable_id(
             category=issue.category,
-            file=issue.file,
+            file=file_key,
             title=issue.title,
         )
         out.append(

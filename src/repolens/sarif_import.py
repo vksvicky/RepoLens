@@ -9,6 +9,7 @@ from typing import Any
 from urllib.parse import unquote, urlparse
 
 from repolens.schema import CodeFlowStep, Issue, ScannerRun, Severity
+from repolens.url_hygiene import strip_url_userinfo
 
 _LEVEL = {
     "error": Severity.HIGH,
@@ -47,10 +48,17 @@ def _strip_uri_base_prefix(raw: str) -> str:
 _DRIVE_COLON_INDEX = 2
 
 
+RUNTIME_FILE = "(runtime)"
+
+
 def _norm_uri_to_rel(uri: str, *, root: Path) -> str | None:
     raw = _strip_uri_base_prefix((uri or "").strip())
     if not raw:
         return None
+    if "://" in raw:
+        scheme = urlparse(raw).scheme.lower()
+        if scheme not in {"", "file"}:
+            return None
     if raw.startswith("file:"):
         parsed = urlparse(raw)
         raw = unquote(parsed.path)
@@ -78,6 +86,13 @@ def _norm_uri_to_rel(uri: str, *, root: Path) -> str | None:
         rel = candidate.relative_to(root_res)
     out = rel.as_posix().lstrip("./")
     return out or None
+
+
+def _runtime_url(uri: str) -> str | None:
+    text = (uri or "").strip()
+    if urlparse(text).scheme.lower() not in {"http", "https"}:
+        return None
+    return strip_url_userinfo(text)
 
 
 def _message(result: dict[str, Any]) -> str:
@@ -207,11 +222,19 @@ def _issue_from_sarif_result(
     if loc0 is None:
         return None
     uri = ((loc0.get("physicalLocation") or {}).get("artifactLocation") or {}).get("uri") or ""
-    rel = _norm_uri_to_rel(str(uri), root=root)
-    if rel is None:
-        return None
-    severity = _level(result)
     rule_id = _rule_id(result)
+    runtime = _runtime_url(str(uri))
+    if runtime is not None:
+        rel = RUNTIME_FILE
+        line = 1
+        title = f"{tool_name}: {rule_id} ({runtime})"
+    else:
+        rel = _norm_uri_to_rel(str(uri), root=root)
+        if rel is None:
+            return None
+        line = _region_line(loc0)
+        title = f"{tool_name}: {rule_id}"
+    severity = _level(result)
     message = _message(result) or rule_id
     snippet = _snippet(loc0)
     serious = severity in {Severity.CRITICAL, Severity.HIGH}
@@ -223,8 +246,9 @@ def _issue_from_sarif_result(
         priority="P1" if serious else "P2",
         category=f"sarif.{tool_name}".replace(" ", "_")[:80],
         file=rel,
-        line=_region_line(loc0),
-        title=f"{tool_name}: {rule_id}",
+        line=line,
+        title=title,
+        runtimeUrl=runtime,
         explanation=message,
         impact=impact,
         recommendedFix=f"Remediate per {tool_name} rule `{rule_id}`, then re-scan.",

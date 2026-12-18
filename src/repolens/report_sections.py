@@ -363,7 +363,11 @@ def _call_label(row: object) -> str:
 def _meta_line(issue: Issue) -> str:
     kind = _kind_label(issue)
     source = f" ({issue.source})" if issue.source else ""
-    parts = [f"`{issue.file}:{issue.line}`", f"{kind}{source}", issue.category]
+    if issue.file == "(runtime)" and issue.runtimeUrl:
+        where = f"`{issue.runtimeUrl}`"
+    else:
+        where = f"`{issue.file}:{issue.line}`"
+    parts = [where, f"{kind}{source}", issue.category]
     if issue.stableId:
         parts.append(f"`{issue.stableId}`")
     if issue.locationVerified is False:

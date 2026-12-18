@@ -391,3 +391,94 @@ def test_fallback_scanner_refresh_keeps_import_sarif_once(tmp_path: Path) -> Non
     assert len(eslint_issues) == 1
     assert "sarif:ESLint" in [r.tool for r in result.report.scannerRuns]
     assert not any("no scanners selected" in g.lower() for g in result.report.durabilityGaps)
+
+
+def _appcheck_sarif(uri: str) -> dict:
+    return _sarif(
+        _run(
+            "AppCheck NG",
+            _finding(
+                rule_id="SQLI-001",
+                message="SQL injection on the login form.",
+                uri=uri,
+            ),
+        )
+    )
+
+
+def _write_sarif(tmp_path: Path, name: str, uri: str) -> Path:
+    path = tmp_path / name
+    path.write_text(json.dumps(_appcheck_sarif(uri)), encoding="utf-8")
+    return path
+
+
+def test_https_location_is_a_runtime_finding_not_a_fake_path(tmp_path: Path) -> None:
+    path = _write_sarif(tmp_path, "appcheck.sarif.json", "https://staging.example/login")
+    results = load_sarif_issues(path, root=tmp_path)
+    assert len(results) == 1
+    issue = results[0].issues[0]
+    assert issue.file == "(runtime)"
+    assert issue.runtimeUrl == "https://staging.example/login"
+    assert "https:/" not in issue.file
+    assert issue.severity == Severity.HIGH
+    assert "login" in issue.title
+
+
+def test_runtime_url_drops_userinfo_query_and_fragment(tmp_path: Path) -> None:
+    path = _write_sarif(
+        tmp_path,
+        "appcheck.sarif.json",
+        "https://user:secret@staging.example/login?token=abc#frag",
+    )
+    issue = load_sarif_issues(path, root=tmp_path)[0].issues[0]
+    assert issue.runtimeUrl == "https://staging.example/login"
+    assert "secret" not in issue.runtimeUrl
+    assert "token" not in issue.runtimeUrl
+    assert "secret" not in issue.title
+
+
+def test_two_urls_with_the_same_rule_do_not_share_a_stable_id(tmp_path: Path) -> None:
+    from repolens.issue_ids import stamp_issue_ids
+
+    first = load_sarif_issues(
+        _write_sarif(tmp_path, "one.sarif.json", "https://staging.example/login"),
+        root=tmp_path,
+    )[0].issues[0]
+    second = load_sarif_issues(
+        _write_sarif(tmp_path, "two.sarif.json", "https://staging.example/search"),
+        root=tmp_path,
+    )[0].issues[0]
+    stamped = stamp_issue_ids([first, second])
+    assert first.file == "(runtime)"
+    assert second.file == "(runtime)"
+    assert first.runtimeUrl != second.runtimeUrl
+    assert stamped[0].stableId != stamped[1].stableId
+
+
+def test_code_flow_https_step_is_not_a_fake_path(tmp_path: Path) -> None:
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "app.py").write_text("pass\n", encoding="utf-8")
+    payload = _appcheck_sarif("src/app.py")
+    payload["runs"][0]["results"][0]["codeFlows"] = [
+        {
+            "threadFlows": [
+                {
+                    "locations": [
+                        {
+                            "location": {
+                                "physicalLocation": {
+                                    "artifactLocation": {
+                                        "uri": "https://staging.example/login"
+                                    }
+                                }
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+    path = tmp_path / "flow.sarif.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    issue = load_sarif_issues(path, root=tmp_path)[0].issues[0]
+    assert all(not step.file.startswith("https:") for step in issue.codeFlow)
