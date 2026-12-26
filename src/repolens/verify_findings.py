@@ -75,6 +75,7 @@ def apply_verify_findings(
         try:
             loc = verify_issue_location(root, issue)
         except Exception:
+            logging.getLogger(__name__).debug("handled expected error", exc_info=True)
             loc = None
         location_ok = loc is not None
         symbol_ok = _near_symbol(root, issue) if location_ok else False

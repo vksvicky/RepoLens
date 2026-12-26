@@ -102,23 +102,26 @@ def parse_checkov_report(
     return issues
 
 
-def run_checkov(root: Path) -> ScannerResult:
+def run_checkov(root: Path, *, skip_paths: list[str] | None = None) -> ScannerResult:
     """Run Checkov against ``root`` and parse JSON output."""
     binary = resolve_binary("checkov", candidates=("checkov",))
     if binary is None:
         return ScannerResult(
             run=ScannerRun(tool="checkov", status="skipped", detail="not found on PATH or cache")
         )
+    command = [
+        str(binary),
+        "-d",
+        str(root),
+        "-o",
+        "json",
+        "--quiet",
+        "--compact",
+    ]
+    for pattern in skip_paths or []:
+        command.extend(["--skip-path", pattern])
     completed = subprocess.run(
-        [
-            str(binary),
-            "-d",
-            str(root),
-            "-o",
-            "json",
-            "--quiet",
-            "--compact",
-        ],
+        command,
         check=False,
         capture_output=True,
         text=True,

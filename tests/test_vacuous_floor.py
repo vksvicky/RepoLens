@@ -321,6 +321,21 @@ def test_checklist_incomplete_skips_floor_with_note() -> None:
     ]
 
 
+def test_p3_floor_uses_the_architecture_checklist_only() -> None:
+    """A missed security question must not keep a vacuous architecture pass at 0%."""
+    passes = [PassFloorInput("p3", _empty(0), "x" * 100, False)]
+    coverage = CoverageResult(
+        covered=["arch.testing"],
+        missed=["sec.authn_authz", "rel.concurrency"],
+        na={},
+    )
+    result = apply_vacuous_pass_floors(
+        passes, coverage=coverage, scanner_runs=_ran(), config_floor=None
+    )
+    assert result.pass_confidences["p3"] == 75
+    assert any("floored:p3=75" in note for note in result.notes)
+
+
 def test_deep_vacuous_floor_config_default_none(
     tmp_path: Path, monkeypatch
 ) -> None:

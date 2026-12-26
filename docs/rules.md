@@ -26,6 +26,7 @@ Rules are **guidance for the review**. They do **not** replace tests, Semgrep, C
 | **architecture** | Full `review` / `architecture` | Structure, maintainability, production readiness |
 
 The full text of each checklist lives in [playbooks/](../playbooks/) (and the packaged copies under `src/repolens/rules/defaults/`).  
+Every checklist question, and what can answer it without the model: [how-repolens-works.md](./how-repolens-works.md#the-review-checklist).  
 Using playbooks in ChatGPT/Claude without the CLI: [using-playbooks.md](./using-playbooks.md).
 
 ## How RepoLens picks which rules to use

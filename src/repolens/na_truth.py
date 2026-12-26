@@ -37,12 +37,58 @@ _ACTION_NAMES = frozenset({"action.yml", "action.yaml"})
 _ABSENCE_HINTS: dict[str, tuple[str, ...]] = {
     "sec.injection": ("sql", "execute(", "cursor.execute", "shell=True", "subprocess"),
     "sec.secrets": (".env", "password", "api_key", "secret", "token"),
-    "sec.auth": ("auth", "jwt", "oauth", "session", "login"),
+    "sec.authn_authz": ("login", "oauth", "jwt.", "rbac", "authenticate", "authorize"),
+    "sec.upload_path": ("upload", "multipart", "zipfile", "tarfile", "extractall"),
+    "rel.concurrency": (
+        "threading",
+        "asyncio",
+        "multiprocessing",
+        "threadpool",
+        "rlock",
+        "semaphore",
+    ),
+    "rel.error_recovery": ("except", "timeout", "retry", "backoff"),
     "rel.edge_cases": ("except", "timeout", "retry"),
     "arch.testing": ("test_", "/tests/", "pytest", "unittest"),
 }
 
 _ABSENCE_TOKENS = ("no ", "none", "absent", "not present", "does not", "don't", "without")
+_CODE_SUFFIXES = (
+    ".py",
+    ".pyi",
+    ".ts",
+    ".tsx",
+    ".js",
+    ".jsx",
+    ".go",
+    ".rs",
+    ".java",
+    ".kt",
+    ".cs",
+    ".rb",
+    ".php",
+    ".swift",
+    ".c",
+    ".h",
+    ".cpp",
+    ".hpp",
+)
+_NO_CODE_CLAIMS = (
+    "no code files",
+    "no code file",
+    "documentation project",
+    "documentation-only",
+    "documentation only",
+    "does not contain any code",
+    "does not contain code",
+    "no source code",
+    "without any source code",
+    "without source code",
+)
+_TINY_REPO_CLAIMS = (
+    "single readme",
+    "only one file",
+)
 
 
 def _paths(entries: Sequence[FileEntry]) -> list[str]:
@@ -78,6 +124,44 @@ def _has_docs(paths: Sequence[str]) -> bool:
     return any(path == "docs" or path.startswith("docs/") for path in paths)
 
 
+def _has_code(paths: Sequence[str]) -> bool:
+    return any(path.endswith(_CODE_SUFFIXES) for path in paths)
+
+
+def _claims_no_code(reason: str) -> bool:
+    text = reason.lower()
+    return any(claim in text for claim in _NO_CODE_CLAIMS)
+
+
+def _claims_tiny_repo(reason: str) -> bool:
+    text = reason.lower()
+    return any(claim in text for claim in _TINY_REPO_CLAIMS)
+
+
+def inventory_facts_for_closure(entries: Sequence[FileEntry]) -> list[str]:
+    """Short inventory facts for the coverage-closure prompt. No source pack."""
+    paths = _paths(entries)
+    source_count = sum(1 for path in paths if path.endswith(_CODE_SUFFIXES))
+    facts = [
+        f"Inventory: {len(paths)} files, including {source_count} source files.",
+    ]
+    if _has_iac(paths):
+        facts.append("Inventory has a CI workflow, container, or infrastructure file.")
+    if any(
+        path.startswith("tests/") or "/tests/" in path or _base(path).startswith("test_")
+        for path in paths
+    ):
+        facts.append("Inventory has test files.")
+    if _named(paths, _LICENSE_NAMES):
+        facts.append("Inventory has a licence file.")
+    if _has_docs(paths):
+        facts.append("Inventory has a README or docs.")
+    from repolens.measured_surface import surface_facts
+
+    facts.extend(surface_facts(entries))
+    return facts
+
+
 def _inventory_rejects(paths: Sequence[str]) -> set[str]:
     """Checklist ids a path in the inventory already proves are in scope."""
     rejected: set[str] = set()
@@ -86,7 +170,7 @@ def _inventory_rejects(paths: Sequence[str]) -> set[str]:
     if _has_docs(paths):
         rejected.add("arch.documentation")
     if _has_iac(paths):
-        rejected.update(("arch.iac_cloud", "sec.build_release"))
+        rejected.update(("arch.iac_cloud", "sec.build_release", "arch.ci_durability"))
     if _named(paths, _BUILD_NAMES):
         rejected.add("sec.build_release")
     if _named(paths, _CONFIG_NAMES):
@@ -131,6 +215,11 @@ def _hint_hit(cid: str, reason: str, blob: str, root: Path | None) -> bool:
 
 def _residual(cid: str, reason: str, note: str) -> str:
     return f"hallucination_residual:{cid}: {note} ({reason.lower()[:80]})"
+
+
+def contradiction_residual(cid: str, reason: str) -> str:
+    """The audit-trail line for a model N/A the inventory contradicts."""
+    return _residual(cid, reason, "inventory contradicts N/A")
 
 
 INVENTORY_CONTRADICTION = "Inventory contradicts N/A."
@@ -219,8 +308,15 @@ def reject_false_na_claims(
             note = "clean-bill phrasing is not out of scope"
             _remember(extra, kept, _residual(cid, reason, note))
             continue
-        if cid in rejected or _hint_hit(cid, reason.lower(), blob, root):
-            _remember(extra, kept, _residual(cid, reason, "inventory contradicts N/A"))
+        no_code = _claims_no_code(reason) and _has_code(paths)
+        tiny_repo = _claims_tiny_repo(reason) and (len(paths) > 1 or _has_code(paths))
+        if (
+            cid in rejected
+            or no_code
+            or tiny_repo
+            or _hint_hit(cid, reason.lower(), blob, root)
+        ):
+            _remember(extra, kept, contradiction_residual(cid, reason))
             continue
         kept.append(gap)
     return kept + extra

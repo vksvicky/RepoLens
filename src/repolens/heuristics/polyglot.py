@@ -42,12 +42,40 @@ def _segments(name: str) -> list[str]:
     return [part.lower() for part in spaced.split("_") if part]
 
 
+def _mask_quoted(line: str, quote: str, replacement: str) -> str:
+    """Replace closed quoted spans in one left-to-right pass."""
+    out: list[str] = []
+    index = 0
+    length = len(line)
+    while index < length:
+        if line[index] != quote:
+            out.append(line[index])
+            index += 1
+            continue
+        cursor = index + 1
+        closed = False
+        while cursor < length:
+            if line[cursor] == "\\" and cursor + 1 < length:
+                cursor += 2
+                continue
+            if line[cursor] == quote:
+                closed = True
+                break
+            cursor += 1
+        if not closed:
+            out.append(line[index:])
+            break
+        out.append(replacement)
+        index = cursor + 1
+    return "".join(out)
+
+
 def _mask_literals(line: str) -> str:
     line = re.sub(r"//.*", "", line)
     line = re.sub(r"/\*.*?\*/", "", line)
-    line = re.sub(r"`(?:\\.|[^`])*`", '""', line)
-    line = re.sub(r'"(?:\\.|[^"\\])*"', '""', line)
-    line = re.sub(r"'(?:\\.|[^'\\])*'", "''", line)
+    line = _mask_quoted(line, "`", '""')
+    line = _mask_quoted(line, '"', '""')
+    line = _mask_quoted(line, "'", "''")
     return line
 
 

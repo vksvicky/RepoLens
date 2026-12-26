@@ -28,7 +28,7 @@ A review has three lanes. They look at different amounts of the tree, and they f
 |---|---|---|---|
 | **Fast Brain** | Fixed checks, with no model. Findings and a quality scorecard. | The matched tree, up to 10,000 files | Seconds |
 | **Slow Brain** | The model writes the P1, P2, and P3 explanation. | A chosen set, 200 files by default. The report states the count. | Minutes to hours. A local 32B model spends that time reading each new prompt, then writing the answer. |
-| **Scanners** | Gitleaks, Semgrep, OSV, Trivy, and Checkov. | The whole tree | Seconds to a few minutes |
+| **Scanners** | Gitleaks, Semgrep, OSV, Trivy, and Checkov. | The tree, except skip paths | Seconds to a few minutes |
 
 Fast Brain records, on the matched files: files and functions that are too long, deep nesting, near-duplicate blocks, long parameter lists, boolean flags the function branches on, repeated numbers, logging mistakes (a secret in a log, a dropped traceback, a message built before the call), plain HTTP, missing secret patterns in `.gitignore`, CI and standards gaps, and script hygiene. On Python it also counts cyclomatic and cognitive complexity, and it counts test files and test cases. The import graph, for Python cycles, runs beside Fast Brain.
 
@@ -40,6 +40,14 @@ Which flags turn a lane on: [command-atlas.md](https://github.com/vksvicky/RepoL
 
 ```bash
 pip install "repolens-audit[scanners]==1.3.1"
+repolens init --provider ollama    # or openai, anthropic, deepseek, none
+repolens setup --path .
+repolens review --path .
+```
+
+`init` writes the user model config. `setup` writes `.repolens.toml` skip paths for the project under review. `review` writes the report. A scanners-only gate can skip `init`:
+
+```bash
 repolens which pr
 repolens review --preset pr --path .
 ```
@@ -67,7 +75,8 @@ From a clone, for contributors: `pip install -e ".[dev]"`. Optional extras (`sca
 | `repolens audit` | Due diligence in one command (`--preset release`, plus the ratchet and verify) |
 | `repolens sentinel` | Security only (P1) |
 | `repolens architecture` | Architecture and production readiness |
-| `repolens init` | Choose a cloud key, Ollama, or no model |
+| `repolens init` | Choose a cloud key, Ollama, or no model. A later run asks before it overwrites the existing config |
+| `repolens setup` | Write `.repolens.toml` skip paths for editor and vendor trees. The file stays editable. Setup also reports missing `docs/PRODUCT.md`, `docs/DESIGN.md`, and `docs/THREAT_MODEL.md`. A review sends a short excerpt of those files to the model |
 | `repolens plugins` | Optional scanners: `status`, `list`, `install` |
 | `repolens explain` | One finding, with a diagram |
 | `repolens verify` | Re-check one confirmed Fast Brain finding on that file. No model and no scanner |
@@ -79,11 +88,13 @@ From a clone, for contributors: `pip install -e ".[dev]"`. Optional extras (`sca
 | `repolens tui` | Browse P1, P2, and P3 in the terminal. Opening it does not change exit code 1 |
 
 What is checked, and how to turn a rule off: [rules.md](https://github.com/vksvicky/RepoLens/blob/main/docs/rules.md).
+Every checklist question, the architecture and sequence diagrams, model call budgets, and where your code goes for each provider: [how-repolens-works.md](https://github.com/vksvicky/RepoLens/blob/main/docs/how-repolens-works.md).
 
 ## A review in one sitting
 
 ```bash
 repolens init --provider ollama    # or openai, anthropic, deepseek, none
+repolens setup --path ./my-app
 repolens review --path ./my-app --dry-run
 repolens plugins install all
 repolens review --path ./my-app --scanners-only
@@ -127,6 +138,7 @@ The report lands at `reports/gate_review_report_{mode}_YYYY-MM-DD_HHMM.md`.
 | Cloud, Ollama, scanners | [setup-ai-and-scanners.md](https://github.com/vksvicky/RepoLens/blob/main/docs/setup-ai-and-scanners.md) |
 | FAQ | [faq.md](https://github.com/vksvicky/RepoLens/blob/main/docs/faq.md) |
 | Rules | [rules.md](https://github.com/vksvicky/RepoLens/blob/main/docs/rules.md) |
+| How it works | [how-repolens-works.md](https://github.com/vksvicky/RepoLens/blob/main/docs/how-repolens-works.md) |
 | CI | [ci.md](https://github.com/vksvicky/RepoLens/blob/main/docs/ci.md) |
 | Remotes | [remote-sources.md](https://github.com/vksvicky/RepoLens/blob/main/docs/remote-sources.md) |
 | Scanners | [scanners.md](https://github.com/vksvicky/RepoLens/blob/main/docs/scanners.md) |

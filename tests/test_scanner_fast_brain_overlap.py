@@ -21,7 +21,7 @@ def test_ran_tool_records_duration_and_a_skip_omits_it(monkeypatch: pytest.Monke
     ticks = iter((0.0, 1.24))
     monkeypatch.setattr("repolens.scanners.runner.time.monotonic", lambda: next(ticks))
 
-    def _one(tool: str, _root: Path):
+    def _one(tool: str, _root: Path, _skip_paths=None):
         run = ScannerRun(tool=tool, status="ran", findingCount=0)
         return tool, ScannerResult(run=run), None
 
@@ -118,7 +118,7 @@ def test_scanner_wait_says_which_tool_is_still_running(tmp_path: Path) -> None:
         console=Console(file=buf, force_terminal=False, width=160),
     )
 
-    def slow(_root: Path, tools: list[str], on_finished=None):
+    def slow(_root: Path, tools: list[str], on_finished=None, skip_paths=None, secrets_out=None):
         time.sleep(0.12)
         if on_finished is not None:
             on_finished(tools[0], 0.1)

@@ -27,10 +27,13 @@ def _scan_while_talking(state, run_scanners) -> None:
         status_fn=status,
         live=True,
     ):
+        state.scanner_secrets = []
         state.scanner_runs, state.scanner_issues, state.scanner_gaps = run_scanners(
             state.root,
             state.tools,
             on_finished=on_finished,
+            skip_paths=list(state.skip_globs or state.cfg.deep.skip_paths),
+            secrets_out=state.scanner_secrets,
         )
 
 

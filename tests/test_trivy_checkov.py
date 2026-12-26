@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 from unittest.mock import patch
@@ -196,6 +197,102 @@ def test_run_checkov_skipped_when_missing() -> None:
     with patch("repolens.scanners.checkov.resolve_binary", return_value=None):
         result = run_checkov(Path("."))
     assert result.run.status == "skipped"
+
+
+def test_run_checkov_reports_process_empty_and_json_failures(tmp_path: Path) -> None:
+    binary = tmp_path / "checkov"
+    with (
+        patch("repolens.scanners.checkov.resolve_binary", return_value=binary),
+        patch(
+            "repolens.scanners.checkov.subprocess.run",
+            return_value=subprocess.CompletedProcess(
+                args=["checkov"], returncode=2, stdout="", stderr="boom"
+            ),
+        ),
+    ):
+        failed = run_checkov(tmp_path)
+    assert failed.run.status == "failed"
+    assert "boom" in (failed.run.detail or "")
+
+    with (
+        patch("repolens.scanners.checkov.resolve_binary", return_value=binary),
+        patch(
+            "repolens.scanners.checkov.subprocess.run",
+            return_value=subprocess.CompletedProcess(
+                args=["checkov"], returncode=0, stdout="", stderr=""
+            ),
+        ),
+    ):
+        empty = run_checkov(tmp_path)
+    assert empty.run.status == "ran"
+    assert empty.run.findingCount == 0
+
+    with (
+        patch("repolens.scanners.checkov.resolve_binary", return_value=binary),
+        patch(
+            "repolens.scanners.checkov.subprocess.run",
+            return_value=subprocess.CompletedProcess(
+                args=["checkov"], returncode=0, stdout="not-json", stderr=""
+            ),
+        ),
+    ):
+        bad = run_checkov(tmp_path)
+    assert bad.run.status == "failed"
+    assert bad.run.detail == "invalid JSON output"
+
+
+def test_run_checkov_parses_failed_checks(tmp_path: Path) -> None:
+    payload = {
+        "results": {
+            "failed_checks": [
+                {
+                    "check_id": "CKV_AWS_20",
+                    "check_name": "public read",
+                    "repo_file_path": "/infra/s3.tf",
+                    "file_line_range": [4, 10],
+                    "severity": "HIGH",
+                }
+            ]
+        }
+    }
+    with (
+        patch("repolens.scanners.checkov.resolve_binary", return_value=tmp_path / "checkov"),
+        patch(
+            "repolens.scanners.checkov.subprocess.run",
+            return_value=subprocess.CompletedProcess(
+                args=["checkov"],
+                returncode=1,
+                stdout=json.dumps(payload),
+                stderr="",
+            ),
+        ),
+    ):
+        result = run_checkov(tmp_path)
+    assert result.run.status == "ran"
+    assert result.run.findingCount == 1
+    assert result.issues[0].file == "infra/s3.tf"
+
+
+def test_parse_checkov_list_payload_and_bad_line_range() -> None:
+    payload = [
+        {
+            "results": {
+                "failed_checks": [
+                    {
+                        "check_id": "CKV_1",
+                        "file_path": "/outside/main.tf",
+                        "file_line_range": ["nope"],
+                    },
+                    "skip-me",
+                ]
+            }
+        },
+        "skip-block",
+    ]
+    issues = parse_checkov_report(payload, root=Path("/tmp/repo"))
+    assert len(issues) == 1
+    assert issues[0].line == 1
+    assert issues[0].file == "outside/main.tf"
 
 
 def test_catalog_and_runners_include_trivy_checkov() -> None:

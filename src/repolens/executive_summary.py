@@ -6,7 +6,12 @@ from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
 
-from repolens.report_brief import review_brief, seriousness_line
+from repolens.report_brief import (
+    AREA_TABLE_HEADER,
+    checks_cell,
+    review_brief,
+    seriousness_line,
+)
 from repolens.schema import FindingReport, Issue, Severity
 
 _CRITICAL_HIGH = {Severity.CRITICAL, Severity.HIGH}
@@ -96,14 +101,12 @@ def _audience_lines(report: FindingReport) -> list[str]:
             f"on this report: {brief.confirmed_unlisted}."
         )
     else:
-        lines.extend(
-            [
-                "| Area | Confirmed | Review notes | Next step |",
-                "|------|----------:|-------------:|-----------|",
-            ]
-        )
+        lines.extend(AREA_TABLE_HEADER)
         for row in brief.for_product:
-            lines.append(f"| {row.area} | {row.confirmed} | {row.notes} | {row.action} |")
+            lines.append(
+                f"| {row.area} | {checks_cell(row)} | {row.confirmed} | {row.notes} | "
+                f"{row.open_count} | {row.action} |"
+            )
     tally = seriousness_line(report)
     if tally:
         lines.extend(["", tally, ""])

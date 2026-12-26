@@ -65,9 +65,7 @@ def test_deep_mode_merges_three_passes_heuristics_and_lists_coverage(
             )
         raise AssertionError(f"unexpected pass_id {pass_id!r}")
 
-    with patch(
-        "repolens.llm_structured.analyze_structured", side_effect=fake_analyze
-    ) as mocked:
+    with patch("repolens.llm_structured.analyze_structured", side_effect=fake_analyze):
         result = run_review(ReviewRun(
             path=tmp_path,
             mode="review",
@@ -77,8 +75,8 @@ def test_deep_mode_merges_three_passes_heuristics_and_lists_coverage(
             deep=True,
         ))
 
-    assert mocked.call_count == 4
-    assert call_pass_ids == ["p1", "p2", "p3", "coverage"]
+    # One checklist follow-up call per band.
+    assert call_pass_ids == ["p1", "p2", "p3", "coverage", "coverage", "coverage"]
 
     titles = {i.title for i in result.report.issues}
     assert "P1 finding" in titles
@@ -239,9 +237,9 @@ def test_deep_default_on_for_llm_runs(tmp_path: Path) -> None:
             # deep=None → config default (on)
         ))
 
-    assert mocked.call_count == 4
     pass_ids = [c.kwargs.get("pass_id") for c in mocked.call_args_list]
-    assert pass_ids == ["p1", "p2", "p3", "coverage"]
+    assert pass_ids[:3] == ["p1", "p2", "p3"]
+    assert set(pass_ids[3:]) == {"coverage"}
 
 
 def test_deep_metrics_penalize_lazy_na_and_render_glossary(tmp_path: Path) -> None:

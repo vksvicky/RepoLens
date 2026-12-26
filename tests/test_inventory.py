@@ -9,6 +9,7 @@ from repolens.inventory import (
     classify_fingerprint_deletions,
     list_files,
     scan_inventory,
+    top_scanned_kinds,
 )
 
 
@@ -158,6 +159,17 @@ def test_ignores_rust_target_and_reports(tmp_path: Path) -> None:
     assert all("node_modules/" not in r for r in rels)
 
 
+def test_ignores_obsidian_plugin_trees(tmp_path: Path) -> None:
+    (tmp_path / "app.py").write_text("print('hi')\n", encoding="utf-8")
+    plugin = tmp_path / ".obsidian" / "plugins" / "math"
+    plugin.mkdir(parents=True)
+    (plugin / "tex.js").write_text("const x = 1;\n", encoding="utf-8")
+    files = list_files(tmp_path)
+    rels = [f.relative for f in files]
+    assert "app.py" in rels
+    assert all(".obsidian/" not in r for r in rels)
+
+
 def test_skips_symlinks_outside_root(tmp_path: Path) -> None:
     outside = tmp_path / "secret.txt"
     outside.write_text("top-secret\n", encoding="utf-8")
@@ -170,3 +182,20 @@ def test_skips_symlinks_outside_root(tmp_path: Path) -> None:
     rels = [f.relative for f in files]
     assert "ok.py" in rels
     assert "leak.txt" not in rels
+
+
+def test_top_scanned_kinds_ranks_the_common_suffixes() -> None:
+    kinds = top_scanned_kinds(
+        [
+            "src/a.py",
+            "src/b.py",
+            "README.md",
+            "docs/guide.md",
+            "ci.yml",
+            "pyproject.toml",
+        ]
+    )
+    assert kinds[:3] == ["Python", "MD", "YAML"]
+    assert kinds[3] == "TOML"
+    assert top_scanned_kinds(["Makefile"]) == ["other"]
+    assert top_scanned_kinds(["logo.svg"]) == ["SVG"]

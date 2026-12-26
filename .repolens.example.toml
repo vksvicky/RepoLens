@@ -99,7 +99,7 @@
 
 [scanners]
 # enabled = ["gitleaks", "semgrep", "osv"]
-#   Tools run on the full tree (not the Slow Brain cap). Missing binaries are
+#   Tools run on the tree, except skip paths (not the Slow Brain cap). Missing binaries are
 #   skipped unless require = true. Install extras with `repolens plugins install`.
 #   Also available: "trivy", "checkov".
 #   Recommended daily: the three defaults.
@@ -114,7 +114,7 @@
 
 [ci]
 # triage_routing = false
-#   Same as --ci: scanners/Fast Brain on the whole tree; LLM only if the
+#   Same as --ci: scanners/Fast Brain on the tree, except skip paths; LLM only if the
 #   severity floor is hit, otherwise Slow Brain is bypassed.
 #   Recommended: false for an audit; true (or just pass --ci) for pull requests.
 # llm_on_clean_diff = false
@@ -264,7 +264,8 @@
 # skip_paths = ["**/fixtures/**"]
 #   Extra paths left out of the inventory and Fast Brain size checks.
 #   Defaults always apply: bin/, gen/, test_output/, out/, and *.mcgen.
-#   Add a tree this project generates. Scanners still walk the full tree.
+#   Add a tree this project should not scan. Inventory, Fast Brain, and scanners honor this list.
+#   `repolens setup` writes detected editor and vendor trees here. Edit the list by hand.
 # fp_calibrations = { subprocess_list_not_injection = true, test_fixture_secrets = true, intentional_vuln_example = true, local_ui_attack_surface = true }
 #   Set an id to false to stop that demotion. Unknown ids are ignored.
 #   local_ui_attack_surface demotes a local-only UI exposure that has no network or IPC path.

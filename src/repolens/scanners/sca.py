@@ -320,3 +320,32 @@ def apply_cross_source_sca_dedupe(report: FindingReport) -> FindingReport:
     return report
 
 
+def note_added_raw_findings(report: FindingReport, added: list[Issue]) -> None:
+    """Count issues that arrived after the pre-collapse SCA tally."""
+    if not added:
+        return
+    if report.rawTotalFindings is not None:
+        report.rawTotalFindings += len(added)
+    if report.rawCriticalHighCount is not None:
+        report.rawCriticalHighCount += sum(
+            1 for issue in added if issue.severity in {Severity.CRITICAL, Severity.HIGH}
+        )
+
+
+def sync_raw_total_findings(report: FindingReport) -> FindingReport:
+    """After later drops, keep the raw tally aligned when no SCA collapse remains."""
+    if report.rawTotalFindings is None:
+        return report
+    current_ch = report.summary.critical + report.summary.high
+    raw_ch = report.rawCriticalHighCount
+    collapsed = raw_ch is not None and raw_ch > current_ch
+    if collapsed:
+        if report.rawTotalFindings < len(report.issues):
+            report.rawTotalFindings = len(report.issues)
+        return report
+    report.rawTotalFindings = len(report.issues)
+    if raw_ch is not None:
+        report.rawCriticalHighCount = current_ch
+    return report
+
+

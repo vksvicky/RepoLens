@@ -54,6 +54,14 @@ def test_report_tests_stay_under_mega_file_lines() -> None:
     assert [(issue.file, issue.title) for issue in mega] == []
 
 
+def test_selfdog_mega_files_from_the_1251_report_stay_clear() -> None:
+    mega, _ = find_mega_files(
+        _entries(["src/repolens/report_html.py", "tests/test_report_trust.py"]),
+        mega_file_lines=500,
+    )
+    assert [(issue.file, issue.title) for issue in mega] == []
+
+
 def test_coverage_closure_function_stays_under_eighty_lines() -> None:
     large = find_large_functions(_entries(["src/repolens/pipeline/deep_pass.py"]))
     assert large == []

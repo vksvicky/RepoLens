@@ -156,6 +156,49 @@ def record_pass_timing(row: PassTiming) -> None:
         bucket.append(row)
 
 
+def _summed(values: list[float | None]) -> float | None:
+    present = [value for value in values if value is not None]
+    return round(sum(present), 1) if present else None
+
+
+def _summed_count(values: list[int | None]) -> int | None:
+    present = [value for value in values if value is not None]
+    return sum(present) if present else None
+
+
+def combine_pass_timings(pass_name: str, rows: list[PassTiming]) -> PassTiming:
+    """One row for a pass made of several calls. Saved calls add no time."""
+    live = [row for row in rows if row.outcome == "live"]
+    if not live:
+        return resumed_pass_timing(pass_name)
+    generation = _summed([row.generationSeconds for row in live])
+    output = _summed_count([row.outputChars for row in live])
+    rate = None
+    if generation and output is not None:
+        rate = round(output / generation, 1)
+    return PassTiming(
+        passName=pass_name,
+        outcome="live",
+        queueWaitSeconds=_summed([row.queueWaitSeconds for row in live]),
+        timeToFirstTokenSeconds=_summed([row.timeToFirstTokenSeconds for row in live]),
+        generationSeconds=generation,
+        promptChars=_summed_count([row.promptChars for row in live]),
+        outputChars=output,
+        charsPerSecond=rate,
+        tokenCount=_summed_count([row.tokenCount for row in live]),
+    )
+
+
+_BAND_PASSES = frozenset({"p1", "p2", "p3"})
+
+
+def live_band_pass_ran() -> bool:
+    """True when a security, reliability, or architecture pass ran live this run."""
+    return any(
+        row.passName in _BAND_PASSES and row.outcome == "live" for row in _rows.get() or []
+    )
+
+
 def last_first_token_seconds(root: Path, model: str) -> float | None:
     """Last live first-token sample for this model on this tree."""
     if not model:

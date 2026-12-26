@@ -28,6 +28,9 @@ repolens which audit
 
 | Intent | Command | Notes |
 | --- | --- | --- |
+| **Init** (model) | `repolens init --provider ollama` | Writes `~/.config/repolens/config.toml`. Use `openai`, `anthropic`, `deepseek`, or `none`. If that file already exists, init asks whether to override and shows the current answers. Skip this for `--scanners-only` and `--dry-run`. |
+| **Setup** (project skips) | `repolens setup --path .` | Writes `.repolens.toml` `[deep] skip_paths` for editor and vendor trees. Edit the file to change the list. Setup also reports whether `docs/PRODUCT.md`, `docs/DESIGN.md`, and `docs/THREAT_MODEL.md` exist. A missing file is a note. Setup does not create it. A review sends a short excerpt of the files that exist to the model. |
+| **Review** | `repolens review --path .` | Full P1, P2, and P3 report after `init` and `setup`. The terminal summary is Release gate, the three audit lines (`4/27 checks done`), Checklist & tools, Scope, and Duration. The Markdown and HTML report use the same count in the AI audit line and the Checks done column. |
 | **Plan** (recon) | `repolens plan --path .` | Inventory + Slow Brain pack forecast + chars estimate. **No LLM.** Optional `--role-packs` / `--no-role-packs`. |
 | **Plan** (scanners) | `repolens review --path . --scanners-only …` | Scanners without Slow Brain. |
 | **Preset** | `repolens review --preset pr\|changed\|release` | `pr` = scanners-only (zero LLM/Ollama); `changed` = `--git-diff auto --deep`; `release` = `--full --full-audit --deep`. Explicit flags override. **`pr` is not a CI gate** — no `--fail-on` / `--ci` unless you add them; use `--ci --fail-on HIGH` for PR fail behavior. |
@@ -59,19 +62,21 @@ One command for **scanners + clean code + cycles + full-tree model write-up** (s
 ./scripts/selfdog-review.sh
 ```
 
-With no arguments, that opens a numbered menu. Each row is the choice, a short description, and the command with its flags. Type `1` through `7`, or the name. `q` leaves the menu.
+With no arguments, that opens a numbered menu. Each row is the choice, a short description, and the command with its flags. Type `1` through `7`, or the name. `init` and `setup` are also names. `q` leaves the menu.
 
 | Choice | What it runs |
 | --- | --- |
-| `1` `full` | Security, Reliability, and Architecture. The model sees the git change set. Scanners still see the whole tree. With no change set, the model sees the whole tree. |
+| `init` | `repolens init`. Pass `--provider ollama` or another provider. If the user config already exists, init asks whether to override and shows the current answers. A model review also runs this when the user config is missing. |
+| `setup` | `repolens setup --path` for the tree under review. Writes `.repolens.toml` skip paths, and reports missing product, design, and threat-model files. |
+| `1` `full` | Security, Reliability, and Architecture. Init runs if the user config is missing. Setup writes skip paths first. The model sees the git change set. Scanners honor the skip list. With no change set, the model sees the whole tree. |
 | `2` `html [report.md]` | HTML only. Omit the file to use the newest run in `reports/selfdog-deep/`. |
-| `3` `changed` | Security only, on the git change set. Reliability and Architecture are not sent to the model. |
-| `4` `short` | Security only. Markdown and JSON. No scanners unless you add them. |
-| `5` `fast` | Scanners only, then HTML. No model. |
+| `3` `changed` | Security only, on the git change set. Init runs if the user config is missing. Setup writes skip paths first. Reliability and Architecture are not sent to the model. |
+| `4` `short` | Security only. Init runs if the user config is missing. Setup writes skip paths first. Markdown and JSON. No scanners unless you add them. |
+| `5` `fast` | Scanners only, then HTML. Setup writes skip paths first. No model. |
 | `6` `explain [report.md]` | HTML for that report. Each issue shows the current code beside the recommended change. No model. |
-| `7` `whole` | Security, Reliability, and Architecture on the whole tree, then HTML. Often an hour or more. This is the command written out below. |
+| `7` `whole` | Security, Reliability, and Architecture on the whole tree, then HTML. Init runs if the user config is missing. Setup writes skip paths first. Often an hour or more. This is the command written out below. |
 
-`./scripts/selfdog-review.sh full` reviews Security, Reliability, and Architecture. The model sees the git change set when one exists. That same change set fills a What breaks section: callers, files that usually change with it and are missing, and tests that import it. There is no extra selfdog flag. `whole`, and `full` when the tree has no change set, leave that section out. `./scripts/selfdog-review.sh whole` reviews those three bands on the whole tree. The terminal prints the verdict once. The report files keep the longer readings. The script puts this checkout's `src` first on `PYTHONPATH`, so a dev install that points at another checkout still runs this tree. Set `TARGET` to review another tree. That report is written to `$TARGET/reports`. A review of this checkout stays in `reports/selfdog-deep`. Add `--dry-run` to count files and stop before scanners, the model, and the HTML file. Any extra flag after the choice is passed through to the review.
+`./scripts/selfdog-review.sh full` runs `repolens init` when the user config is missing, then `repolens setup`, then reviews Security, Reliability, and Architecture. The model sees the git change set when one exists. That same change set fills a What breaks section: callers, files that usually change with it and are missing, and tests that import it. There is no extra selfdog flag. `whole`, and `full` when the tree has no change set, leave that section out. `./scripts/selfdog-review.sh whole` reviews those three bands on the whole tree. The terminal prints the verdict once. The report files keep the longer readings. The script puts this checkout's `src` first on `PYTHONPATH`, so a dev install that points at another checkout still runs this tree. Set `TARGET` to review another tree. That report is written to `$TARGET/reports`. A review of this checkout stays in `reports/selfdog-deep`. Add `--dry-run` to count files and stop before init, setup, scanners, the model, and the HTML file. Any extra flag after the choice is passed through to the review.
 
 The review already wrote Markdown and JSON. To make the full gate page for an older run, name that file. The stamp in the name is the run. Both the `.md` and the `.json` must be present.
 
@@ -151,7 +156,7 @@ Two settings stay in the user config. The script does not turn them on. A projec
 | `--require-sarif-import` | Fail (exit 2) if any `--import-sarif` path is missing or unreadable (default: soft-fail and continue) |
 | `--ratchet` | Fail if cycle-debt rose (needs `repolens baseline set --path .` once first) |
 | `--format both` | Markdown and JSON reports in one run |
-| `--git-diff auto` | PR / change-set Slow Brain: model packs the git diff only (scanners still see the whole tree). **Cannot combine with `--full`** — drop `--full` when you use this; it is usually much faster than packing the whole tree |
+| `--git-diff auto` | PR / change-set Slow Brain: model packs the git diff only (scanners still see the tree, except skip paths). **Cannot combine with `--full`** — drop `--full` when you use this; it is usually much faster than packing the whole tree |
 
 **Time:** often an hour or more on local `qwen2.5-coder:32b`. `--timeout 7200` is the longest one model pass may run. If text is still arriving at that limit, the pass stops and finished passes are kept.
 
@@ -426,7 +431,7 @@ Every example is this repository, run from the RepoLens folder. A command you ca
 | --- | --- | --- |
 | `repolens sentinel --deep` | **Now.** Security write-up (not the full reliability/architecture pass). | `repolens sentinel --path . --out reports/selfdog-deep --deep --scanners gitleaks,semgrep,osv,trivy,checkov --model qwen2.5-coder:32b --timeout 7200 --verbose` |
 | `repolens architecture --deep` | **Now.** Structure write-up. Not the same as `check architecture` (rules file, no model). | `repolens architecture --path . --out reports/selfdog-deep --deep --model qwen2.5-coder:32b --timeout 7200 --verbose` |
-| `repolens review --git-diff auto --deep` | **Now.** Model packs the git change-set (not `--full`); scanners still see the whole tree. Same idea as the PR variant under command 1. | `repolens review --path . --out reports/selfdog-deep --git-diff auto --deep --deep-passes 1 --scanners gitleaks,semgrep,osv,trivy,checkov --model qwen2.5-coder:32b --timeout 1800 --verbose` |
+| `repolens review --git-diff auto --deep` | **Now.** Model packs the git change-set (not `--full`); scanners still see the tree, except skip paths. Same idea as the PR variant under command 1. | `repolens review --path . --out reports/selfdog-deep --git-diff auto --deep --deep-passes 1 --scanners gitleaks,semgrep,osv,trivy,checkov --model qwen2.5-coder:32b --timeout 1800 --verbose` |
 | `repolens review --import-sarif …` | **Now.** Merge external SARIF into the report. See [command 4](#4-ingest-external-sarif-eslint-codeql-sonar-). | `repolens review --path . --out reports/selfdog-deep --scanners-only --import-sarif /path/to/eslint.sarif --require-sarif-import` |
 | `repolens review --ci --fail-on HIGH` | **Now.** PR gate: model only when something already looks High/Critical. | `repolens review --path . --out reports/selfdog-deep --ci --deep --fail-on HIGH --quiet` |
 

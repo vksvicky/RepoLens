@@ -79,6 +79,16 @@ def is_vacuous_for_floor(report: FindingReport, *, degraded: bool) -> bool:
     return False if degraded else _report_is_vacuous(report)
 
 
+_PASS_BAND_PREFIX = {
+    "p1": ("sec.",),
+    "security": ("sec.",),
+    "p2": ("rel.",),
+    "reliability": ("rel.",),
+    "p3": ("arch.",),
+    "architecture": ("arch.",),
+}
+
+
 def checklist_complete_for_scored(
     coverage: CoverageResult, scored_prefixes: Iterable[str]
 ) -> bool:
@@ -125,7 +135,6 @@ def apply_vacuous_pass_floors(
     """Substitute pass bases for eligible vacuous candidates; emit notes."""
     ran = scanners_all_ran(scanner_runs)
     floor = resolve_floor_value(scanners_all_ran=ran, config_floor=config_floor)
-    complete = checklist_complete_for_scored(coverage, scored_prefixes)
     confidences: dict[str, int] = {}
     notes: list[str] = []
 
@@ -136,6 +145,10 @@ def apply_vacuous_pass_floors(
             continue
         if floor is None:
             continue
+        band = _PASS_BAND_PREFIX.get(item.name)
+        complete = checklist_complete_for_scored(
+            coverage, band if band is not None else scored_prefixes
+        )
         evidence = has_analysis_evidence(report, item.raw_text)
         reason = skip_reason(
             degraded=item.degraded,

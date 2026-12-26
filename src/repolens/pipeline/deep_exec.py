@@ -110,6 +110,7 @@ def _analyze_deep_passes(job: DeepJob) -> FindingReport:
         fmt=fmt,
         report_when=report_when,
         change_set=change_set,
+        measured_covered=job.measured_covered,
     ))
 
 

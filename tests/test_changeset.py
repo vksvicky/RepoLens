@@ -71,3 +71,12 @@ def test_filter_entries_preserves_order() -> None:
     entries = [_entry("z.py"), _entry("a.py"), _entry("m.py")]
     filtered = filter_entries_to_changeset(entries, ["m.py", "z.py"])
     assert [e.relative for e in filtered] == ["z.py", "m.py"]
+
+
+def test_git_diff_pack_keeps_a_changed_file_outside_the_top_pool() -> None:
+    from repolens.changeset import changeset_model_files
+
+    filler = [_entry(f"aaa/pad_{index:03d}.py") for index in range(200)]
+    changed = _entry("src/repolens/verify_one.py")
+    packed = changeset_model_files([*filler, changed], ["src/repolens/verify_one.py"])
+    assert [entry.relative for entry in packed] == ["src/repolens/verify_one.py"]

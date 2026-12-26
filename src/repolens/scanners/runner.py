@@ -38,16 +38,24 @@ def parse_scanners_flag(value: str | None, *, config_enabled: list[str]) -> list
     return tools
 
 
-def _run_one(tool: str, root: Path) -> tuple[str, ScannerResult | None, str | None]:
+def _run_one(
+    tool: str,
+    root: Path,
+    skip_paths: list[str] | None = None,
+) -> tuple[str, ScannerResult | None, str | None]:
     runner = _RUNNERS.get(tool)
     if runner is None:
         return tool, None, "unknown tool"
-    return tool, runner(root), None
+    return tool, runner(root, skip_paths=skip_paths), None
 
 
-def _run_timed(tool: str, root: Path) -> tuple[str, ScannerResult | None, str | None, float]:
+def _run_timed(
+    tool: str,
+    root: Path,
+    skip_paths: list[str] | None = None,
+) -> tuple[str, ScannerResult | None, str | None, float]:
     started = time.monotonic()
-    name, result, err = _run_one(tool, root)
+    name, result, err = _run_one(tool, root, skip_paths)
     return name, result, err, round(time.monotonic() - started, 1)
 
 
@@ -59,13 +67,27 @@ def still_running(tools: list[str], pending: set[str]) -> str:
     return "still running: " + ", ".join(names)
 
 
+def _drop_skipped(issues: list[Issue], skip_paths: list[str] | None) -> list[Issue]:
+    if not skip_paths:
+        return issues
+    from repolens.path_globs import is_skipped_path
+
+    return [issue for issue in issues if not is_skipped_path(issue.file, skip_paths)]
+
+
 def run_scanners(
     root: Path,
     tools: list[str],
     *,
     on_finished: Callable[[str, float], None] | None = None,
+    skip_paths: list[str] | None = None,
+    secrets_out: list[str] | None = None,
 ) -> tuple[list[ScannerRun], list[Issue], list[str]]:
-    """Run scanners (in parallel when multiple) and stamp ``source=scanner``."""
+    """Run scanners (in parallel when multiple) and stamp ``source=scanner``.
+
+    ``secrets_out`` receives matched secret values for pack redaction, including
+    values under skipped paths.
+    """
     runs: list[ScannerRun] = []
     issues: list[Issue] = []
     gaps: list[str] = []
@@ -80,12 +102,14 @@ def run_scanners(
             on_finished(tool, elapsed)
 
     if len(tools) == 1:
-        tool, result, err, elapsed = _run_timed(tools[0], root)
+        tool, result, err, elapsed = _run_timed(tools[0], root, skip_paths)
         _keep(tool, result, err, elapsed)
     else:
         workers = min(len(tools), 5)
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = {pool.submit(_run_timed, tool, root): tool for tool in tools}
+            futures = {
+                pool.submit(_run_timed, tool, root, skip_paths): tool for tool in tools
+            }
             for fut in as_completed(futures):
                 tool, result, err, elapsed = fut.result()
                 _keep(tool, result, err, elapsed)
@@ -98,11 +122,16 @@ def run_scanners(
             )
             gaps.append(f"scanner:{tool} missing — {MANUAL_HINTS.get(tool, 'install manually')}")
             continue
+        if secrets_out is not None:
+            secrets_out.extend(result.secrets)
         run = result.run
         if run.status == "ran":
             run = run.model_copy(update={"durationSeconds": elapsed})
+        kept = _drop_skipped(list(result.issues), skip_paths)
+        if run.status == "ran":
+            run = run.model_copy(update={"findingCount": len(kept)})
         runs.append(run)
-        issues.extend(result.issues)
+        issues.extend(kept)
         if result.run.status == "skipped":
             gaps.append(
                 f"scanner:{tool} missing — {MANUAL_HINTS.get(tool, 'install manually')}"

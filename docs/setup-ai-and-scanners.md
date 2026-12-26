@@ -21,7 +21,7 @@ RepoLens itself is the **review process**. Pick **one** path (you can combine A 
 | **[B. Local Ollama](#option-b--local-ai-on-your-computer-e-g-ollama)** | Air-gap; code must never leave the machine | Yes (if hardware fits) |
 | **[C. Scanners only](#option-c--checklist-scanners-only-no-ai-narrative)** | PR gates / inventory without AI narrative | No — inventory only |
 
-> **Status today:** Phases **0–9** complete — `pip install "repolens-audit[scanners]==1.3.1"` or from source (`pip install -e .`) then `repolens init`.  
+> **Status today:** Phases **0–9** complete — `pip install "repolens-audit[scanners]==1.3.1"` or from source (`pip install -e .`) then `repolens init`. For skip paths in the project under review, run `repolens setup --path /path/to/your/project`.  
 > - Options **A** and **B** work via the CLI **or** **[playbooks + any LLM chat](./using-playbooks.md)**.  
 > - Option **C** scanners: `repolens plugins install` · [scanners.md](./scanners.md).  
 > - CI: [ci.md](./ci.md) · Local learning: [local-learning.md](./local-learning.md).  
@@ -34,7 +34,8 @@ RepoLens itself is the **review process**. Pick **one** path (you can combine A 
 
 1. Install **[Git](https://git-scm.com/downloads)** if you do not have it.  
 2. Have the **project folder** on your computer, **or** use a remote (`--github` / `--git-url` — see [remote-sources.md](./remote-sources.md)).  
-3. Decide how private the code is:
+3. After `pip install`, run `repolens init --provider ollama` (or a cloud provider, or `none`), then `repolens setup --path /path/to/your/project`, then `repolens review --path /path/to/your/project`. Skip `init` for `--scanners-only`.  
+4. Decide how private the code is:
    - OK to send excerpts to **your** approved cloud AI (BYOK) → **Option A**.  
    - Must stay on this machine → Option B (air-gap; skip cloud keys; budget hours + RAM).
 
@@ -186,6 +187,7 @@ api_key_env = "OPENAI_API_KEY"      # name of the env var — not the key itself
 Then:
 
 ```bash
+repolens setup --path /path/to/your/project
 repolens review --path /path/to/your/project
 # or
 repolens sentinel --path /path/to/your/project   # security-only
@@ -265,8 +267,10 @@ repolens init --provider ollama
 To pin a specific installed model:
 
 ```bash
-repolens init --provider ollama --model qwen2.5:7b --force
+repolens init --provider ollama --model qwen2.5:7b
 ```
+
+If `~/.config/repolens/config.toml` already exists, `init` asks whether to override it. Yes shows the current provider, model, and base URL so you can keep or change each one. `--force` overwrites without asking.
 
 That creates something like:
 
@@ -286,6 +290,7 @@ If you skip this step, `repolens review` errors with “No model provider config
 #### 5) Run a review
 
 ```bash
+repolens setup --path /path/to/your/project
 repolens review --path /path/to/your/project --verbose
 # Large repos: deep coverage (default) + more time, or narrow scope
 # repolens review --path /path/to/your/project --full-audit --timeout 3600
@@ -368,6 +373,7 @@ require = false    # set true only if you want RepoLens to fail when a tool is m
 ```
 
 ```bash
+repolens setup --path /path/to/your/project
 repolens review --path /path/to/your/project --scanners-only   # no AI story
 # or combine with AI (scanners auto when present):
 repolens review --path /path/to/your/project --scanners auto

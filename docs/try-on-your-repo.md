@@ -124,11 +124,19 @@ Ollama (or a cloud key) must be wired into RepoLens once. Having Ollama installe
 ```bash
 ollama list                                          # see installed models
 repolens init --provider ollama                      # picks an installed model (e.g. qwen2.5:7b)
-# or pin one:  repolens init --provider ollama --model qwen2.5:7b --force
+# or pin one:  repolens init --provider ollama --model qwen2.5:7b
 ```
 
 Writes `~/.config/repolens/config.toml` (or `$XDG_CONFIG_HOME/repolens/config.toml`).  
 Skip this if you only use `--dry-run` / `--scanners-only`. Details: [setup-ai-and-scanners.md](./setup-ai-and-scanners.md#option-b--local-ai-on-your-computer-eg-ollama).
+
+### One-time: write project skip paths
+
+```bash
+repolens setup --path "$TARGET"
+```
+
+This writes `$TARGET/.repolens.toml`. Edit `[deep] skip_paths` if the detected editor or vendor trees are wrong. A review also runs without this file.
 
 ### Run the review
 
@@ -163,6 +171,8 @@ repolens sentinel --path "$TARGET" --out "$TARGET/reports"
 **Windows (PowerShell):**
 
 ```powershell
+repolens init --provider ollama
+repolens setup --path $TARGET
 repolens review --path $TARGET --out "$TARGET\reports" --dry-run
 
 # Scanners: see platform note below — dry-run and LLM review still work

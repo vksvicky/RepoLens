@@ -59,6 +59,7 @@ def closure_key(
     *,
     version: str | None = None,
     instruction_hash: str | None = None,
+    context_hash: str | None = None,
 ) -> str:
     """Key for the checklist follow-up. It sees missed ids, not source."""
     digest = hashlib.sha256()
@@ -72,6 +73,7 @@ def closure_key(
         digest.update(b"\0")
         digest.update(cid.encode())
     _mix_instruction_hash(digest, instruction_hash)
+    _mix_context_hash(digest, context_hash)
     return digest.hexdigest()
 
 
@@ -85,6 +87,7 @@ class PassKey:
     pack_mode: str = 'full'
     file_pack_modes: dict[str, str] | None = None
     instruction_hash: str | None = None
+    context_hash: str | None = None
 
 def pass_key(job: PassKey) -> str:
     files = job.files
@@ -95,6 +98,7 @@ def pass_key(job: PassKey) -> str:
     pack_mode = job.pack_mode
     file_pack_modes = job.file_pack_modes
     instruction_hash = job.instruction_hash
+    context_hash = job.context_hash
     digest = hashlib.sha256()
     digest.update(PROMPT_TEMPLATE_VERSION.encode())
     digest.update(b"\0")
@@ -120,7 +124,16 @@ def pass_key(job: PassKey) -> str:
         digest.update(b"\0prior\0")
         digest.update(hashlib.sha256(prior_summary.encode()).digest())
     _mix_instruction_hash(digest, instruction_hash)
+    _mix_context_hash(digest, context_hash)
     return digest.hexdigest()
+
+
+def _mix_context_hash(digest: hashlib._Hash, context_hash: str | None) -> None:
+    """No context files leaves the digest bytes unchanged."""
+    if not context_hash:
+        return
+    digest.update(b"\0context\0")
+    digest.update(context_hash.encode())
 
 
 def _mix_instruction_hash(digest: hashlib._Hash, instruction_hash: str | None) -> None:

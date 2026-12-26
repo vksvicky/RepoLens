@@ -293,7 +293,7 @@ def blast_radius_coverage_seeds(
         base = getattr(change_set, "base", None) or "worktree"
         count = getattr(change_set, "pathCount", 0)
         note = str(getattr(change_set, "note", "") or "").strip()
-        fact = f"Git change-set base {base} packed {count} path(s)."
+        fact = f"Git change-set base {base} has {count} path(s)."
         if note:
             fact = f"{fact} {note}"
         return {}, {cid: fact}

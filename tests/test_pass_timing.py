@@ -187,7 +187,7 @@ def test_summary_and_report_keep_each_activity_time() -> None:
     with patch.object(export_mod, "console", fake):
         export_mod._print_summary(95, 10, report, dry_run=False)
     text = buf.getvalue()
-    assert "Security time" in text
-    assert "5m 19s before the first word · 2m 7s writing" in text
-    assert "saved, not run again" in text
-    assert "Review questions" in text
+    assert "Security time" not in text
+    assert "5m 19s before the first word · 2m 7s writing" not in text
+    assert "saved, not run again" not in text
+    assert "Fast Brain 2.4s" in text

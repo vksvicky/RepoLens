@@ -26,15 +26,22 @@ def semgrep_config() -> str:
     return os.environ.get("REPOLENS_SEMGREP_CONFIG", "auto").strip() or "auto"
 
 
-def run_semgrep(root: Path) -> ScannerResult:
+def _semgrep_command(binary: Path, root: Path, skip_paths: list[str] | None) -> list[str]:
+    command = [str(binary), "scan", "--config", semgrep_config(), "--json", "--quiet"]
+    for pattern in skip_paths or []:
+        command.extend(["--exclude", pattern])
+    command.append(str(root))
+    return command
+
+
+def run_semgrep(root: Path, *, skip_paths: list[str] | None = None) -> ScannerResult:
     binary = resolve_binary("semgrep")
     if binary is None:
         return ScannerResult(
             run=ScannerRun(tool="semgrep", status="skipped", detail="not found on PATH or cache")
         )
-    config = semgrep_config()
     completed = subprocess.run(
-        [str(binary), "scan", "--config", config, "--json", "--quiet", str(root)],
+        _semgrep_command(binary, root, skip_paths),
         check=False,
         capture_output=True,
         text=True,

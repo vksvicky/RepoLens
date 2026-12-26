@@ -205,7 +205,7 @@ def _apply_git_diff_scope(state: ReviewRun) -> None:
     from repolens.blast_radius import expand_blast_radius
     from repolens.changeset import (
         cap_changeset_paths,
-        filter_entries_to_changeset,
+        changeset_model_files,
         list_git_changed_paths,
     )
     from repolens.git_refs import resolve_diff_base
@@ -215,17 +215,18 @@ def _apply_git_diff_scope(state: ReviewRun) -> None:
     changed = list_git_changed_paths(state.root, resolved_base, include_dirty=True)
     graph = _graph_once(state)
     _store_what_breaks(state, changed, graph)
+    inventory = list(state.fast_files or state.files or state.llm_files or [])
     blast = expand_blast_radius(
         state.root,
         changed,
-        state.files or state.llm_files,
+        inventory,
         enabled=bool(state.cfg.deep.blast_radius),
         graph=graph,
     )
     expanded = blast.paths
     state.git_diff_paths = changed
     state.git_changed_paths = expanded
-    state.llm_files = filter_entries_to_changeset(state.llm_files, expanded)
+    state.llm_files = changeset_model_files(inventory, expanded)
     if blast.note:
         state.prog.detail(blast.note)
     state.change_set_block = ChangeSetBlock(
@@ -466,9 +467,12 @@ def _prepare_llm_prompt(state: ReviewRun) -> None:
             ],
         ]
         heur_ctx = "\n".join(lines)
+    from repolens.project_setup import context_prompt
+
     state.prompt_prefix = "\n\n".join(
         part
         for part in (
+            context_prompt(Path(state.root)) if state.root else "",
             scanner_ctx,
             heur_ctx,
             exclusions,

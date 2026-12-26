@@ -14,6 +14,8 @@ from repolens.schema import Issue, ScannerRun
 class ScannerResult:
     run: ScannerRun
     issues: list[Issue] = field(default_factory=list)
+    # Matched secret values, kept in memory for pack redaction. Never serialised.
+    secrets: list[str] = field(default_factory=list)
 
 
 def tools_cache_dir() -> Path:

@@ -402,6 +402,23 @@ def test_zero_architecture_names_a_timed_out_pass() -> None:
     assert "Architecture audit 0%: 1 checklist id was not counted" not in text
 
 
+def test_low_band_without_open_questions_names_the_model_score() -> None:
+    report = FindingReport(
+        confidence=0,
+        summary=Summary(),
+        securityAuditConfidence=86,
+        reliabilityAuditConfidence=81,
+        architectureAuditConfidence=0,
+        coverage=CoverageBlock(missed=[]),
+        issues=[],
+    )
+    text = "\n".join(low_audit_explanations(report))
+    assert "Architecture audit 0%:" in text
+    assert "the model score for this band was already under 70%" in text
+    assert "pass base was already under 70%" not in text
+    assert "no missed checklist ids" not in text
+
+
 def test_low_audit_notes_stay_empty_when_scores_are_high() -> None:
     report = FindingReport(
         confidence=88,

@@ -84,6 +84,16 @@ def filter_entries_to_changeset(
     return [e for e in entries if e.relative.replace("\\", "/") in wanted]
 
 
+def changeset_model_files(
+    entries: Sequence[FileEntry],
+    changed_paths: Iterable[str],
+) -> list[FileEntry]:
+    """Change-set files the model may read. Markdown stays out. The tree cap does not apply."""
+    from repolens.adaptive import llm_pool
+
+    return filter_entries_to_changeset(llm_pool(list(entries), 0), changed_paths)
+
+
 def cap_changeset_paths(paths: Sequence[str], *, limit: int = CHANGESET_PATH_LIST_CAP) -> list[str]:
     return list(paths[:limit])
 

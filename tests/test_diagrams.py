@@ -87,17 +87,23 @@ def test_repair_can_fix_invalid_mermaid() -> None:
     assert "A---B" in (result.mermaid or "")
 
 
-def test_render_failure_keeps_mermaid() -> None:
+def test_render_failure_keeps_mermaid(caplog) -> None:
+    import logging
+
     raw = "```mermaid\nflowchart LR\n  A---B\n```"
 
-    def boom(_: str) -> None:
+    def boom(_: str, **_kwargs: object) -> None:
         raise RuntimeError("no mmdc")
 
-    with patch("repolens.diagrams.try_render_image", side_effect=boom):
+    with (
+        caplog.at_level(logging.DEBUG, logger="repolens.diagrams"),
+        patch("repolens.diagrams.try_render_image", side_effect=boom),
+    ):
         result = process_diagram(raw, render_image="always")
     assert result.kind == "mermaid"
     assert result.image_path is None
     assert "diagram.render_skipped" in result.notes
+    assert "no mmdc" in caplog.text
 
 
 def test_validate_mermaid_rejects_empty() -> None:

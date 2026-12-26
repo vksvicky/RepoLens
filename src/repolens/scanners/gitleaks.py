@@ -17,18 +17,18 @@ from repolens.schema import Issue, ScannerRun, Severity
 _HISTORY_CATEGORY = "sec.repo_hygiene_secrets"
 
 
-def run_gitleaks(root: Path) -> ScannerResult:
+def run_gitleaks(root: Path, *, skip_paths: list[str] | None = None) -> ScannerResult:
     binary = resolve_binary("gitleaks")
     if binary is None:
         return ScannerResult(
             run=ScannerRun(tool="gitleaks", status="skipped", detail="not found on PATH or cache")
         )
-    tree = _detect(binary, root, history=False)
+    tree = _without_skipped(_detect(binary, root, history=False), skip_paths)
     if tree.run.status == "failed":
         return tree
     if not _is_git_checkout(root):
         return tree
-    history = _detect(binary, root, history=True)
+    history = _without_skipped(_detect(binary, root, history=True), skip_paths)
     if history.run.status == "failed":
         return ScannerResult(
             run=ScannerRun(
@@ -38,11 +38,29 @@ def run_gitleaks(root: Path) -> ScannerResult:
                 detail=f"git history scan failed — {history.run.detail}",
             ),
             issues=list(tree.issues),
+            secrets=list(tree.secrets),
         )
     issues = [*tree.issues, *history.issues]
     return ScannerResult(
         run=ScannerRun(tool="gitleaks", status="ran", findingCount=len(issues)),
         issues=issues,
+        secrets=[*tree.secrets, *history.secrets],
+    )
+
+
+def _without_skipped(result: ScannerResult, skip_paths: list[str] | None) -> ScannerResult:
+    """Drop findings under skip paths. Keep secret values so redaction can still mask them."""
+    if not skip_paths or result.run.status != "ran":
+        return result
+    from repolens.path_globs import is_skipped_path
+
+    kept = [issue for issue in result.issues if not is_skipped_path(issue.file, skip_paths)]
+    if len(kept) == len(result.issues):
+        return result
+    return ScannerResult(
+        run=result.run.model_copy(update={"findingCount": len(kept)}),
+        issues=kept,
+        secrets=list(result.secrets),
     )
 
 
@@ -90,10 +108,12 @@ def _detect(binary: Path, root: Path, *, history: bool) -> ScannerResult:
         )
     if not isinstance(data, list):
         data = []
-    issues = [_issue_from_item(item, history=history) for item in data if isinstance(item, dict)]
+    items = [item for item in data if isinstance(item, dict)]
+    issues = [_issue_from_item(item, history=history) for item in items]
     return ScannerResult(
         run=ScannerRun(tool="gitleaks", status="ran", findingCount=len(issues)),
         issues=issues,
+        secrets=[str(item["Secret"]) for item in items if item.get("Secret")],
     )
 
 

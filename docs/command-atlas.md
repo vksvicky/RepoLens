@@ -44,14 +44,14 @@ Optional Semgrep via pip: `pip install -e ".[dev,scanners]"`. What extras mean: 
 | Command | Expect | Example |
 |---------|--------|---------|
 | `repolens version` | Version string (e.g. `1.3.1`) | `repolens version` |
-| `repolens --help` | Command list including `review`, `sentinel`, `plugins`, `packs`, … | `repolens --help` |
+| `repolens --help` | Command list including `init`, `setup`, `review`, `sentinel`, `plugins`, `packs`, … | `repolens --help` |
 
 ### Configure once (only if you want LLM narrative)
 
 | Goal | Expect | Example |
 |------|--------|---------|
 | Local Ollama | Writes `~/.config/repolens/config.toml` | `repolens init --provider ollama` |
-| Pin a model | Same config; overwrites with `--force` | `repolens init --provider ollama --model qwen2.5-coder:32b --force` |
+| Pin a model | Same config; a later `init` asks before overwrite | `repolens init --provider ollama --model qwen2.5-coder:32b` |
 | Cloud BYOK | Config file; key stays in env, not in git | `repolens init --provider openai` then `export OPENAI_API_KEY=…` |
 | Scanners / dry-run only | No model required | Skip `init`; use `--scanners-only` / `--dry-run` |
 
@@ -69,7 +69,9 @@ Platform notes: [scanners.md](./scanners.md). Windows plugin matrix is thinner �
 ```bash
 # bash/zsh — no spaces around =
 TARGET=/Users/[username]/Development/[your-project]
-repolens review --path "$TARGET" --out "$TARGET/reports" --scanners-only
+repolens init --provider ollama    # skip for --scanners-only
+repolens setup --path "$TARGET"
+repolens review --path "$TARGET" --out "$TARGET/reports"
 ```
 
 Remotes: `--github OWNER/REPO`, `--bitbucket WORKSPACE/REPO`, `--hf …`, `--git-url` — see [remote-sources.md](./remote-sources.md).
@@ -81,7 +83,9 @@ Remotes: `--github OWNER/REPO`, `--bitbucket WORKSPACE/REPO`, `--hf …`, `--git
 | Command | Expect | Example |
 |---------|--------|---------|
 | `repolens version` | Prints version | `repolens version` |
-| `repolens init --provider …` | Creates/updates user config | `repolens init --provider ollama --force` |
+| `repolens init --provider …` | Creates user config; a later run asks before overwrite | `repolens init --provider ollama` |
+| `repolens setup` | Writes project `.repolens.toml` skip paths, and reports missing product, design, and threat-model files. A later review sends a short excerpt of those files to the model | `repolens setup --path .` |
+| `repolens review --path …` | Writes the P1–P3 report | `repolens review --path .` |
 | `repolens plugins status` / `list` | Availability table | `repolens plugins status` |
 | `repolens plugins install …` | Install messages; re-run `status` | `repolens plugins install gitleaks --yes` |
 
@@ -132,7 +136,7 @@ Set once in the shell: `TARGET=/Users/[username]/Development/[your-project]`
 | LLM pack | Adaptive / triage file selection | `→ LLM pack: 200/200 file(s) (adaptive mode=full)` |
 | Domain packs | Pack heuristics (`-v`) | `· Domain packs enabled: azure-sentinel` |
 | Writing report | Artifacts landing | `→ Writing report → reports` |
-| Summary metrics | Severity / Fast Brain counts | `Files scanned (Fast Brain) │ 286` · `LLM pack files │ 0` |
+| Summary metrics | Release gate, checks done per audit, checklist, scope, duration | Each audit row is checks done out of that area's checklist, confirmed (proven by tools), AI suggestions (unverified, to skim), and unanswered checks. An area with no checklist shows its audit score. The Markdown and HTML report show the same count in the AI audit line and a Checks done column. Scope names the top file kinds, why files went to the model, and active skip rules. Per-pass timings stay in the report. |
 | **Two-Lane** headline | Markdown (after metadata) + CLI summary | `**Two-Lane:** Fast Brain: 286 file(s) in 2.1s · Slow Brain: bypassed (triage clean) · …` |
 
 ---
@@ -225,7 +229,7 @@ RepoLens is a **Two-Lane** product. The CLI summary and Markdown report open wit
 |---|---|---|
 | **Fast Brain** | Record findings from fixed checks, and a quality scorecard. On the matched files: mega-files, large functions, deep nesting, near-clones, long parameter lists, boolean flags, repeated numbers, logging mistakes, plain HTTP, `.gitignore` secret gaps, CI gaps, standards gaps, agent-context hygiene, and script hygiene. Agent-context hygiene flags hidden Unicode, a download piped into a shell, and an instruction that sends `~/.ssh` or `~/.env`. In `.mcp.json` and `mcp.json` it flags a hardcoded token and an `http://` server that is not loopback. On Python: cyclomatic and cognitive complexity, plus a test-file and test-case count. | Parsing a full language tree (that is Semgrep, or the Python complexity and test counts above), and writing the P1–P3 narrative. |
 | **Import graph** | One finding per Python import cycle. It runs beside Fast Brain when the tree has Python. | Other languages. |
-| **Scanners** | Secrets, SAST patterns, known vulnerabilities, container and license issues, and infrastructure files. The whole tree. | A written fix plan. |
+| **Scanners** | Secrets, SAST patterns, known vulnerabilities, container and license issues, and infrastructure files. The tree, except skip paths. | A written fix plan. |
 | **Slow Brain** | A model answer for Security, then Reliability, then Architecture, plus a Review questions pass when a coverage id is still open. Concrete file and line notes. On a full audit, the architecture themes include DRY, KISS, and SOLID where the code supports them. | The files outside its pack. The report states that count. A pass whose saved files still match is kept. |
 
 Keeping the model in memory skips the load. Each Slow Brain pass is a new prompt, so the time is the read of that prompt and then the writing of the answer. The report splits those two on their own rows.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import shutil
 import subprocess
@@ -226,9 +227,8 @@ def process_diagram(
         try:
             image_path = try_render_image(mermaid, out_dir=out_dir)
         except Exception:  # noqa: BLE001 — optional render must never abort explain
+            logging.getLogger(__name__).debug("handled expected error", exc_info=True)
             notes.append("diagram.render_skipped")
-            if mode == "auto":
-                pass
 
     return DiagramResult(
         kind="mermaid",

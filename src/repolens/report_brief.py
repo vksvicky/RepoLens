@@ -4,11 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from repolens.plan_tiers import _plain_links, _plan_bucket, audience_fix_phrase
+from repolens.plan_tiers import _plan_bucket, audience_fix_phrase
 from repolens.schema import FindingReport
 
 _SEVERITY_ORDER = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
-
 
 _AREAS = (
     ("P1", "Security", "Security"),
@@ -29,7 +28,40 @@ class AreaRow:
     area: str
     confirmed: int
     notes: int
+    open_count: int
     action: str
+    answered: int = 0
+    ran: bool = True
+
+
+AREA_TABLE_HEADER = (
+    "| Area | Checks done | Findings | Model notes | Open questions | Next step |",
+    "|------|------------:|---------:|------------:|---------------:|-----------|",
+)
+_PREFIXES = {"Security": "sec.", "Reliability": "rel.", "Architecture": "arch."}
+_CONFIDENCE = {
+    "Security": "securityAuditConfidence",
+    "Reliability": "reliabilityAuditConfidence",
+    "Architecture": "architectureAuditConfidence",
+}
+
+
+def band_checks(report: FindingReport, area: str) -> tuple[int, int]:
+    """Answered and total checklist questions for one band. An id counts once."""
+    coverage = report.coverage
+    if coverage is None:
+        return 0, 0
+    prefix = _PREFIXES[area]
+    answered = {cid for cid in [*coverage.covered, *coverage.na] if cid.startswith(prefix)}
+    opened = {cid for cid in coverage.missed if cid.startswith(prefix)} - answered
+    return len(answered), len(answered) + len(opened)
+
+
+def checks_cell(row: AreaRow) -> str:
+    if not row.ran:
+        return "not run"
+    total = row.answered + row.open_count
+    return f"{row.answered}/{total}" if total else "—"
 
 
 @dataclass(frozen=True)
@@ -65,9 +97,9 @@ def _next_step(blocking: int, confirmed: int, notes: int, open_count: int) -> st
     if blocking:
         return "Fix the confirmed Critical or High items"
     if confirmed and notes:
-        return "Read the confirmed items and the notes. They do not fail the release."
+        return "Read the findings and the notes. They do not fail the release."
     if confirmed:
-        return "Read the confirmed items. They do not fail the release."
+        return "Read the findings. They do not fail the release."
     if notes:
         return "Read the notes. They do not hold the release."
     opened = "Read the open questions. They lower this score and are not findings."
@@ -85,12 +117,11 @@ def _area_rows(report: FindingReport) -> tuple[AreaRow, AreaRow, AreaRow]:
             for issue in issues
             if issue.source != "llm" and issue.severity.value in {"CRITICAL", "HIGH"}
         )
-        missed = report.coverage.missed if report.coverage is not None else ()
-        prefix = {"Security": "sec.", "Reliability": "rel.", "Architecture": "arch."}[label]
-        open_count = sum(cid.startswith(prefix) for cid in missed)
-        rows.append(
-            AreaRow(label, confirmed, notes, _next_step(blocking, confirmed, notes, open_count))
-        )
+        answered, total = band_checks(report, label)
+        open_count = total - answered
+        step = _next_step(blocking, confirmed, notes, open_count)
+        ran = getattr(report, _CONFIDENCE[label]) is not None
+        rows.append(AreaRow(label, confirmed, notes, open_count, step, answered, ran))
     return (rows[0], rows[1], rows[2])
 
 
@@ -315,7 +346,18 @@ def _for_developers(report: FindingReport) -> str:
         )
     notes = sum(1 for issue in report.issues if issue.source == "llm")
     bits.append(f"{_count_phrase(notes, 'AI review note', 'AI review notes')} to skim")
-    links = [("Plan to fix", "plan-to-fix")]
+    links: list[tuple[str, str]] = []
+    block_cx = report.complexity
+    plan_hotspots = []
+    if block_cx is not None:
+        plan_hotspots = [
+            row
+            for row in block_cx.hotspots
+            if row.cyclomatic > block_cx.cyclomaticHigh
+            or row.cognitive > block_cx.cognitiveHigh
+        ]
+    if named or plan_hotspots:
+        links.append(("Plan to fix", "plan-to-fix"))
     if block is not None:
         links.append(("What breaks", "what-breaks"))
     return f"{_join_and(bits)}.{_link_sentence(links)}"
@@ -355,7 +397,15 @@ def _impact_clause(issues: list, *, model: bool) -> str:
         parts.append(f"{', '.join(blocking)} — fails the release")
     if clear:
         parts.append(f"{', '.join(clear)} — does not fail the release")
-    return ". ".join(parts)
+    if model or not parts:
+        return ". ".join(parts)
+    ranks = ", ".join(blocking + clear)
+    bands = " + ".join(
+        f"{name} {sum(issue.priority == band for issue in issues)}"
+        for band, name, _label in _AREAS
+    )
+    result = "Fails the release" if blocking else "Does not fail the release"
+    return f"{ranks}. {bands}. {result}"
 
 
 def release_impact(report: FindingReport) -> list[tuple[str, str]]:
@@ -366,7 +416,7 @@ def release_impact(report: FindingReport) -> list[tuple[str, str]]:
     confirmed_clause = _impact_clause(confirmed, model=False)
     notes_clause = _impact_clause(notes, model=True)
     if confirmed_clause:
-        rows.append(("Confirmed", confirmed_clause))
+        rows.append(("Findings total", confirmed_clause))
     if notes_clause:
         rows.append(("Model rank", notes_clause))
     return rows
@@ -377,17 +427,9 @@ def seriousness_line(report: FindingReport) -> str:
     return " ".join(f"{label}: {value}." for label, value in release_impact(report))
 
 
-_RANK_WORD = {
-    "CRITICAL": "Critical",
-    "HIGH": "High",
-    "MEDIUM": "Medium",
-    "LOW": "Low",
-}
-
-
 def rank_label(severity: str, kind: str) -> str:
     """The rank a card shows, with whether that rank fails the release."""
-    word = _RANK_WORD.get(severity, severity)
+    word = SERIOUSNESS.get(severity, severity)
     if kind == "kind-note":
         return f"{word}, model rank, does not fail the release"
     if word in {"Medium", "Low"}:
@@ -414,83 +456,3 @@ def review_brief(report: FindingReport) -> ReviewBrief:
 def audit_outcome(report: FindingReport) -> str:
     """The line a non-technical reader can repeat."""
     return review_brief(report).for_everyone
-
-
-_AREA_LINKS = {
-    "Security": "#p1-security",
-    "Reliability": "#p2-bugs-reliability-performance",
-    "Architecture": "#p3-architecture-quality",
-}
-
-
-def _product_markdown(brief: ReviewBrief) -> list[str]:
-    if brief.confirmed_unlisted:
-        return [
-            "Confirmed items are not split into Security, Reliability, and Architecture "
-            f"on this report: {brief.confirmed_unlisted}.",
-            "",
-        ]
-    lines = [
-        "| Area | Confirmed | Review notes | Next step |",
-        "|------|----------:|-------------:|-----------|",
-    ]
-    for row in brief.for_product:
-        href = _AREA_LINKS.get(row.area)
-        area = f"[{row.area}]({href})" if href else row.area
-        lines.append(f"| {area} | {row.confirmed} | {row.notes} | {row.action} |")
-    lines.append("")
-    return lines
-
-
-def brief_markdown(report: FindingReport) -> list[str]:
-    brief = review_brief(report)
-    lines = [
-        f"**{issue_answer(report)}**",
-        "",
-        "### For everyone",
-        "",
-        f"**{brief.for_everyone}**",
-        "",
-        "### For leadership",
-        "",
-        brief.for_leadership,
-        "",
-        "### For product",
-        "",
-        *_product_markdown(brief),
-        "### For architects",
-        "",
-        brief.for_architects,
-        "",
-        "### For developers",
-        "",
-        brief.for_developers,
-        "",
-    ]
-    seriousness = seriousness_line(report)
-    if seriousness:
-        lines.extend([seriousness, ""])
-    return lines
-
-
-def brief_payload(report: FindingReport) -> dict[str, object]:
-    """The audience readings, for the JSON file beside the Markdown."""
-    brief = review_brief(report)
-    return {
-        "forEveryone": brief.for_everyone,
-        "forLeadership": brief.for_leadership,
-        "forProduct": [
-            {
-                "area": row.area,
-                "confirmed": row.confirmed,
-                "reviewNotes": row.notes,
-                "nextStep": row.action,
-            }
-            for row in brief.for_product
-        ],
-        "forArchitects": _plain_links(brief.for_architects),
-        "forDevelopers": _plain_links(brief.for_developers),
-        "releaseGate": brief.release_gate,
-        "confirmedCount": sum(1 for issue in report.issues if issue.source != "llm"),
-        "reviewNoteCount": sum(1 for issue in report.issues if issue.source == "llm"),
-    }

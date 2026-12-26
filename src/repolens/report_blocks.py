@@ -70,9 +70,12 @@ def _kept_pass(report: FindingReport, role: str) -> bool:
 
 
 def _band_label(report: FindingReport, name: str, attr: str, role: str) -> str:
+    from repolens.report_brief import band_checks
+
     value = getattr(report, attr)
     if value is not None:
-        return f"{name} {value}%"
+        answered, total = band_checks(report, name)
+        return f"{name} {answered}/{total}" if total else f"{name} {value}%"
     if _kept_pass(report, role):
         return f"{name} finished"
     if report.auditIncomplete:
@@ -85,14 +88,21 @@ def _band_label(report: FindingReport, name: str, attr: str, role: str) -> str:
 def _headline_value(report: FindingReport) -> str:
     if report.auditIncomplete:
         return "INCOMPLETE"
+    from repolens.report_brief import band_checks
+
     scored = [
-        getattr(report, attr)
-        for _, attr, _ in _BANDS
+        (name, getattr(report, attr))
+        for name, attr, _ in _BANDS
         if getattr(report, attr) is not None
     ]
     if not scored:
         return "NOT RUN"
-    return f"{min(scored)}%"
+    counts = [band_checks(report, name) for name, _value in scored]
+    total = sum(band_total for _answered, band_total in counts)
+    if total:
+        answered = sum(band_answered for band_answered, _total in counts)
+        return f"{answered}/{total} checks done"
+    return f"{min(value for _name, value in scored)}%"
 
 
 def ai_audit_lines(report: FindingReport) -> list[str]:

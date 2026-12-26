@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from repolens.report import format_collapsed_duplicates, render_markdown
-from repolens.report_brief import brief_payload
+from repolens.report_brief_md import brief_payload
 from repolens.report_html import render_full_report_html
 from repolens.schema import (
     ComplexityBlock,
@@ -146,7 +146,9 @@ def test_confirmed_high_is_the_rank_that_fails_the_release() -> None:
     assert brief.release_gate == "Failed"
     assert security.action == "Fix the confirmed Critical or High items"
     assert brief.for_everyone.startswith("Has issues. The release gate failed.")
-    assert seriousness_line(report) == "Confirmed: 1 High — fails the release."
+    assert seriousness_line(report) == (
+        "Findings total: 1 High. Security 1 + Reliability 0 + Architecture 0. Fails the release."
+    )
     assert rank_label("HIGH", "kind-confirmed") == "High, fails the release"
     assert rank_label("MEDIUM", "kind-confirmed") == "Medium, does not fail the release"
     assert rank_label("HIGH", "kind-note") == (
@@ -208,11 +210,11 @@ def _assert_note_counts(report, md: str) -> None:
 
 
 def _assert_note_sections(md: str) -> None:
-    assert "| Model notes |" not in md
+    assert "| Area | Checks done | Findings | Model notes | Open questions | Next step |" in md
     assert "| Gate medium |" not in md
     assert (
-        "| [Reliability](#p2-bugs-reliability-performance) | 1 | 1 | "
-        "Read the confirmed items and the notes. They do not fail the release. |"
+        "| [Reliability](#p2-bugs-reliability-performance) | not run | 1 | 1 | 0 | "
+        "Read the findings and the notes. They do not fail the release. |"
     ) in md
     assert "confirmed item ·" not in md
     assert "### Issues identified" not in md
@@ -220,12 +222,12 @@ def _assert_note_sections(md: str) -> None:
     assert "### For product" in md
     assert "### For architects" in md
     assert "### For developers" in md
+    medium_rule = "Findings total: 1 Medium. Security 0 + Reliability 1 + Architecture 0."
     rule = (
-        "Confirmed: 1 Medium — does not fail the release. "
-        "Model rank: 1 High — does not fail the release."
+        f"{medium_rule} Does not fail the release. Model rank: 1 High — does not fail the release."
     )
     assert rule in md
-    assert md.count("Confirmed: 1 Medium — does not fail the release.") == 1
+    assert md.count(medium_rule) == 1
     assert "Function is overly complex" not in md.split("## Reliability", 1)[0]
     verdict = "Gate passed — 0 blockers (1 confirmed item, 1 AI review note)."
     assert verdict in md
@@ -234,7 +236,7 @@ def _assert_note_sections(md: str) -> None:
 
 
 def _assert_note_brief(report, md: str) -> None:
-    from repolens.report_brief import brief_payload
+    from repolens.report_brief_md import brief_payload
 
     payload = brief_payload(report)
     assert payload["forEveryone"] in md
@@ -242,7 +244,7 @@ def _assert_note_brief(report, md: str) -> None:
     assert reliability["confirmed"] == 1
     assert reliability["reviewNotes"] == 1
     assert reliability["nextStep"] == (
-        "Read the confirmed items and the notes. They do not fail the release."
+        "Read the findings and the notes. They do not fail the release."
     )
     assert payload["forEveryone"].startswith("The release gate passed.")
     assert "Neither fails the release." in payload["forEveryone"]
@@ -275,7 +277,7 @@ def test_fewer_than_ten_issues_are_named_and_ten_are_counted() -> None:
     )
     named_opening = named.split("## Reliability", 1)[0]
     assert "Gate passed — 0 blockers (0 confirmed items, 9 AI review notes)." in named_opening
-    assert "| [Reliability](#p2-bugs-reliability-performance) | 0 | 9 |" in named_opening
+    assert "| [Reliability](#p2-bugs-reliability-performance) | not run | 0 | 9 |" in named_opening
     named_rule = "Model rank: 9 Low — does not fail the release."
     assert named_rule in named_opening
     assert "Listed note 0" not in named_opening
@@ -287,7 +289,7 @@ def test_fewer_than_ten_issues_are_named_and_ten_are_counted() -> None:
     band = counted.split("## Reliability", 1)[1]
     counted_verdict = "Gate passed — 0 blockers (0 confirmed items, 10 AI review notes)."
     assert counted_verdict in opening
-    assert "| [Reliability](#p2-bugs-reliability-performance) | 0 | 10 |" in opening
+    assert "| [Reliability](#p2-bugs-reliability-performance) | not run | 0 | 10 |" in opening
     counted_rule = "Model rank: 10 Low — does not fail the release."
     assert counted_rule in opening
     assert opening.count(counted_rule) == 1
@@ -493,7 +495,5 @@ def test_role_lines_name_this_run_and_match_json() -> None:
     assert "Plan to fix" in str(payload["forDevelopers"])
     assert payload["forLeadership"] == leadership
     html = render_full_report_html(report)
-    assert 'href="#module-dependencies"' in html
-    assert 'href="#plan-to-fix"' in html
-    assert 'id="gate-and-ai-audit"' not in html
-    assert "## Gate and AI audit" not in markdown
+    assert 'href="#module-dependencies"' in html and 'href="#plan-to-fix"' in html
+    assert 'id="gate-and-ai-audit"' not in html and "## Gate and AI audit" not in markdown

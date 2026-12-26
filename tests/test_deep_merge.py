@@ -190,6 +190,31 @@ def test_merge_reports_ignores_empty_parts_for_confidence() -> None:
     assert merged.confidence == 40
 
 
+def test_coverage_closure_findings_are_counted_in_raw_total() -> None:
+    from repolens.pipeline.deep_pass import _merge_closure
+
+    kept = [_issue(file=f"src/note_{index}.py", title=f"Note {index}") for index in range(7)]
+    report = FindingReport(
+        confidence=70,
+        summary=Summary(),
+        issues=kept,
+        rawTotalFindings=7,
+        rawCriticalHighCount=0,
+    )
+    extra = FindingReport(
+        confidence=60,
+        summary=Summary(),
+        issues=[
+            _issue(file="N/A", title="Codebase Readability and Complexity"),
+            _issue(file="N/A", title="Code Duplication"),
+        ],
+    )
+    merged = _merge_closure(report, extra)
+    assert len(merged.issues) == 9
+    assert merged.rawTotalFindings == 9
+    assert merged.rawCriticalHighCount == 0
+
+
 def test_merge_reports_empty_parts_list_uses_heuristics() -> None:
     heuristic = [_issue(file="h.py", title="Only heuristic")]
     merged = merge_reports([], heuristic)

@@ -295,7 +295,7 @@ def _reviewed_banner(prov) -> str | None:
     from repolens.provenance_attest import source_value
 
     path = Path(prov.reviewedPath)
-    bits = [f"Reviewed: {path.name}", str(path)]
+    bits = [f"Reviewed: {path.name}"]
     place = source_value(prov)
     if place:
         bits.append(place)
@@ -309,121 +309,167 @@ _AREA_CONFIDENCE = {
 }
 
 
-def _work_line(row, report: FindingReport) -> str:
-    from repolens.report_brief import _count_phrase
-    from repolens.report_metrics import open_question_count_clause
+def _count_bit(count: int, singular: str, plural: str) -> str:
+    noun = singular if count == 1 else plural
+    return f"{count} {noun}"
 
-    confirmed = _count_phrase(row.confirmed, "confirmed item", "confirmed items")
-    notes = _count_phrase(row.notes, "review note", "review notes")
+
+def _gate_line(report: FindingReport) -> str:
+    if report.issues:
+        findings = sum(1 for issue in report.issues if issue.source != "llm")
+        notes = len(report.issues) - findings
+    else:
+        summary = report.summary
+        findings = summary.critical + summary.high + summary.medium + summary.low
+        notes = 0
+    blockers = report.summary.critical + report.summary.high
+    if blockers:
+        head = f"Failed — {_count_bit(blockers, 'blocker', 'blockers')}"
+    else:
+        head = "Passed — 0 blockers"
+    return f"{head} (scanners + Fast Brain: {findings}; AI suggestions: {notes})"
+
+
+def _work_line(row, report: FindingReport) -> str:
     field = _AREA_CONFIDENCE.get(row.area)
     value = getattr(report, field) if field else None
-    score = "not run" if value is None else f"{value}%"
-    clause = open_question_count_clause(report, row.area)
-    head = f"{score} — {clause}" if clause else score
-    return f"{head}. {confirmed}, {notes}. {row.action}"
+    total = row.answered + row.open_count
+    score = f"{row.answered}/{total} checks done" if total else f"{value}% audit score"
+    score = "not run" if value is None else score
+    notes = _count_bit(row.notes, "AI suggestion", "AI suggestions")
+    return f"{score} · {row.confirmed} confirmed · {notes} · {row.open_count} unanswered"
 
 
-def _add_work_rows(table: Table, report: FindingReport) -> str:
-    from repolens.report_brief import issue_answer, release_impact, review_brief
-
-    brief = review_brief(report)
-    table.add_row("Issues", issue_answer(report))
-    table.add_row("For everyone", brief.for_everyone)
-    if brief.confirmed_unlisted:
-        table.add_row("To fix", brief.confirmed_unlisted)
-        return "counts"
-    for row in brief.for_product:
-        table.add_row(row.area, _work_line(row, report))
-    for label, value in release_impact(report):
-        table.add_row(label, value)
-    return "areas"
-
-
-def _add_place_rows(table: Table, prov) -> None:
-    if prov is None or not prov.reviewedPath:
-        return
-    from repolens.provenance_attest import source_value
-
-    path = Path(prov.reviewedPath)
-    table.add_row("Project", path.name)
-    table.add_row("Path", str(path))
-    place = source_value(prov)
-    if place:
-        table.add_row("Source", place)
-
-
-def _add_audit_rows(table: Table, report: FindingReport, confidence: int, areas: str) -> None:
-    table.add_row("Gate confidence", f"{confidence}%")
-    if areas == "areas":
-        return
-    audits = (
-        ("Security audit", report.securityAuditConfidence),
-        ("Reliability audit", report.reliabilityAuditConfidence),
-        ("Architecture audit", report.architectureAuditConfidence),
-    )
-    for label, value in audits:
-        table.add_row(label, "not run" if value is None else f"{value}%")
-
-
-def _add_run_rows(table: Table, report: FindingReport) -> None:
-    from repolens.report import format_duration
-
-    prov = report.provenance
-    scanned = prov.fastBrainFiles if prov is not None else None
-    packed = prov.llmPackFiles if prov is not None else None
-    if scanned is not None:
-        table.add_row("Files scanned", str(scanned))
-    if packed is not None:
-        table.add_row("LLM pack files", str(packed))
-    duration = format_duration(report.durationSeconds)
-    if duration is not None:
-        table.add_row("Duration", duration)
-    from repolens.pipeline.pass_timing import activity_time_rows
-
-    for label, value in activity_time_rows(report):
-        table.add_row(label, value)
-    if report.scannerRuns:
-        ran = sum(1 for row in report.scannerRuns if row.status == "ran")
-        table.add_row("Scanners ran", f"{ran}/{len(report.scannerRuns)}")
-        from repolens.report_blocks import format_scanner_times
-
-        times = format_scanner_times(report.scannerRuns)
-        if times:
-            table.add_row("Scanner time", times.removeprefix("Scanners: "))
-
-
-def _review_completeness_line(report: FindingReport, confidence: int) -> str:
-    from repolens.report import checklist_completeness
-
-    completeness = checklist_completeness(report)
-    coverage = report.coverage
-    if completeness is None or coverage is None:
-        return f"Review completeness {confidence}%."
-    done = len(coverage.covered) + len(coverage.na)
-    total = done + len(coverage.missed)
-    return f"Review completeness {done}/{total} ({completeness}%)."
-
-
-def _print_close(report: FindingReport, confidence: int) -> None:
-    from repolens.report import GATE_CONFIDENCE_TABLE_NOTE, format_duration
+def _add_work_rows(table: Table, report: FindingReport) -> None:
     from repolens.report_brief import review_brief
 
     brief = review_brief(report)
-    duration = format_duration(report.durationSeconds)
-    clock = f" {duration}." if duration else ""
+    table.add_row("Release gate", _gate_line(report))
+    for row in brief.for_product:
+        table.add_row(f"{row.area} audit", _work_line(row, report))
+
+
+_SECONDS_PER_MINUTE = 60
+_SECONDS_PER_HOUR = 3600
+_SCOPE_KIND_SHOWN = 3
+_NAMED_SKIP_LIMIT = 2
+
+
+def _short_duration(seconds: float | None) -> str | None:
+    if seconds is None:
+        return None
+    if seconds < _SECONDS_PER_MINUTE:
+        if seconds == int(seconds):
+            return f"{int(seconds)}s"
+        return f"{seconds:.1f}s"
+    total = int(seconds + 0.5)
+    hours, rem = divmod(total, _SECONDS_PER_HOUR)
+    minutes, secs = divmod(rem, _SECONDS_PER_MINUTE)
+    if hours:
+        return f"{hours}h {minutes}m {secs}s"
+    return f"{minutes}m {secs}s"
+
+
+def _coverage_line(report: FindingReport) -> str | None:
+    from repolens.report import checklist_completeness
+
+    bits: list[str] = []
+    completeness = checklist_completeness(report)
+    coverage = report.coverage
+    if completeness is not None and coverage is not None:
+        done = len(coverage.covered) + len(coverage.na)
+        total = done + len(coverage.missed)
+        bits.append(f"{done}/{total} ({completeness}%) questions closed")
+    if report.scannerRuns:
+        ran = sum(1 for row in report.scannerRuns if row.status == "ran")
+        bits.append(f"{ran}/{len(report.scannerRuns)} scanners ran")
+    if not bits:
+        return None
+    return " · ".join(bits)
+
+
+def _ai_pack_bit(report: FindingReport, scanned: int, packed: int) -> str:
+    prov = report.provenance
+    bypassed = report.llmBypassed or (prov is not None and prov.llmBypassed)
+    if packed == 0 or bypassed:
+        if prov is not None and prov.triageRouting:
+            return "AI skipped (triage clean)"
+        return "AI skipped"
+    if report.changeSet is not None:
+        return f"{packed:,} changed/related read by AI"
+    if packed < scanned:
+        return f"{packed:,} highest-priority read by AI"
+    return f"{packed:,} also read by AI"
+
+
+def _scope_line(report: FindingReport, files: int) -> str:
+    prov = report.provenance
+    scanned = files
+    if prov is not None and prov.fastBrainFiles is not None:
+        scanned = prov.fastBrainFiles
+    packed = prov.llmPackFiles if prov is not None else None
+    kinds = list(prov.scannedKinds) if prov is not None else []
+    shown = kinds[:_SCOPE_KIND_SHOWN]
+    kind_bit = ""
+    if shown:
+        extra = "…" if len(kinds) > _SCOPE_KIND_SHOWN else ""
+        kind_bit = f" ({', '.join(shown)}{extra})"
+    line = f"{scanned:,} files{kind_bit}"
+    if packed is not None:
+        line = f"{line} · {_ai_pack_bit(report, scanned, packed)}"
+    skips = list(prov.skipPaths) if prov is not None else []
+    if 1 <= len(skips) <= _NAMED_SKIP_LIMIT:
+        line = f"{line} · skip: {', '.join(skips)}"
+    elif len(skips) > _NAMED_SKIP_LIMIT:
+        line = f"{line} · {len(skips)} skip rules"
+    return line
+
+
+def _duration_line(report: FindingReport) -> str | None:
+    clock = _short_duration(report.durationSeconds)
+    extras: list[str] = []
+    prov = report.provenance
+    if prov is not None and prov.fastBrainSeconds is not None:
+        brain = _short_duration(prov.fastBrainSeconds)
+        if brain is not None:
+            extras.append(f"Fast Brain {brain}")
+    timed = [
+        run.durationSeconds
+        for run in report.scannerRuns
+        if run.durationSeconds is not None
+    ]
+    if timed:
+        scanners = _short_duration(sum(timed))
+        if scanners is not None:
+            extras.append(f"Scanners {scanners}")
+    if clock is None and not extras:
+        return None
+    if clock is None:
+        return " · ".join(extras)
+    if extras:
+        return f"{clock} ({' · '.join(extras)})"
+    return clock
+
+
+def _add_run_rows(table: Table, report: FindingReport, files: int) -> None:
+    coverage = _coverage_line(report)
+    if coverage is not None:
+        table.add_row("Checklist & tools", coverage)
+    table.add_row("Scope", _scope_line(report, files))
+    duration = _duration_line(report)
+    if duration is not None:
+        table.add_row("Duration", duration)
+
+
+def _print_close(report: FindingReport) -> None:
     console.print(
-        f"Release gate {brief.release_gate.lower()}.{clock} "
-        f"{_review_completeness_line(report, confidence)}"
+        "Checks done = review questions answered, not code quality. "
+        "AI suggestions and unanswered checks do not fail the gate."
     )
-    console.print(GATE_CONFIDENCE_TABLE_NOTE)
     console.print("Review incomplete.") if report.auditIncomplete else None
     label = llm_status_label(report)
     if label is not None:
         console.print(f"Model: {label}")
-
-
-def _print_extra_lines(report: FindingReport) -> None:
-    from repolens.metrics import low_audit_brief
     from repolens.report import format_collapsed_duplicates
 
     collapsed = format_collapsed_duplicates(report)
@@ -435,20 +481,10 @@ def _print_extra_lines(report: FindingReport) -> None:
         console.print(
             f"Suppressed: {len(report.suppressedIssues)}{suppression_suffix(report)}"
         )
-    for reason in list(report.scoreNotes) or low_audit_brief(report):
-        console.print(reason)
-    cov = report.coverage
-    missed = cov.missed if cov is not None else []
-    if missed:
-        noun = "question" if len(missed) == 1 else "questions"
-        verb = "was" if len(missed) == 1 else "were"
-        console.print(
-            f"{len(missed)} checklist {noun} {verb} not finished. "
-            "Each one is explained under Review questions in the report."
-        )
 
 
 def _print_summary(confidence: int, files: int, report: FindingReport, *, dry_run: bool) -> None:
+    del confidence
     banner = _reviewed_banner(report.provenance)
     if banner:
         console.print(banner)
@@ -456,10 +492,7 @@ def _print_summary(confidence: int, files: int, report: FindingReport, *, dry_ru
     table = Table(title="Summary")
     table.add_column("Metric")
     table.add_column("Value", overflow="fold")
-    areas = _add_work_rows(table, report)
-    _add_place_rows(table, report.provenance)
-    _add_audit_rows(table, report, confidence, areas)
-    _add_run_rows(table, report)
+    _add_work_rows(table, report)
+    _add_run_rows(table, report, files)
     console.print(table)
-    _print_close(report, confidence)
-    _print_extra_lines(report)
+    _print_close(report)

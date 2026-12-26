@@ -187,6 +187,19 @@ def test_checklist_prompt_shows_the_line_shape_without_a_sample_fact() -> None:
     assert "not reviewed" in closure
 
 
+def test_coverage_closure_prompt_names_inventory_facts() -> None:
+    prompt = coverage_closure_prompt(
+        ["arch.dry"],
+        inventory_facts=[
+            "Inventory: 12 files, including 8 source files.",
+            "Inventory has a CI workflow.",
+        ],
+    )
+    assert "Inventory: 12 files, including 8 source files." in prompt
+    assert "Inventory has a CI workflow." in prompt
+    assert "Terraform" not in prompt
+
+
 def test_timed_out_question_does_not_ask_for_a_longer_timeout() -> None:
     text = explain_missed_id(
         "arch.kiss",

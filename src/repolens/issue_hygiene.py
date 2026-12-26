@@ -37,7 +37,7 @@ def _repo_file(root: Path, relative: str) -> bool:
 def drop_phantom_files(issues: list[Issue], *, root: Path) -> list[Issue]:
     """Drop a model note whose path is not a file in the repository.
 
-    A file field of ``N/A`` is not a path, so it is kept.
+    A file field of ``N/A`` is not a path, so the note is dropped.
     """
     kept: list[Issue] = []
     for issue in issues:
@@ -46,7 +46,6 @@ def drop_phantom_files(issues: list[Issue], *, root: Path) -> list[Issue]:
             continue
         relative = issue.file.replace("\\", "/").removeprefix("./").strip()
         if relative.lower() in _PLACEHOLDER_FILES:
-            kept.append(issue)
             continue
         if _repo_file(root, relative):
             kept.append(issue)

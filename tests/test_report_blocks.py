@@ -168,8 +168,8 @@ def test_deterministic_gate_unaffected_by_incomplete_ai() -> None:
 
 def test_cli_summary_prints_the_verdict_once() -> None:
     out = _cli(_report())
-    assert out.count("Release gate passed.") == 1
-    assert "Review completeness 80%." in out
+    assert out.count("Passed — 0 blockers") == 1
+    assert "checklist answered" not in out
     assert "AI DEEP AUDIT" not in out
     assert "Scanner gate" not in out
 
@@ -187,7 +187,7 @@ def test_cli_verdict_stays_short_when_markdown_keeps_the_ai_line() -> None:
     assert "Scanner gate:" not in md
     assert "AI deep audit" not in out
     assert "Scanner gate" not in out
-    assert "Release gate failed." in out
+    assert "Failed — 1 blocker" in out
 
 
 # --- Performance ----------------------------------------------------------

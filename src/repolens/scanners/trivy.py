@@ -146,18 +146,22 @@ def _run_trivy_fs(
     root: Path,
     child: dict[str, str],
     env_src: Mapping[str, str],
+    skip_paths: list[str] | None = None,
 ) -> ScannerResult | list[Issue]:
+    command = [
+        str(binary),
+        "fs",
+        "--scanners",
+        "vuln,misconfig,secret",
+        "--format",
+        "json",
+        "--quiet",
+    ]
+    for pattern in skip_paths or []:
+        command.extend(["--skip-dirs", pattern])
+    command.append(str(root))
     completed = subprocess.run(
-        [
-            str(binary),
-            "fs",
-            "--scanners",
-            "vuln,misconfig,secret",
-            "--format",
-            "json",
-            "--quiet",
-            str(root),
-        ],
+        command,
         check=False,
         capture_output=True,
         text=True,
@@ -242,6 +246,7 @@ def run_trivy(
     *,
     trivy_cfg: Any | None = None,
     environ: Mapping[str, str] | None = None,
+    skip_paths: list[str] | None = None,
 ) -> ScannerResult:
     """Run ``trivy fs`` (and optional ``trivy image``) as JSON against ``root``."""
     env_src = environ if environ is not None else os.environ
@@ -260,7 +265,13 @@ def run_trivy(
             run=ScannerRun(tool="trivy", status="skipped", detail="not found on PATH or cache")
         )
     child = trivy_child_env(env_src, pass_registry_env=cfg.pass_registry_env)
-    fs_result = _run_trivy_fs(binary=binary, root=root, child=child, env_src=env_src)
+    fs_result = _run_trivy_fs(
+        binary=binary,
+        root=root,
+        child=child,
+        env_src=env_src,
+        skip_paths=skip_paths,
+    )
     if isinstance(fs_result, ScannerResult):
         return fs_result
     issues = list(fs_result)

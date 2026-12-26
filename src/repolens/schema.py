@@ -301,6 +301,12 @@ class ProvenanceBlock(BaseModel):
     # Invocation recorded after preset resolution (optional on older reports).
     command: str | None = None
     expandedArgv: list[str] = Field(default_factory=list)
+    # Project skip globs active for this review. Empty on older reports.
+    skipPaths: list[str] = Field(default_factory=list)
+    # Top file kinds in the Fast Brain inventory, most common first. Empty on older reports.
+    scannedKinds: list[str] = Field(default_factory=list)
+    # Secret spans masked in prompts sent to a non-local model. 0 on older reports.
+    redactedSecretSpans: int = Field(default=0, ge=0)
     # Python process only. Not Ollama and not OS memory pressure.
     pythonPeakRssBytes: int | None = Field(default=None, ge=0)
     pythonRssNote: str | None = None

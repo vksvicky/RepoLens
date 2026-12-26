@@ -105,7 +105,7 @@ def large_function_doc(root: Path, issue):
         return None
     try:
         text = path.read_text(encoding="utf-8")
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         logging.getLogger(__name__).debug("handled expected error", exc_info=True)
         return None
     function = _function_covering(text, issue.line)

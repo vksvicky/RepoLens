@@ -84,15 +84,11 @@ _INIT_PROVIDER_HELP = (
     "vertex | bedrock | none | "
     "azure | mistral | groq | openrouter | together | fireworks"
 )
-_INIT_PROVIDER_PROMPT = (
-    "Provider (openai / anthropic / deepseek / openai_compatible / ollama / "
-    "gemini / vertex / bedrock / azure / mistral / groq / openrouter / none)"
-)
 _INIT_MODEL_HELP = "Default model name"
 _INIT_BASE_URL_HELP = (
     "Override API base URL (required for azure / most openai_compatible hosts)"
 )
-_INIT_FORCE_HELP = "Overwrite existing user config"
+_INIT_FORCE_HELP = "Overwrite existing user config without asking"
 
 
 def option_review_mode() -> Any:
@@ -279,9 +275,7 @@ def option_base() -> Any:
 
 
 def option_init_provider() -> Any:
-    return typer.Option(
-        ..., "--provider", help=_INIT_PROVIDER_HELP, prompt=_INIT_PROVIDER_PROMPT
-    )
+    return typer.Option(None, "--provider", help=_INIT_PROVIDER_HELP)
 
 
 def option_init_model() -> Any:

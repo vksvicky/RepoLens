@@ -40,7 +40,7 @@ def _issue_for_vulnerability(
     )
 
 
-def run_osv(root: Path) -> ScannerResult:
+def run_osv(root: Path, *, skip_paths: list[str] | None = None) -> ScannerResult:
     binary = resolve_binary("osv", candidates=("osv-scanner", "osv"))
     if binary is None:
         return ScannerResult(

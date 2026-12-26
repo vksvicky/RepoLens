@@ -101,3 +101,24 @@ def test_localized_string_swift_still_fires(tmp_path: Path) -> None:
     assert len(issues) == 1
     assert issues[0].file == rel
     assert rel in hot
+
+
+def test_a_binary_file_is_not_a_mega_file(tmp_path: Path) -> None:
+    import sqlite3
+
+    database = tmp_path / ".coverage"
+    connection = sqlite3.connect(database)
+    connection.execute("create table lines (text)")
+    connection.executemany(
+        "insert into lines values (?)", [("\n" * 50,) for _ in range(100)]
+    )
+    connection.commit()
+    connection.close()
+    _write_mega(tmp_path / "big.py")
+
+    issues, hot = find_mega_files(
+        [_entry(tmp_path, ".coverage"), _entry(tmp_path, "big.py")], mega_file_lines=500
+    )
+
+    assert [issue.file for issue in issues] == ["big.py"]
+    assert hot == ["big.py"]

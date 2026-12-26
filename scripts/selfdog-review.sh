@@ -2,6 +2,8 @@
 # Full combined review, then one HTML file for that run.
 #
 #   ./scripts/selfdog-review.sh
+#   ./scripts/selfdog-review.sh init --provider ollama
+#   ./scripts/selfdog-review.sh setup
 #   ./scripts/selfdog-review.sh full
 #   ./scripts/selfdog-review.sh html reports/selfdog-deep/gate_review_report_review_YYYY-MM-DD_HHMM.md
 #   TARGET=/path/to/other/tree ./scripts/selfdog-review.sh
@@ -54,9 +56,17 @@ show_menu() {
   cat <<'EOF'
 RepoLens selfdog
 
+  init [--provider …]
+     Write the user model config. A model review does this first when the config is missing.
+     repolens init --provider ollama --model qwen2.5-coder:32b
+
+  setup
+     Write .repolens.toml skip paths for the tree under review.
+     repolens setup --path "$TARGET"
+
   1  full
      Security, Reliability, and Architecture. The model sees the git change set.
-     Scanners still see the whole tree. With no change set, the model sees the whole tree.
+     Init runs if the user config is missing. Setup writes skip paths first. Scanners honor that list. With no change set, the model sees the whole tree.
      repolens review --path "$TARGET" --out reports/selfdog-deep --full-audit --deep --git-diff auto --scanners gitleaks,semgrep,osv,trivy,checkov --model qwen2.5-coder:32b --timeout 1800
 
   2  html [report.md]
@@ -65,15 +75,17 @@ RepoLens selfdog
 
   3  changed
      Security only, on the git change set. Reliability and Architecture are not sent to the model.
-     Scanners still see the whole tree.
+     Init runs if the user config is missing. Setup writes skip paths first. Scanners honor that list.
      repolens review --path "$TARGET" --out reports/selfdog-deep --full-audit --deep --deep-passes 1 --git-diff auto --scanners gitleaks,semgrep,osv,trivy,checkov --model qwen2.5-coder:32b --timeout 1800
 
   4  short
      Security only. Markdown and JSON. No scanners unless you add them.
+     Init runs if the user config is missing. Setup writes skip paths first.
      repolens review --path "$TARGET" --out reports/selfdog-deep --full-audit --deep --deep-passes 1 --model qwen2.5-coder:32b --timeout 3600 --format both
 
   5  fast
      Scanners and measurements only. No model.
+     Setup writes skip paths first.
      repolens review --path "$TARGET" --out reports/selfdog-deep --scanners-only --scanners gitleaks,semgrep,osv,trivy,checkov --sarif
 
   6  explain [report.md]
@@ -82,9 +94,10 @@ RepoLens selfdog
 
   7  whole
      Security, Reliability, and Architecture on the whole tree, then HTML. Often an hour or more.
+     Init runs if the user config is missing. Setup writes skip paths first.
      repolens review --path "$TARGET" --out reports/selfdog-deep --full --full-audit --deep --scanners gitleaks,semgrep,osv,trivy,checkov --model qwen2.5-coder:32b --timeout 7200
 
-Choice [1-7]:
+Choice [1-7], init, or setup:
 TARGET sets the tree under review. This checkout's report stays in reports/selfdog-deep. Another tree's report is written to that tree's reports folder.
 --dry-run counts files and does not write HTML. Extra flags after a choice are added to that review.
 --import-sarif merges a SARIF file. Recipes for Nuclei, ZAP, ast-grep, and KICS are in docs/ci.md. RepoLens does not run those tools.
@@ -99,7 +112,7 @@ EOF
 ask_choice() {
   local picked=""
   while true; do
-    read -r -p "Choice [1-7]: " picked
+    read -r -p "Choice [1-7], init, or setup: " picked
     case "$picked" in
       1|full) choice="full"; return ;;
       2|html) choice="html"; return ;;
@@ -108,8 +121,9 @@ ask_choice() {
       5|fast) choice="fast"; return ;;
       6|explain) choice="explain"; return ;;
       7|whole) choice="whole"; return ;;
+      init|setup) choice="$picked"; return ;;
       q|quit) exit 0 ;;
-      *) echo "Enter 1, 2, 3, 4, 5, 6, or 7." ;;
+      *) echo "Enter 1, 2, 3, 4, 5, 6, 7, init, or setup." ;;
     esac
   done
 }
@@ -157,7 +171,7 @@ else
         exit 0
       fi
       ;;
-    full|html|changed|short|fast|explain|whole)
+    full|html|changed|short|fast|explain|whole|init|setup)
       choice="$1"
       shift
       ;;
@@ -168,6 +182,28 @@ else
       exit 2
       ;;
   esac
+fi
+
+user_config="${XDG_CONFIG_HOME:-$HOME/.config}/repolens/config.toml"
+
+if [[ "$choice" == "init" ]]; then
+  if [[ "${SELFDOG_PLAN:-}" == "1" ]]; then
+    printf '%s\n' init "$@"
+    exit 0
+  fi
+  set +e
+  "${REPOLENS[@]}" init "$@"
+  exit $?
+fi
+
+if [[ "$choice" == "setup" ]]; then
+  if [[ "${SELFDOG_PLAN:-}" == "1" ]]; then
+    printf '%s\n' setup --path "$review_path"
+    exit 0
+  fi
+  set +e
+  "${REPOLENS[@]}" setup --path "$review_path"
+  exit $?
 fi
 
 if [[ "$choice" == "html" || "$choice" == "explain" ]]; then
@@ -253,9 +289,40 @@ case "$choice" in
     ;;
 esac
 
+need_init=0
+if [[ "$choice" != "fast" && "$dry" -eq 0 && ! -f "$user_config" ]]; then
+  need_init=1
+fi
+
 if [[ "${SELFDOG_PLAN:-}" == "1" ]]; then
+  if [[ "$need_init" -eq 1 ]]; then
+    printf '%s\n' init --provider ollama --model qwen2.5-coder:32b
+  fi
+  if [[ "$dry" -eq 0 ]]; then
+    printf '%s\n' setup --path "$review_path"
+  fi
   printf '%s\n' "${args[@]}"
   exit 0
+fi
+
+if [[ "$need_init" -eq 1 ]]; then
+  set +e
+  "${REPOLENS[@]}" init --provider ollama --model qwen2.5-coder:32b
+  init_status=$?
+  set -e
+  if [[ "$init_status" -ne 0 ]]; then
+    exit "$init_status"
+  fi
+fi
+
+if [[ "$dry" -eq 0 ]]; then
+  set +e
+  "${REPOLENS[@]}" setup --path "$review_path"
+  setup_status=$?
+  set -e
+  if [[ "$setup_status" -ne 0 ]]; then
+    exit "$setup_status"
+  fi
 fi
 
 set +e

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 
 from repolens.architecture.fas import review_cycle_cut
@@ -30,6 +31,9 @@ def _merge_llm_report(state: ReviewRun) -> None:
         # Scanners already merged + cross-source deduped in deep_exec.
         if state.graph_issues:
             state.report.issues = list(state.report.issues) + state.graph_issues
+            from repolens.scanners.sca import note_added_raw_findings
+
+            note_added_raw_findings(state.report, list(state.graph_issues))
             state.report.summary = state.report.recount_summary()
         if state.scanner_runs or state.scanner_gaps:
             state.report.scannerRuns = list(state.scanner_runs)
@@ -153,6 +157,9 @@ def _align_finished_issues(state: ReviewRun) -> None:
     state.report.issues = coerce_issue_bands(issues)
     state.report.issues = _attach_butterflies(state.report.issues, state.root)
     state.report.summary = state.report.recount_summary()
+    from repolens.scanners.sca import sync_raw_total_findings
+
+    sync_raw_total_findings(state.report)
 
 
 def _attach_butterflies(issues: list, root) -> list:
@@ -163,11 +170,21 @@ def _attach_butterflies(issues: list, root) -> list:
         path = root / issue.file
         try:
             source = path.read_text(encoding="utf-8")
-        except OSError:
+        except (OSError, UnicodeDecodeError):
+            logging.getLogger(__name__).debug("no butterfly for %s", issue.file, exc_info=True)
             attached.append(issue)
             continue
         attached.append(butterfly_for_issue(issue, source))
     return attached
+
+
+def _note_active_skip_paths(state: ReviewRun) -> None:
+    skip_paths = list(state.skip_globs or state.cfg.deep.skip_paths)
+    if not skip_paths:
+        return
+    gap = "Skipped paths: " + ", ".join(skip_paths)
+    if gap not in state.report.durabilityGaps:
+        state.report.durabilityGaps = list(state.report.durabilityGaps) + [gap]
 
 
 def _write_finished_report(state: ReviewRun) -> ReviewResult:
@@ -188,5 +205,9 @@ def _write_finished_report(state: ReviewRun) -> ReviewResult:
     _attach_testing(state.report, state.testing_result)
     _align_finished_issues(state)
     _build_finished_provenance(state)
+    _note_active_skip_paths(state)
     _apply_verify_and_consistency(state)
+    from repolens.scanners.sca import sync_raw_total_findings
+
+    sync_raw_total_findings(state.report)
     return _persist_finished_artifacts(state)

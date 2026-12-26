@@ -114,8 +114,16 @@ def _move_to_na(coverage: CoverageResult, cid: str, reason: str) -> None:
     coverage.na[cid] = reason
 
 
-def answer_measured_checklist(coverage: CoverageResult, scanner_runs: object) -> None:
-    """Answer the supply-chain row when OSV or Trivy already ran."""
+def answer_measured_checklist(
+    coverage: CoverageResult,
+    scanner_runs: object,
+    files: object = None,
+) -> dict[str, str]:
+    """Answer the supply-chain row when OSV or Trivy already ran.
+
+    Inventory surfaces close or reopen the questions they can answer. Returns
+    each model N/A the inventory contradicted, with the model's reason.
+    """
     ran: set[str] = set()
     for run in scanner_runs or []:
         if getattr(run, "status", "") != "ran":
@@ -130,6 +138,9 @@ def answer_measured_checklist(coverage: CoverageResult, scanner_runs: object) ->
             f"{named} ran. The supply-chain section records that result.",
         )
     reopen_pack_scoped_ops(coverage)
+    from repolens.measured_surface import answer_absent_surfaces
+
+    return answer_absent_surfaces(coverage, files)
 
 
 def close_unscored_checklist(coverage: CoverageResult) -> None:

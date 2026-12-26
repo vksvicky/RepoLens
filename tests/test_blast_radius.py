@@ -101,6 +101,7 @@ def test_change_set_covers_arch_blast_radius() -> None:
     note = result.covered_notes["arch.blast_radius"]
     assert "HEAD" in note
     assert "2" in note
+    assert "packed 2" not in note
 
 
 def test_missing_change_set_is_concrete_na() -> None:

@@ -55,6 +55,7 @@ class ReviewRun:
     role_packs: bool | None = None
     invoked_command: str | None = None
     expanded_argv: list[str] = field(default_factory=list)
+    skip_globs: list[str] = field(default_factory=list)
 
     cfg: Any = None
     aborted: bool = False
@@ -99,6 +100,8 @@ class ReviewRun:
     scanner_gaps: Any = None
     scanner_issues: Any = None
     scanner_runs: Any = None
+    scanner_secrets: Any = None
+    redaction: Any = None
     started: Any = None
     store: Any = None
     supply_chain: Any = None

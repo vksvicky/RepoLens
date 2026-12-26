@@ -19,15 +19,20 @@ def _seeded_coverage(
     *,
     full_audit: bool,
     change_set: object | None,
+    measured: dict[str, str] | None = None,
 ) -> tuple[dict[str, str], dict[str, str]]:
     from repolens.blast_radius import merge_blast_radius_coverage_seeds
 
-    return merge_blast_radius_coverage_seeds(
+    na, covered = merge_blast_radius_coverage_seeds(
         cfg.coverage.na,
         cfg.coverage.covered,
         full_audit=full_audit,
         change_set=change_set,
     )
+    for cid, fact in (measured or {}).items():
+        if cid not in na and cid not in covered:
+            covered[cid] = fact
+    return na, covered
 
 
 def _ordered_unique(ids: list[str]) -> list[str]:
@@ -129,9 +134,12 @@ def _run_coverage_closure_if_needed(job: DeepJob) -> tuple[FindingReport, Covera
     change_set = job.change_set
     from repolens.coverage import evaluate_coverage
     from repolens.llm.model_lock import bind_lock_context, reset_lock_context
+    from repolens.measured_surface import answer_absent_surfaces
     from repolens.pipeline.deep_pass import _apply_coverage_closure
     from repolens.pipeline.pass_resume import raise_aborted, snapshot_finished
 
+    inventory = job.files or job.llm_files
+    answer_absent_surfaces(coverage, inventory)
     if not coverage.missed:
         return report, coverage
     token = bind_lock_context(
@@ -164,8 +172,15 @@ def _run_coverage_closure_if_needed(job: DeepJob) -> tuple[FindingReport, Covera
             mode,
             report_when,
         )
+    from repolens.na_truth import reject_false_na_claims
+
+    report.durabilityGaps = reject_false_na_claims(
+        list(report.durabilityGaps),
+        job.files or job.llm_files or [],
+        root=root,
+    )
     seeded_na, seeded_covered = _seeded_coverage(
-        cfg, full_audit=full_audit, change_set=change_set
+        cfg, full_audit=full_audit, change_set=change_set, measured=job.measured_covered
     )
     coverage = evaluate_coverage(
         unique_ids,
@@ -174,6 +189,7 @@ def _run_coverage_closure_if_needed(job: DeepJob) -> tuple[FindingReport, Covera
         seeded_na=seeded_na,
         seeded_covered=seeded_covered,
     )
+    answer_absent_surfaces(coverage, inventory)
     return report, coverage
 
 
@@ -193,11 +209,23 @@ def _stamp_coverage_and_themes(job: DeepJob) -> FindingReport:
         reopen_hollow_bands,
     )
     from repolens.metrics import low_audit_explanations
-    from repolens.na_truth import evict_contradicted_na, open_reason_for
+    from repolens.na_truth import (
+        contradiction_residual,
+        evict_contradicted_na,
+        open_reason_for,
+    )
     from repolens.schema import CoverageBlock
 
     coverage = reopen_hollow_bands(coverage, report.durabilityGaps)
-    answer_measured_checklist(coverage, scanner_runs or [])
+    reopened = answer_measured_checklist(
+        coverage,
+        scanner_runs or [],
+        files=job.files or job.llm_files,
+    )
+    for cid, reason in reopened.items():
+        residual = contradiction_residual(cid, reason)
+        if residual not in report.durabilityGaps:
+            report.durabilityGaps = [*report.durabilityGaps, residual]
     if report.scores is None:
         close_unscored_checklist(coverage)
     coverage = evict_contradicted_na(coverage, report.durabilityGaps)

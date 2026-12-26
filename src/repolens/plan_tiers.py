@@ -20,6 +20,8 @@ def audience_fix_phrase(blocking: int, named: int, where: str) -> str:
     if blocking > 0:
         noun = "fix" if blocking == 1 else "fixes"
         return f"{blocking} confirmed {noun} before launch{where}"
+    if named == 0:
+        return "0 confirmed items"
     noun = "item" if named == 1 else "items"
     verb = "does not" if named == 1 else "do not"
     return f"{named} confirmed {noun}{where}, which {verb} fail the release"

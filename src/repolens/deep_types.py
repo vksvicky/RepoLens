@@ -66,6 +66,7 @@ def coverage_closure_prompt(
     *,
     instruction_tail: str | None = None,
     format_hint: str | None = None,
+    inventory_facts: Iterable[str] | None = None,
 ) -> str:
     """Ask only for checklist ids the earlier passes left unanswered."""
     ids = [cid for cid in missed_ids if cid]
@@ -77,6 +78,10 @@ def coverage_closure_prompt(
         "Do not copy a fact from another repository.",
         "A reason that says 'not reviewed' is rejected and the id stays missed.",
     ]
+    facts = [fact.strip() for fact in (inventory_facts or ()) if fact and fact.strip()]
+    if facts:
+        lines.append("Inventory facts for this repository:")
+        lines.extend(f"- {fact}" for fact in facts)
     if instruction_tail is None and format_hint is None:
         lines.append("Return FindingReport JSON only.")
     else:

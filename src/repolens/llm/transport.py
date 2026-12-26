@@ -81,7 +81,9 @@ def analyze_raw(
 ) -> str:
     if not model_cfg.provider:
         raise LlmError("No model provider configured. " + " ".join(provider_setup_hints()[:3]))
+    from repolens.llm.redact import redact_for_provider
 
+    prompt = redact_for_provider(prompt, model_cfg)
     # Native / non–OpenAI-compatible transports first; aliases stay on OpenAI path.
     if model_cfg.provider == "anthropic":
         return _analyze_anthropic(prompt, model_cfg, client=client, on_delta=on_delta)

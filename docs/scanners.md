@@ -14,13 +14,16 @@ repolens plugins status
 repolens plugins install all
 repolens plugins install gitleaks semgrep osv --yes
 
-# Run a review that includes scanners when present
+# Write project skip paths, then review
+repolens setup --path .
 repolens review --path . --dry-run   # inventory only
 repolens review --path . --scanners auto
 
-# Scanners only (no LLM)
+# Scanners only (no LLM). init is not required.
 repolens review --path . --scanners-only
 ```
+
+`repolens setup` writes `[deep] skip_paths` in `.repolens.toml`. Scanners honor that list. A finding under a skipped path is dropped from the report. Gitleaks has no path-exclude flag, so it still reads skipped trees and keeps those secret values in memory for masking.
 
 If you decline a download, RepoLens prints manual install hints and still uses any matching tool already on your `PATH`.
 

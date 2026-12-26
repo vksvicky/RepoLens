@@ -143,6 +143,7 @@ def _git_sha(root: Path) -> str | None:
 def _invoke_deep_llm(state) -> None:
     from datetime import UTC, datetime
 
+    from repolens.measured_checks import fast_brain_checks_for_run
     from repolens.pipeline.deep_exec import _analyze_deep_passes
     from repolens.pipeline.pass_cache import normalize_retry_passes
 
@@ -171,6 +172,7 @@ def _invoke_deep_llm(state) -> None:
         retry_passes=normalize_retry_passes(state.retry_passes),
         graph=state.graph_result,
         change_set=state.change_set_block,
+        measured_covered=fast_brain_checks_for_run(state),
         ))
     finally:
         state.pass_timings = close_pass_timings(token)
@@ -278,6 +280,13 @@ def _handle_llm_invoke_error(state, exc: BaseException) -> bool:
     raise exc
 
 
+def _scanned_kinds(state) -> list[str]:
+    from repolens.inventory import top_scanned_kinds
+
+    files = state.fast_files or []
+    return top_scanned_kinds([entry.relative for entry in files])
+
+
 def _build_finished_provenance(state):
     from repolens import __version__
     from repolens.dspy_program import instruction_hashes
@@ -320,6 +329,9 @@ def _build_finished_provenance(state):
         notes=list(state.triage_plan.notes) if state.triage_plan is not None else [],
         command=state.invoked_command,
         expandedArgv=list(state.expanded_argv or []),
+        skipPaths=list(state.skip_globs or state.cfg.deep.skip_paths),
+        scannedKinds=_scanned_kinds(state),
+        redactedSecretSpans=state.redaction.masked if state.redaction is not None else 0,
         pythonPeakRssBytes=read_peak_rss_bytes(),
         pythonRssNote=PYTHON_RSS_NOTE,
         passTimings=list(state.pass_timings or []),
@@ -387,7 +399,7 @@ def _enforce_memory_ceiling(state) -> None:
 
 
 def _execute_review_body(state):
-    from repolens.pipeline.run import _invoke_llm
+    from repolens.llm.redact import redaction_scope
     from repolens.pipeline.run_collect import (
         _collect_supply_chain,
         _postprocess_scanner_issues,
@@ -395,22 +407,7 @@ def _execute_review_body(state):
         _run_scanner_tools,
         _write_dry_run,
     )
-    from repolens.pipeline.run_finish import (
-        _merge_llm_report,
-        _stamp_finished_report,
-        _write_finished_report,
-    )
-    from repolens.pipeline.run_route import (
-        _apply_git_diff_scope,
-        _apply_provider_fallback,
-        _apply_triage_routing,
-        _prepare_llm_prompt,
-        _record_what_breaks,
-        _report_empty_inventory,
-        _report_scanners_only,
-        _reuse_or_skip_llm,
-        _select_adaptive_pack,
-    )
+    from repolens.pipeline.run_route import _apply_provider_fallback
 
     if state.dry_run:
         return _write_dry_run(state)
@@ -423,6 +420,28 @@ def _execute_review_body(state):
         fast_brain=_run_fast_brain_phase,
     )
     _apply_provider_fallback(state)
+    with redaction_scope(state.scanner_secrets) as state.redaction:
+        return _review_after_scanners(state)
+
+
+def _review_after_scanners(state):
+    from repolens.pipeline.run import _invoke_llm
+    from repolens.pipeline.run_finish import (
+        _merge_llm_report,
+        _stamp_finished_report,
+        _write_finished_report,
+    )
+    from repolens.pipeline.run_route import (
+        _apply_git_diff_scope,
+        _apply_triage_routing,
+        _prepare_llm_prompt,
+        _record_what_breaks,
+        _report_empty_inventory,
+        _report_scanners_only,
+        _reuse_or_skip_llm,
+        _select_adaptive_pack,
+    )
+
     if state.scanners_only:
         _record_what_breaks(state)
         _report_scanners_only(state)

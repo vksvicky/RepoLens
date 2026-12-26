@@ -57,6 +57,15 @@ def _provenance_run_lines(prov) -> list[str]:
     lines: list[str] = []
     if prov.scannerTools:
         lines.append(f"- **Scanners**: {', '.join(prov.scannerTools)}")
+    if prov.skipPaths:
+        lines.append(f"- **Skipped paths**: {', '.join(prov.skipPaths)}")
+    if prov.scannedKinds:
+        lines.append(f"- **Scanned kinds**: {', '.join(prov.scannedKinds)}")
+    if prov.redactedSecretSpans:
+        lines.append(
+            f"- **Secrets masked before the model**: {prov.redactedSecretSpans} span(s), "
+            "replaced with `[REDACTED_BY_REPOLENS]`"
+        )
     if prov.scannerDigests:
         digest = ", ".join(f"{k}={v}" for k, v in sorted(prov.scannerDigests.items()))
         lines.append(f"- **Scanner digests**: `{digest}`")

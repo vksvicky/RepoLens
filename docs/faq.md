@@ -9,8 +9,8 @@ If you will read the report and not run the tool, start with [for-everyone.md](.
 | **What does the score mean?** | How complete this review was. A high score means the checklist was answered. It does not mean the project is safe. See [for-everyone.md](./for-everyone.md). |
 | **What if one change affects other files?** | The report records it. A review of what changed says how many files were included. A review of the whole project says there was no limited change-set. |
 | **Are the extra checkers a known version?** | Yes, when installed with `repolens plugins install` or the container: Semgrep 1.181.0 and Checkov 3.3.9, including the pieces they need. That install expects Python 3.12. |
-| **How do I install?** | `pip install "repolens-audit[scanners]==1.3.1"` then run `repolens …`. Dist name on PyPI is **`repolens-audit`**; CLI stays `repolens`. See [install-extras.md](./install-extras.md). |
-| **Which command do I run?** | `repolens which pr` (fast, no model), `repolens which changed`, or `repolens which audit` (full due diligence). `--explain` says why. Unknown names exit 2. See [which-command.md](./which-command.md). |
+| **How do I install?** | `pip install "repolens-audit[scanners]==1.3.1"` then `repolens init --provider ollama`, `repolens setup --path .`, and `repolens review --path .`. Dist name on PyPI is **`repolens-audit`**; CLI stays `repolens`. See [install-extras.md](./install-extras.md). |
+| **Which command do I run?** | First review: `repolens init`, then `repolens setup --path .`, then `repolens review --path .`. Fast gate: `repolens which pr`. Full due diligence: `repolens which audit`. `--explain` says why. Unknown names exit 2. See [which-command.md](./which-command.md). |
 | **Do I need an AI key?** | For cloud AI (ChatGPT-style providers), **yes—you use your own key**. You can also run AI **on your own computer** (no cloud key). Scanners-only (`--scanners-only`) needs no AI key. |
 | **Is it self-sufficient?** | The download is the **review process and templates**, not a free built-in AI brain. For a full written review you add **your cloud key** or a **local AI**. For maximum privacy, use local AI. |
 | **Extra security software?** | Kept **optional** so the default install stays small. Use tools on your `PATH`, or `repolens plugins install` / `repolens-audit[scanners]`—no forced huge downloads. |
@@ -18,7 +18,7 @@ If you will read the report and not run the tool, start with [for-everyone.md](.
 | **Does it learn from my repo?** | **Yes (opt-in):** on your machine only, off by default, and we tell you before it starts (`repolens learn`). We don’t upload your project to train a central RepoLens model. If you use cloud AI, that provider may still see code excerpts you send for the review. |
 | **What is `.[dev]` / `.[scanners]`?** | Optional **pip extras when installing RepoLens** (listed in RepoLens’s `pyproject.toml`). They are **not** part of the project you review. See [install-extras.md](./install-extras.md). |
 | **I have Ollama — why does review fail?** | RepoLens needs a one-time `repolens init --provider ollama` (writes `~/.config/repolens/config.toml`). `init` uses a model from `ollama list` when `--model` is omitted. See [setup-ai-and-scanners.md](./setup-ai-and-scanners.md#option-b--local-ai-on-your-computer-eg-ollama). |
-| **Does AI review every file?** | **No (Slow Brain).** LLM sample defaults to top **200** files. **Fast Brain** heuristics run on a much larger matched set (default 10k). Scanners walk the **full** tree. See [Two-Lane / inventory](#how-does-the-200-file-inventory-cap-work-are-the-other-files-at-risk). |
+| **Does AI review every file?** | **No (Slow Brain).** LLM sample defaults to top **200** files. **Fast Brain** heuristics run on a much larger matched set (default 10k). Scanners walk the tree, except skip paths. See [Two-Lane / inventory](#how-does-the-200-file-inventory-cap-work-are-the-other-files-at-risk). |
 | **Which UUID for `explain`?** | Copy the **Fingerprint** (preferred). **Occurrence** also works. See [finding fields](#what-do-finding-fields-mean). |
 | **Python import cycles?** | **Always on** when the matched inventory includes `.py` files: deterministic **grimp** graph + Tarjan SCCs (`source=graph`). Non-Python repos skip the lane silently. See [import graph FAQ](#python-import-cycles-import-graph-g1). |
 | **Cyclicity ratchet?** | Optional **Rule 1** gate: fail only when **runtime cyclicity** rises vs a stored baseline (`repolens baseline set` → `repolens check --diff`). Same section — [ratchet ladder](#cyclicity-ratchet-baseline-g2). |
@@ -57,7 +57,7 @@ Fast Brain heuristics are **not** AST parsers (that stays Slow Brain or Semgrep)
 | Concern | Honest answer |
 |---------|----------------|
 | 5k–50k file monorepo | LLM pack is a **sample** (often &lt;1%), not enterprise “we reviewed everything” |
-| Remaining files “at risk”? | **For AI narrative — yes, unreviewed.** For secrets/CVE/SAST — scanners still cover the full tree when enabled |
+| Remaining files “at risk”? | **For AI narrative — yes, unreviewed.** For secrets/CVE/SAST — scanners still cover the tree when enabled, except skip paths |
 | Many repos to check | Deep local LLM is often **≥1 h per ~200-file pack** (hours on larger packs). That does not scale as “run full deep on every project tonight” |
 | What to run day-to-day | `--scanners-only` or `--ci --fail-on HIGH` (LLM bypass when scanners clean) |
 | When to run deep LLM | Scheduled / release audits, or hot-path packs (`--changed`, triage hits) — not every PR |
@@ -124,7 +124,7 @@ Analysis failures (SyntaxError, discovery miss) append **`graph.analysis_failed:
 |--|--------------|-------------------------------|
 | Output | Structured gate reports, SARIF, CI exit codes | Text in a chat thread |
 | Remediation | **`repolens explain`** — symbol **moves**, import **diffs**, outline evidence, Mermaid (grounded in the repo) | You copy suggestions by hand |
-| Scanners | Optional gitleaks / Semgrep / OSV / Trivy on the **full tree** | Usually none unless you paste scanner output yourself |
+| Scanners | Optional gitleaks / Semgrep / OSV / Trivy / Checkov on the tree, except skip paths | Usually none unless you paste scanner output yourself |
 | Grades | **Gate / band confidence** = review-package adequacy — **not** “% secure” and **not** cross-repo percentile ranks | Some SaaS tools show population percentiles — RepoLens does **not** (privacy-first local CLI; no central corpus) |
 
 Playbooks in chat and RepoLens share review *ideas*; they are not the same product surface. See [using-playbooks.md](./using-playbooks.md).
@@ -302,10 +302,11 @@ Post-parse **FP calibrations** (default on) demote patterns such as list-form `s
 
 | Metric | Means | Does **not** mean |
 |--------|--------|-------------------|
-| **Gate confidence** | Adequacy of the overall review package (weakest scored band, then coverage penalties) | App is 47% / 95% “secure” or well-architected |
+| **Gate confidence** | The lowest band score. Review completeness is a separate checklist fraction | App is 47% / 95% “secure” or well-architected |
 | **Security audit confidence** | Honesty/completeness of the **P1 / `sec.*`** checklist + scanners, **reduced** when Critical/High **security** findings remain (P1 or `sec.*` / scanner cats) | A CleanVibes-style “% secure” posture score, or CVE completeness |
 | **Reliability audit confidence** | Honesty/completeness of the **P2 / `rel.*`** checklist, minus open Critical/High in that band | “App is X% reliable” |
 | **Architecture audit confidence** | Honesty/completeness of the **P3 / `arch.*`** checklist, minus open Critical/High in that band | The 1–10 architecture `scores` block |
+| **Findings** | Items measured by a scanner or Fast Brain. The Findings total row is Security, Reliability, and Architecture added together | An open checklist question, or a model review note |
 | **Critical / High / Medium / Low** | On a confirmed item, only Critical or High fails the release. Medium and Low do not. On a review note, the same word is the model's rank and does not fail the release | A High or Medium review note, or a confirmed Medium, as a failed gate |
 | **Same issue, counted once** | Shown when a confirmed Critical or High item is still in the report and scanners reported it more than once, e.g. `2 extra reports of issues already counted above`. Omitted when Critical and High are empty | Model notes, ignored findings, a second severity total, or a leftover tally with nothing left above |
 | **Suppressed** | Findings excluded by `.repolens-ignore` or an inline disable, kept for the audit trail | A finding that still blocks the gate or appears in Plan to fix |
@@ -421,7 +422,7 @@ Deep reports include a **Theme breakdown** section:
 
 Heuristics (mega-files, sibling duplication, gitignore/secrets, CI gaps, …) map into theme finding counts. Deprecated ids such as `sec.secrets` / `sec.deps_config` alias to the new theme ids so older N/A notes still resolve. Themes are **not** a substitute for Semgrep/OSV/gitleaks/CodeQL.
 
-Design: phase-5.2-theme-coverage-and-report-breakdown.md · phase-5.1-deep-hardening.md. Config: `[deep]` (`enabled`, `chars_per_pass`, `mega_file_lines`, `mega_file_exclude_globs`, `skip_paths`, `dspy_program`). `dspy_program` is a compiled instruction file or a directory of `p1.json`, `p2.json`, `p3.json`, and `coverage.json`. `scripts/dspy_compile.py` writes that file. A live compile uses the model already in your config and needs `dspy` installed by hand. A review does not import DSPy. A project `.repolens.toml` cannot set that path unless `--trust-project` is on. `skip_paths` adds trees on top of the defaults (`bin/`, `gen/`, `test_output/`, `out/`, `*.mcgen`).
+Design: phase-5.2-theme-coverage-and-report-breakdown.md · phase-5.1-deep-hardening.md. Config: `[deep]` (`enabled`, `chars_per_pass`, `mega_file_lines`, `mega_file_exclude_globs`, `skip_paths`, `dspy_program`). `dspy_program` is a compiled instruction file or a directory of `p1.json`, `p2.json`, `p3.json`, and `coverage.json`. `scripts/dspy_compile.py` writes that file. A live compile uses the model already in your config and needs `dspy` installed by hand. A review does not import DSPy. A project `.repolens.toml` cannot set that path unless `--trust-project` is on. `skip_paths` adds trees on top of the defaults (`bin/`, `gen/`, `test_output/`, `out/`, `*.mcgen`). Inventory, Fast Brain, and scanners honor that list. `repolens setup` writes detected editor and vendor trees into the project file. It also reports missing `docs/PRODUCT.md`, `docs/DESIGN.md`, and `docs/THREAT_MODEL.md`. Those files are optional. `docs/SECURITY.md` is the page for reporting a vulnerability, not the threat model.
 
 **Rules** load by **id** from a registry (project `.repolens/rules/` → user config → packaged defaults)—not hard-coded Markdown paths on the author’s machine. Override a rule with `.repolens/rules/<id>.md`.
 
@@ -446,7 +447,7 @@ Guided wizard: `./scripts/repolens-guided.sh` prompts for deep (default **Y** on
 | Milestone / release | `repolens review --full --deep …` or `--full-audit` | Often **≥1 h** on local 32B |
 | Thin single-shot | `repolens review --no-deep …` | 1 LLM call (weaker coverage) |
 
-**Cost knobs (#15):** `--deep-passes N` (or `[deep] max_passes`) caps band passes; invalid JSON gets **one** micro-repair then degrades (count in report as `llmRepairAttempts`). Build dirs like `target/`, `node_modules/`, `reports/`, `.repolens/` are ignored so cold-cache inventory does not inflate Fast Brain. Pre-flight **Slow Brain estimate** is a coarse lower band — local 32B often spends many minutes on prompt evaluation before the first token (LogViewer dogfood: 7 files × 1 pass ≈ 30 minutes wall-clock on `qwen2.5-coder:32b`).
+**Cost knobs (#15):** `--deep-passes N` (or `[deep] max_passes`) caps band passes; invalid JSON gets **one** micro-repair then degrades (count in report as `llmRepairAttempts`). Build dirs like `target/`, `node_modules/`, `reports/`, `.repolens/`, and editor trees like `.obsidian/` are ignored so cold-cache inventory does not inflate Fast Brain. Pre-flight **Slow Brain estimate** is a coarse lower band — local 32B often spends many minutes on prompt evaluation before the first token (LogViewer dogfood: 7 files × 1 pass ≈ 30 minutes wall-clock on `qwen2.5-coder:32b`).
 
 **`--changed` vs `--git-diff` (#16):** `--changed` = SQLite fingerprint delta since last sync. `--git-diff [base|auto]` = git branch/worktree delta and **restricts** the Slow Brain pack to that intersection (scanners + Fast Brain stay whole-tree). Do not conflate them. Change-set deep complements a human/agent dual-review gate — it focuses the LLM on files you touched; it does not replace gate honesty.
 
@@ -510,7 +511,7 @@ It does **not** yet show “% tokens generated”. Streaming progress is a follo
 The HTTP wait for one model call expired (old default was **120s**; Ollama now defaults to **900s**). Local 7B models on large prompts often need longer.
 
 ```bash
-repolens init --provider ollama --force   # refreshes config incl. timeout_seconds=900
+repolens init --provider ollama   # refreshes config incl. timeout_seconds=900
 repolens review --path "$TARGET" --out "$TARGET/reports" --timeout 1800 --verbose
 # or narrow: --mode diff --since HEAD~20
 # or skip LLM: --scanners-only
@@ -540,9 +541,13 @@ RepoLens does **not** auto-select a provider. `repolens init --provider ollama` 
 
 ```bash
 ollama list
-repolens init --provider ollama --force
-# or: repolens init --provider ollama --model qwen2.5:7b --force
+repolens init --provider ollama
+# or: repolens init --provider ollama --model qwen2.5:7b
+repolens setup --path .
+repolens review --path .
 ```
+
+If the user config already exists, `init` asks whether to override it and shows the current answers.
 
 A 404 from the provider usually means the config model name is not installed — fix with `--model` matching `ollama list`, or `ollama pull …`.
 
@@ -856,7 +861,7 @@ repolens export reports/gate_review_report_review_YYYY-MM-DD_HHMM.md \
 
 The `.json` sibling must sit next to the Markdown. A directory argument uses the newest `gate_review_report_*.json` in that directory. The page embeds its style, does not call the network, and does not need pandoc. It is the full P1–P3 report. The two-page board summary and `repolens view` stay separate.
 
-`./scripts/selfdog-review.sh` opens a menu. Choice `1` or `full` reviews Security, Reliability, and Architecture. The model sees the git change set, and the scanners see the whole tree. With no change set, the model sees the whole tree. When the change set exists, the terminal and the report include What breaks: callers, files that usually change with it and are missing, and tests that import it. That is part of `full` and `changed`. It is not a separate menu row. `whole` leaves it out. Choice `3` or `changed` is Security only. Choice `7` or `whole` reviews all three bands on the whole tree. The terminal prints the verdict once: what to fix, the three areas, and whether the release gate failed. The page keeps the longer readings. Choice `2` or `./scripts/selfdog-review.sh html <report.md>` does only that step for a run you already have. Choice `6`, or `./scripts/selfdog-review.sh explain <report.md>`, adds `--explain`. That puts the current code beside the recommended change and does not call the model. The summary and the report open with a reading for each audience. Everyone can tell whether to call the code good. Leadership and non-technical readers see what was confirmed and what the model asked a person to read. Product sees Security, Reliability, and Architecture with a next step. Architects see those as the P1, P2, and P3 sections. Developers see each item, its file, how serious it is, and whether it is confirmed or a review note. The JSON `brief` object carries the same readings. The release gate still fails only on a confirmed critical or high item.
+`./scripts/selfdog-review.sh` opens a menu. Choice `1` or `full` reviews Security, Reliability, and Architecture. The script runs `repolens init` when the user config is missing, then `repolens setup`. The model sees the git change set, and the scanners honor the project skip list. With no change set, the model sees the whole tree. When the change set exists, the terminal and the report include What breaks: callers, files that usually change with it and are missing, and tests that import it. That is part of `full` and `changed`. It is not a separate menu row. `whole` leaves it out. Choice `3` or `changed` is Security only. Choice `7` or `whole` reviews all three bands on the whole tree. The terminal prints the verdict once: what to fix, the three areas, and whether the release gate failed. The page keeps the longer readings. Choice `2` or `./scripts/selfdog-review.sh html <report.md>` does only that step for a run you already have. Choice `6`, or `./scripts/selfdog-review.sh explain <report.md>`, adds `--explain`. That puts the current code beside the recommended change and does not call the model. The summary and the report open with a reading for each audience. Everyone can tell whether to call the code good. Leadership and non-technical readers see what was confirmed and what the model asked a person to read. Product sees Security, Reliability, and Architecture with a next step. Architects see those as the P1, P2, and P3 sections. Developers see each item, its file, how serious it is, and whether it is confirmed or a review note. The JSON `brief` object carries the same readings. The release gate still fails only on a confirmed critical or high item.
 
 `--report-html` cannot be combined with `--evidence-pack`, `--executive-summary`, `--pdf`, `--gitlab-codequality`, or `--bitbucket-insights`. That combination exits 2. The HTML file is not added to the evidence zip.
 

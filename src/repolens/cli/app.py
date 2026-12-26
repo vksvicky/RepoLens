@@ -90,7 +90,7 @@ def version() -> None:
 
 @app.command("init")
 def init_cmd(
-    provider: str = option_init_provider(),
+    provider: str | None = option_init_provider(),
     model: str | None = option_init_model(),
     base_url: str | None = option_init_base_url(),
     force: bool = option_init_force(),
@@ -183,35 +183,85 @@ def _print_init_success_hints(
     if provider == "ollama":
         console.print(
             f"Config model is [cyan]{chosen_model}[/cyan]. "
-            "Change anytime with [cyan]repolens init --provider ollama --model NAME --force[/cyan] "
+            "Change anytime with [cyan]repolens init[/cyan] "
             "or edit the file."
         )
     console.print("Try: [cyan]repolens review --path . --dry-run[/cyan]")
     console.print("Optional scanners: [cyan]repolens plugins status[/cyan]")
 
 
+def _require_init_provider(provider: str | None) -> str:
+    from repolens.cli.init_flow import prompt_first_run_provider, stdin_is_interactive
+    from repolens.providers import INIT_PROVIDERS
+
+    if provider is None or not provider.strip():
+        if stdin_is_interactive():
+            provider = prompt_first_run_provider()
+        else:
+            console.print("[red]Pass --provider[/red] (or re-run interactively).")
+            raise typer.Exit(code=EXIT_BAD_INPUT)
+    chosen = provider.strip().lower()
+    if chosen not in INIT_PROVIDERS:
+        console.print(
+            f"[red]Unknown provider:[/red] {chosen}. Choose from {sorted(INIT_PROVIDERS)}"
+        )
+        raise typer.Exit(code=EXIT_BAD_INPUT)
+    return chosen
+
+
+def _resolve_existing_init(
+    provider: str | None,
+    model: str | None,
+    base_url: str | None,
+    force: bool,
+) -> tuple[str | None, str | None, str | None, bool]:
+    from repolens.cli.init_flow import (
+        confirm_overwrite,
+        load_existing_init_answers,
+        prompt_override_answers,
+        stdin_is_interactive,
+    )
+    from repolens.config import user_config_path
+
+    path = user_config_path()
+    if not path.exists() or force:
+        return provider, model, base_url, False
+    existing = load_existing_init_answers(path)
+    if not stdin_is_interactive():
+        console.print(f"[yellow]Config already exists:[/yellow] {path}")
+        console.print(
+            "Re-run interactively to override, or pass [cyan]--force[/cyan] "
+            "to overwrite without asking."
+        )
+        raise typer.Exit(code=EXIT_BAD_INPUT)
+    if not confirm_overwrite(path):
+        console.print(f"Kept existing config: {path}")
+        return provider, model, base_url, True
+    answers = prompt_override_answers(
+        existing,
+        _init_provider_defaults(),
+        provider_flag=provider,
+        model_flag=model,
+        base_url_flag=base_url,
+    )
+    return answers.provider, answers.model, answers.base_url, False
+
+
 def _body_init(
-    provider: str,
+    provider: str | None,
     model: str | None,
     base_url: str | None,
     force: bool,
 ) -> None:
-    from repolens.config import user_config_path
-    from repolens.providers import INIT_PROVIDERS, PROVIDER_ALIASES
+    from repolens.providers import PROVIDER_ALIASES
 
-    provider = provider.strip().lower()
-    if provider not in INIT_PROVIDERS:
-        console.print(
-            f"[red]Unknown provider:[/red] {provider}. Choose from {sorted(INIT_PROVIDERS)}"
-        )
-        raise typer.Exit(code=EXIT_BAD_INPUT)
+    provider, model, base_url, kept = _resolve_existing_init(
+        provider, model, base_url, force
+    )
+    if kept:
+        return
 
-    path = user_config_path()
-    if path.exists() and not force:
-        console.print(f"[yellow]Config already exists:[/yellow] {path}")
-        console.print("Re-run with --force to overwrite, or edit the file manually.")
-        raise typer.Exit(code=EXIT_BAD_INPUT)
-
+    provider = _require_init_provider(provider)
     if provider == "none":
         _write_none_provider()
         return
@@ -233,7 +283,7 @@ def _body_init(
             "[cyan]--base-url[/cyan] (e.g. Azure / Groq / OpenRouter / LM Studio). "
             f"Writing placeholder [dim]{chosen_base}[/dim] — edit config if wrong."
         )
-    if provider == "ollama":
+    if provider == "ollama" and not model:
         chosen_model = _resolve_ollama_init_model(model)
     written = write_user_config(
         provider=provider,

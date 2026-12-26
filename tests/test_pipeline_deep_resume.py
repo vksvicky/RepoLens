@@ -27,7 +27,7 @@ def test_coverage_closure_records_ids_the_band_passes_skipped(tmp_path: Path) ->
     def fake_analyze(
         prompt, model_cfg, *, pass_id, progress=None, raw_dir=None, on_delta=None, **_
     ):
-        prompts[pass_id] = prompt
+        prompts[pass_id] = prompts.get(pass_id, "") + prompt
         if pass_id != "coverage":
             return _pass_report(
                 title=f"{pass_id} finding",
@@ -60,11 +60,12 @@ def test_coverage_closure_records_ids_the_band_passes_skipped(tmp_path: Path) ->
 
     p3 = prompts["p3"]
     assert p3.index("## Source files") < p3.index("## Coverage checklist (required before JSON)")
-    assert "arch.testing" in prompts["coverage"]
+    assert "arch.ci_durability" in prompts["coverage"]
+    assert "arch.testing" not in prompts["coverage"]
     assert result.report.coverage is not None
-    assert "arch.testing" not in result.report.coverage.missed
+    assert "arch.ci_durability" not in result.report.coverage.missed
     assert any(
-        g.startswith("coverage:arch.testing: N/A") for g in result.report.durabilityGaps
+        g.startswith("coverage:arch.ci_durability: N/A") for g in result.report.durabilityGaps
     )
 
 

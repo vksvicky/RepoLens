@@ -23,10 +23,14 @@
 
 ## Gate verdict
 
-- **Gate confidence:** 78% (review-package adequacy — not “% secure”)
+Findings are items a scanner or Fast Brain measured. Model notes are a reading list. Open questions are unfinished checklist rows. They are not findings. The findings total is Security, Reliability, and Architecture added together. Gate confidence is the lowest band score. Review completeness is how many checklist questions were answered. Neither number is a safety score.
+
+- **Gate confidence:** 78% (lowest band score — not “% secure”)
 - **Counts:** Critical 0 · High 1 · Medium 0 · Low 1
 
-AI deep audit: 82% — Security 78% · Reliability 95% · Architecture 88%.
+AI deep audit: 2/3 checks done — Security 1/2 · Reliability 95% · Architecture 1/1.
+
+Findings total: 1 Low. Security 0 + Reliability 0 + Architecture 1. Does not fail the release.
 
 _The gate uses scanners and Fast Brain only. The AI audit is scored separately and never
 changes the gate verdict._

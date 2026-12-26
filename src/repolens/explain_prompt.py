@@ -244,6 +244,19 @@ class CallExplainLlm:
     provider: str
     model_name: str
     timeout: float
+    project_root: Path | None = None
+
+
+def _explain_secrets(root: Path | None) -> list[str]:
+    """Gitleaks values for this explain call. A missing scanner adds nothing."""
+    if root is None:
+        return []
+    from repolens.scanners.gitleaks import run_gitleaks
+
+    result = run_gitleaks(root)
+    if result.run.status != "ran":
+        return []
+    return list(result.secrets)
 
 def _call_explain_llm(job: CallExplainLlm) -> ExplainDoc:
     issue = job.issue
@@ -272,7 +285,10 @@ def _call_explain_llm(job: CallExplainLlm) -> ExplainDoc:
             hint=f"prompt ≈ {len(prompt):,} chars",
             status_fn=status_fn,
         ):
-            raw = analyze_raw(prompt, cfg.model, on_delta=gen.note_delta)
+            from repolens.llm.redact import redaction_scope
+
+            with redaction_scope(_explain_secrets(job.project_root)):
+                raw = analyze_raw(prompt, cfg.model, on_delta=gen.note_delta)
         gen.mark_done()
         try:
             doc = _parse_explain_doc(raw)

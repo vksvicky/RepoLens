@@ -12,7 +12,11 @@ from repolens.pipeline.deep_exec import (
     _sync_adaptive_cache,
 )
 from repolens.pipeline.review_state import ReviewRun
-from repolens.pipeline.run_support import _extend_from_import_sarif, _git_sha
+from repolens.pipeline.run_support import (
+    _extend_from_import_sarif,
+    _git_sha,
+    _scanned_kinds,
+)
 from repolens.pipeline.types import ReviewResult, ScannerRequirementError
 from repolens.report import write_json_report, write_markdown_report
 from repolens.scanners.runner import missing_required, parse_scanners_flag, run_scanners
@@ -73,7 +77,7 @@ def _announce_inventory(state: ReviewRun, fast_inv) -> None:
                 f"Two-Lane: Fast Brain sees {len(state.fast_files)} file(s); "
                 f"LLM sample pool is {len(state.files)} "
                 f"(general.max_files={llm_cap}). "
-                "Deterministic scanners still cover the full tree."
+                "Deterministic scanners still cover the tree, except skip paths."
             )
         ]
         return
@@ -97,6 +101,7 @@ def _load_review_inventory(state: ReviewRun) -> None:
         prefs = load_learned_prefs(state.root)
         if prefs.skip_globs:
             skip = merge_skip_globs(skip, prefs)
+    state.skip_globs = skip
     fast_inv = scan_inventory(
         state.root,
         mode=state.review_mode,
@@ -154,6 +159,8 @@ def _write_dry_run(state: ReviewRun) -> ReviewResult:
             llmPackFiles=0,
             command=state.invoked_command,
             expandedArgv=list(state.expanded_argv or []),
+            skipPaths=list(state.skip_globs),
+            scannedKinds=_scanned_kinds(state),
         ),
     )
     state.report_when = datetime.now(UTC)

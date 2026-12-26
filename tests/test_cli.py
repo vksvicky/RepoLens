@@ -45,6 +45,8 @@ def test_review_dry_run_writes_report(tmp_path: Path) -> None:
     assert "- **Expanded argv**:" in text
     assert "--dry-run" in text
     assert "Inventory:" in result.output
+    assert "Scanned kinds" in text
+    assert "Python" in text
 
 
 def test_review_quiet_hides_progress(tmp_path: Path) -> None:

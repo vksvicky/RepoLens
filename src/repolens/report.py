@@ -8,7 +8,7 @@ from pathlib import Path
 
 from repolens.disclaimer import disclaimer_markdown_lines
 from repolens.report_blocks import markdown_blocks
-from repolens.report_brief import brief_markdown, brief_payload
+from repolens.report_brief_md import brief_markdown, brief_payload
 from repolens.report_checklist import (
     _render_coverage_section,
     _render_durability_gaps_section,
@@ -57,13 +57,6 @@ GATE_ADEQUACY_ONE_LINER = (
     "after a penalty for open severity. "
     "It is not a safety score and it is not a decision to commit or push."
 )
-
-GATE_CONFIDENCE_TABLE_NOTE = (
-    "Gate confidence in the table is how complete this review was. "
-    "It counts checklist answers and open severity. "
-    "It is not a measure of how safe the project is."
-)
-
 
 def report_basename(mode: str, when: datetime | None = None) -> str:
     """Report stem including mode so sentinel/review/architecture do not collide.

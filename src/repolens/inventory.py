@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import subprocess
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,6 +32,7 @@ IGNORE_DIR_NAMES = {
     "coverage",
     ".idea",
     ".vscode",
+    ".obsidian",
     # Agent / SDD scratch — not product source (self-review noise).
     ".superpowers",
     ".worktrees",
@@ -83,6 +85,42 @@ class FileEntry:
     relative: str
     size: int
     priority_band: int  # 1 = P1-first
+
+
+_KIND_BY_SUFFIX = {
+    ".py": "Python",
+    ".pyi": "Python",
+    ".md": "MD",
+    ".markdown": "MD",
+    ".yml": "YAML",
+    ".yaml": "YAML",
+    ".toml": "TOML",
+    ".json": "JSON",
+    ".html": "HTML",
+    ".css": "CSS",
+    ".js": "JS",
+    ".jsx": "JS",
+    ".ts": "TS",
+    ".tsx": "TS",
+    ".sh": "Shell",
+    ".rs": "Rust",
+    ".go": "Go",
+}
+
+
+def top_scanned_kinds(relatives: Sequence[str], *, limit: int = 4) -> list[str]:
+    """Rank file kinds in an inventory, most common first."""
+    counts: Counter[str] = Counter()
+    for relative in relatives:
+        suffix = Path(relative).suffix.lower()
+        if suffix in _KIND_BY_SUFFIX:
+            name = _KIND_BY_SUFFIX[suffix]
+        elif suffix:
+            name = suffix.lstrip(".").upper()
+        else:
+            name = "other"
+        counts[name] += 1
+    return [name for name, _count in counts.most_common(limit)]
 
 
 @dataclass(frozen=True)

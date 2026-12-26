@@ -62,7 +62,7 @@ def mega_issues_for_text(
     mega_file_lines: int = 500,
     exclude_globs: Sequence[str] = DEFAULT_MEGA_AND_SKIP_EXCLUDES,
 ) -> list[Issue]:
-    if is_mega_file_excluded(entry.relative, exclude_globs):
+    if "\x00" in text or is_mega_file_excluded(entry.relative, exclude_globs):
         return []
     lines = line_count(text)
     if lines < mega_file_lines:

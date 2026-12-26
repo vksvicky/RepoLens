@@ -62,6 +62,29 @@ def test_pass_key_changes_when_the_repolens_version_changes(tmp_path: Path) -> N
     assert first != second
 
 
+def test_pass_key_changes_when_the_project_context_changes(tmp_path: Path) -> None:
+    entry = _entry(tmp_path, "app.py", "a = 1\n")
+    bare = pass_key(PassKey(files=[entry], model="qwen", pass_name="p1"))
+    hashed = pass_key(
+        PassKey(files=[entry], model="qwen", pass_name="p1", context_hash="abc")
+    )
+    other = pass_key(
+        PassKey(files=[entry], model="qwen", pass_name="p1", context_hash="def")
+    )
+
+    assert bare != hashed
+    assert hashed != other
+    assert bare == pass_key(PassKey(files=[entry], model="qwen", pass_name="p1"))
+
+
+def test_closure_key_changes_when_the_project_context_changes() -> None:
+    bare = closure_key(["sec.injection"], "qwen")
+    hashed = closure_key(["sec.injection"], "qwen", context_hash="abc")
+
+    assert bare != hashed
+    assert bare == closure_key(["sec.injection"], "qwen")
+
+
 def test_closure_key_changes_when_the_repolens_version_changes() -> None:
     first = closure_key(["sec.injection"], "qwen2.5-coder:32b", version="0.1.0a1")
     second = closure_key(["sec.injection"], "qwen2.5-coder:32b", version="0.1.0a2")

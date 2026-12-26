@@ -165,7 +165,7 @@ def _finish_deep_after_passes(job: DeepJob) -> FindingReport:
     ))
     unique_ids = _ordered_unique(all_coverage_ids)
     seeded_na, seeded_covered = _seeded_coverage(
-        cfg, full_audit=full_audit, change_set=change_set
+        cfg, full_audit=full_audit, change_set=change_set, measured=job.measured_covered
     )
     coverage = evaluate_coverage(
         unique_ids, report.issues, report.durabilityGaps,
@@ -176,6 +176,7 @@ def _finish_deep_after_passes(job: DeepJob) -> FindingReport:
         raw_dir=raw_dir, root=root, parts=parts, heur_issues=heur_issues,
         finished_labels=finished_labels, out_dir=out_dir, fmt=fmt, mode=mode,
         report_when=report_when, full_audit=full_audit, change_set=change_set,
+        files=files, llm_files=llm_files, measured_covered=job.measured_covered,
     ))
     report, pass_confidences = build_pass_confidences_with_floors(
         _pass_outcomes(passes, parts, raw_by_pass, degraded_by_pass),
@@ -189,4 +190,5 @@ def _finish_deep_after_passes(job: DeepJob) -> FindingReport:
         report=report, coverage=coverage, pass_confidences=pass_confidences,
         scanner_runs=scanner_runs, mode=mode, full_audit=full_audit,
         prog=prog, unique_ids=unique_ids, degraded_passes=degraded,
+        files=files, llm_files=llm_files, root=root,
     ))

@@ -97,6 +97,112 @@ def test_clean_bill_is_not_out_of_scope() -> None:
     assert any(gap.startswith("hallucination_residual:sec.injection") for gap in out)
 
 
+def test_source_file_rejects_no_code_and_documentation_only_na() -> None:
+    entries = [_entry("src/repolens/sarif_import.py")]
+    no_code = reject_false_na_claims(
+        [_na("arch.duplication", "There are no code files to check for duplication")],
+        entries,
+    )
+    docs_only = reject_false_na_claims(
+        [_na("sec.repo_hygiene_secrets", "primarily a documentation project")],
+        entries,
+    )
+    assert not _kept(no_code, "arch.duplication")
+    assert not _kept(docs_only, "sec.repo_hygiene_secrets")
+    assert any(gap.startswith("hallucination_residual:arch.duplication") for gap in no_code)
+
+
+def test_readme_alone_does_not_reject_a_no_code_na() -> None:
+    out = reject_false_na_claims(
+        [_na("arch.duplication", "There are no code files to check for duplication")],
+        [_entry("README.md")],
+    )
+    assert _kept(out, "arch.duplication")
+
+
+def test_source_file_rejects_no_source_code_and_single_readme_na() -> None:
+    entries = [_entry("src/repolens/report_html.py"), _entry("README.md")]
+    source = reject_false_na_claims(
+        [_na("arch.dry", "DRY cannot be assessed as there is no source code.")],
+        entries,
+    )
+    readme = reject_false_na_claims(
+        [
+            _na(
+                "arch.readability_complexity",
+                "The repository contains a single README file with no source code, "
+                "thus readability and complexity are not applicable.",
+            )
+        ],
+        entries,
+    )
+    only_one = reject_false_na_claims(
+        [
+            _na(
+                "arch.duplication",
+                "There is only one file in the repository, so duplication cannot be assessed.",
+            )
+        ],
+        entries,
+    )
+    assert not _kept(source, "arch.dry")
+    assert not _kept(readme, "arch.readability_complexity")
+    assert not _kept(only_one, "arch.duplication")
+    assert any(gap.startswith("hallucination_residual:arch.dry") for gap in source)
+
+
+def test_inventory_facts_name_source_ci_tests_licence_and_docs() -> None:
+    from repolens.na_truth import inventory_facts_for_closure
+
+    facts = inventory_facts_for_closure(
+        [
+            _entry("src/app.py"),
+            _entry(".github/workflows/ci.yml"),
+            _entry("tests/test_app.py"),
+            _entry("LICENSE"),
+            _entry("README.md"),
+        ]
+    )
+    assert facts[0] == "Inventory: 5 files, including 2 source files."
+    assert "Inventory has a CI workflow, container, or infrastructure file." in facts
+    assert "Inventory has test files." in facts
+    assert "Inventory has a licence file." in facts
+    assert "Inventory has a README or docs." in facts
+
+
+def test_inventory_facts_stay_short_for_a_readme_only_tree() -> None:
+    from repolens.na_truth import inventory_facts_for_closure
+
+    facts = inventory_facts_for_closure([_entry("README.md")])
+    assert facts == [
+        "Inventory: 1 files, including 0 source files.",
+        "Inventory has a README or docs.",
+    ]
+    kept = reject_false_na_claims(
+        ["Two-Lane: Fast Brain sees 1 file(s)", _na("arch.pwa", "No browser UI")],
+        [_entry("README.md")],
+    )
+    assert kept[0].startswith("Two-Lane:")
+    assert _kept(kept, "arch.pwa")
+
+
+def test_readme_alone_keeps_a_no_source_code_na() -> None:
+    out = reject_false_na_claims(
+        [_na("arch.dry", "DRY cannot be assessed as there is no source code.")],
+        [_entry("README.md")],
+    )
+    assert _kept(out, "arch.dry")
+
+
+def test_workflow_rejects_ci_durability_na() -> None:
+    out = reject_false_na_claims(
+        [_na("arch.ci_durability", "There are no CI/CD configurations provided")],
+        [_entry(".github/workflows/ci.yml")],
+    )
+    assert not _kept(out, "arch.ci_durability")
+    assert any(gap.startswith("hallucination_residual:arch.ci_durability") for gap in out)
+
+
 def test_real_cli_out_of_scope_stays() -> None:
     out = reject_false_na_claims(
         [_na("arch.pwa", "No browser UI")],
@@ -206,6 +312,80 @@ def test_inventory_contradiction_moves_na_to_missed() -> None:
         ),
     )
     assert checklist_completeness(report) == 88
+
+
+def test_coverage_closure_na_is_rechecked_against_inventory(tmp_path: Path) -> None:
+    """Coverage closure sees no source pack. A no-code N/A it writes is still false."""
+    from unittest.mock import MagicMock, patch
+
+    from repolens.config import RepoLensConfig
+    from repolens.pipeline.deep_exec_coverage import _run_coverage_closure_if_needed
+    from repolens.pipeline.deep_job import DeepJob
+
+    source = tmp_path / "src" / "app.py"
+    source.parent.mkdir()
+    source.write_text("print(1)\n", encoding="utf-8")
+    workflow = tmp_path / ".github" / "workflows" / "ci.yml"
+    workflow.parent.mkdir(parents=True)
+    workflow.write_text("name: ci\n", encoding="utf-8")
+    entries = [
+        FileEntry(path=source, relative="src/app.py", size=9, priority_band=1),
+        FileEntry(
+            path=workflow,
+            relative=".github/workflows/ci.yml",
+            size=8,
+            priority_band=1,
+        ),
+    ]
+    report = FindingReport(confidence=80, summary=Summary())
+    coverage = CoverageResult(missed=["arch.dry", "arch.ci_durability"])
+
+    def fake_closure(current, missed, **_kwargs):
+        current.durabilityGaps = list(current.durabilityGaps) + [
+            "coverage:arch.dry: N/A — DRY cannot be assessed as there is no source code.",
+            "coverage:arch.ci_durability: N/A — Continuous integration configurations "
+            "are not present in the repository.",
+        ]
+        return current
+
+    with (
+        patch("repolens.llm.model_lock.bind_lock_context", return_value="tok"),
+        patch("repolens.llm.model_lock.reset_lock_context"),
+        patch(
+            "repolens.pipeline.deep_pass._apply_coverage_closure",
+            side_effect=fake_closure,
+        ),
+        patch("repolens.pipeline.pass_resume.snapshot_finished"),
+    ):
+        after_report, after = _run_coverage_closure_if_needed(
+            DeepJob(
+                report=report,
+                coverage=coverage,
+                unique_ids=["arch.dry", "arch.ci_durability"],
+                cfg=RepoLensConfig(),
+                prog=MagicMock(),
+                raw_dir=tmp_path,
+                root=tmp_path,
+                files=entries,
+                parts=[],
+                heur_issues=[],
+                finished_labels=[],
+                out_dir=None,
+                fmt="md",
+                mode="review",
+                report_when=None,
+                full_audit=True,
+                change_set=None,
+            )
+        )
+    assert "arch.dry" not in after.na
+    assert "arch.ci_durability" not in after.na
+    assert "arch.dry" in after.missed
+    assert "arch.ci_durability" in after.missed
+    assert any(
+        gap.startswith("hallucination_residual:arch.dry")
+        for gap in after_report.durabilityGaps
+    )
 
 
 def test_stamp_writes_the_contradiction_as_the_open_reason() -> None:

@@ -102,6 +102,7 @@ def test_provenance_command_defaults_and_roundtrip() -> None:
     loaded = ProvenanceBlock.model_validate({"repoLensVersion": "0.1.2"})
     assert loaded.command is None
     assert loaded.expandedArgv == []
+    assert loaded.skipPaths == []
 
     full = ProvenanceBlock(
         command="repolens review --path .",
@@ -126,6 +127,8 @@ def test_finding_report_loads_provenance_without_argv_fields() -> None:
     assert report.provenance is not None
     assert report.provenance.command is None
     assert report.provenance.expandedArgv == []
+    assert report.provenance.skipPaths == []
+    assert report.provenance.scannedKinds == []
 
 
 def test_confidence_bounds() -> None:

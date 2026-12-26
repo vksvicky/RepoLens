@@ -32,6 +32,7 @@ class DeepJob:
     graph: Any = None
     retry_passes: frozenset[str] = field(default_factory=frozenset)
     change_set: Any = None
+    measured_covered: Any = None
     passes: Any = None
     rules: Any = None
     pack_ids: Any = None

@@ -34,7 +34,10 @@ python3 -m venv .venv
 . .venv/bin/activate
 pip install "repolens-audit[scanners]==1.3.1"
 repolens plugins install all --yes
+repolens setup --path .
 ```
+
+`setup` writes `.repolens.toml` skip paths. Scanners honor that list. A finding under a skipped path is dropped from the report. A CI job that already has `.repolens.toml` can skip this step. `init` is only needed when the job calls a model.
 
 ### 2. Pull request
 

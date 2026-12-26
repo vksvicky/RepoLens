@@ -106,8 +106,9 @@ def _band_sentence(job: BandSentence) -> str:
         body = "; ".join(clauses)
     else:
         body = (
-            "no missed checklist ids and no Critical/High findings in this band, "
-            "so the pass base was already under 70%"
+            "the model score for this band was already under 70%. "
+            "This band has no unanswered checklist questions "
+            "and no Critical or High findings"
         )
     sentence = f"{label} audit {score}%: {body}."
     if not detail:

@@ -24,9 +24,11 @@ A sample report is here: [sample audit report](../reports/samples/sample_audit_r
 
 ## How to read the score
 
-The number on the report says **how complete this review was**. A high number means the checklist for this run was answered. It does not mean the project is safe, and it does not mean a person or a model read every file.
+**Gate confidence** is the lowest of the three area scores. **Review completeness** is how many checklist questions were answered. Neither number means the project is safe, and neither means a person or a model read every file.
 
 Read the three traffic lights first: security, reliability, architecture. Then read items marked **Critical** or **High**. Those are the ones to discuss. Medium and Low can wait.
+
+A **finding** is an item a scanner or Fast Brain measured. The findings total is the three areas added together. An open question is unfinished checklist work. It lowers the area score. It is not a finding.
 
 The report also says how much of the project each kind of check looked at. Three lanes do that work.
 

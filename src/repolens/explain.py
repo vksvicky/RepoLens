@@ -231,6 +231,7 @@ def run_explain(job: RunExplain) -> Path:
             provider=provider,
             model_name=model_name,
             timeout=timeout,
+            project_root=root,
         ))
     duration = time.monotonic() - started
     return _write_explain_markdown(WriteExplainMarkdown(
